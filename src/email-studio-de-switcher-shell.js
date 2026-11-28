@@ -13,10 +13,11 @@
 
     const LIST_MESSAGE = 'sfmc-ux-tools:de-switcher:list';
     const API = '/cloud/fuelapi/data/v1/customobjects/';
-    // what Email Studio lists in a folder: data extensions and filtered data extensions. The
-    // channels' own data extensions (481, Contacts) and Audience Builder's results (364,
-    // Audience) are in the folder too, but Email Studio does not show them
-    const LISTED_TYPES = new Set([310, 743]);
+    // what Email Studio lists in a folder: data extensions (310), filtered data extensions (743)
+    // and synchronized ones (911, ManagedDataExtension). The channels' own data extensions (481,
+    // Contacts) and Audience Builder's results (364, Audience) are in the folder too, but Email
+    // Studio does not show them
+    const LISTED_TYPES = new Set([310, 743, 911]);
     const DE_ID = /^[\dA-Fa-f]{8}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{12}$/;
     const PAGE_SIZE = 25;
     const MOST_PAGES = 40;

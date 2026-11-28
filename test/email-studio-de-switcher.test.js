@@ -419,22 +419,23 @@ test('the page fails when the data extension, its folder or a page cannot be rea
     assert.deepEqual(odd.items, [ENTRIES[0]]);
 });
 
-test('the page lists what Email Studio lists: data extensions and filtered ones, not the channels’ own or audiences', async () => {
+test('the page lists what Email Studio lists: data extensions, filtered and synchronized ones, not the channels’ own or audiences', async () => {
     const answer = await shell({
         [API + OPEN]: { categoryId: FOLDER },
         [pageAddress(1)]: {
-            count: 6,
+            count: 7,
             items: [
                 listed(ENTRIES[0]),
                 listed(ENTRIES[1], 743),
-                listed({ id: THIRD, name: '_MobileAddress' }, 481),
+                listed(ENTRIES[2], 911),
+                listed({ id: made(1, 6)[0].id, name: '_MobileAddress' }, 481),
                 listed({ id: made(1, 7)[0].id, name: 'Devices' }, 364),
                 { id: made(1, 8)[0].id, name: 'No type' },
                 listed({ id: made(1, 9)[0].id, name: 'Text type' }, '310'),
             ],
         },
     }).send({ type: LIST, id: OPEN });
-    assert.deepEqual(answer.items, [ENTRIES[0], ENTRIES[1]]);
+    assert.deepEqual(answer.items, ENTRIES);
 });
 
 test('the page reads the pages after the first several at a time', async () => {

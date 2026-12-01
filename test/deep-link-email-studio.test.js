@@ -1722,10 +1722,18 @@ test('a route that is in the address already is handed to the reader of routes o
         const third = backbone();
         prepare(other, third);
         let routed = 0;
-        other.window.addEventListener('hashchange', () => routed++);
+        // the page reports a new address later, not within a set number of turns: wait for
+        // the report itself, then one turn more for a second one that must not come
+        const reported = new Promise((resolve) => {
+            other.window.addEventListener('hashchange', () => {
+                routed++;
+                resolve();
+            });
+        });
         other.go(ROUTE);
         assert.equal(other.hash(), `#${ROUTE}`, name);
         other.go(ROUTE);
+        await reported;
         await tick();
         assert.equal(other.hash(), `#${ROUTE}`, name);
         assert.equal(routed, 1, name);

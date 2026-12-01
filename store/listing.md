@@ -17,7 +17,7 @@ SFMC UX Tools
 Comes from `description` in `src/manifest.json`; it cannot be typed in the dashboard.
 
 ```text
-Usability helpers for Salesforce Marketing Cloud Engagement and Next: code editor help, readable keys, transactional messages.
+Fills the gaps in Salesforce Marketing Cloud Engagement and Next: data extension search, transactional messages, code checks.
 ```
 
 ### Description
@@ -131,7 +131,7 @@ SFMC UX Tools improves the user interface of Salesforce Marketing Cloud for the 
 ### Permission justification: storage
 
 ```text
-Stores the user's choices from the extension's options page (editor theme, format on save, readable keys, journey names, context menu) in chrome.storage.sync. In chrome.storage.local it keeps a short list (at most 200 entries of kind, key and two dates) of transactional messages that Marketing Cloud lists but cannot open, so that the panel leaves them out without requesting them again. Nothing else is stored, and nothing leaves the browser.
+Stores the user's choices from the extension's options page (editor theme, format on save, readable keys, journey names, context menu) in chrome.storage.sync. In chrome.storage.local, on this computer only, it keeps three things: a short list (at most 200 entries of kind, key and two dates) of transactional messages that Marketing Cloud lists but cannot open, so that the panel leaves them out without requesting them again; the ids and names of the business units of the accounts the user opened, so that a shared link can say which business unit it belongs to (a button on the options page deletes this list); and the width the user gave the menu of Email Studio, a number. Nothing else is stored in extension storage, and nothing leaves the browser.
 ```
 
 ### Permission justification: scripting

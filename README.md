@@ -207,6 +207,8 @@ The extension checks your AMPscript and SSJS while you type.
 - **In Marketing Cloud Next**: AMPscript that Marketing Cloud Next does not support is underlined, such as a function that only Engagement has, and so is server-side JavaScript. Point at the underline to read why.
     - **Handlebars too:** a helper that Marketing Cloud Next does not have, and a helper written in the wrong case (`properCase` instead of `propercase`), are underlined. So are a block closed with the wrong name, a block that is never closed, and an expression without its `}}`.
 
+        ![The HTML component of Marketing Cloud Next's content editor with made-up Handlebars: the closing tag {{/each}} is underlined in red, and the box above it says that it does not close {{#if}} from line 1 and that {{/if}} is expected; on the next line, {{properCase FirstName}} is underlined in yellow](images/next-handlebars.png)
+
 ### One-click fixes
 
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement) [![Next](images/badge-next.svg)](#marketing-cloud-next)

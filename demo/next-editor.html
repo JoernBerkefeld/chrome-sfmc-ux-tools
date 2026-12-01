@@ -1,0 +1,37 @@
+<!doctype html>
+<!--
+    SFMC UX Tools: demo page of the HTML component of Marketing Cloud Next's content editor, for
+    the pictures of the README. Like that page it has CodeMirror 5 as a global with an
+    "ampscript-handlebars" mode, here CodeMirror's own Handlebars mode over HTML, and it gets only
+    the scripts the extension runs there, unchanged. The code is made up. The capture script opens
+    it under an address of Marketing Cloud Next and answers that address from this computer.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>SFMC UX Tools: Marketing Cloud Next editor demo (made-up content)</title>
+        <link rel="icon" href="data:," />
+        <link rel="stylesheet" href="/node_modules/codemirror/lib/codemirror.css" />
+        <link rel="stylesheet" href="/dist/extension/editor-highlight.css" />
+        <link rel="stylesheet" href="demo.css" />
+        <link rel="stylesheet" href="next-editor.css" />
+        <script src="/node_modules/codemirror/lib/codemirror.js"></script>
+        <script src="/node_modules/codemirror/addon/mode/simple.js"></script>
+        <script src="/node_modules/codemirror/addon/mode/multiplex.js"></script>
+        <script src="/node_modules/codemirror/addon/hint/show-hint.js"></script>
+        <script src="/node_modules/codemirror/mode/xml/xml.js"></script>
+        <script src="/node_modules/codemirror/mode/javascript/javascript.js"></script>
+        <script src="/node_modules/codemirror/mode/css/css.js"></script>
+        <script src="/node_modules/codemirror/mode/htmlmixed/htmlmixed.js"></script>
+        <script src="/node_modules/codemirror/mode/handlebars/handlebars.js"></script>
+    </head>
+    <body>
+        <main id="stage" class="next-stage">
+            <div class="next-component-header">HTML</div>
+        </main>
+        <script src="next-editor.js"></script>
+        <script src="pointer.js"></script>
+        <script src="/dist/extension/editor-language.js"></script>
+        <script src="/dist/extension/editor-format.js"></script>
+    </body>
+</html>

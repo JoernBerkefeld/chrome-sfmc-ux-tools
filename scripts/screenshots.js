@@ -24,7 +24,16 @@ const BROWSER =
     process.env.SCREENSHOT_BROWSER ||
     String.raw`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`;
 // the only folders the server hands out
-const SERVED = ['demo/', 'dist/extension/', 'node_modules/ace-builds/src-noconflict/'];
+const SERVED = [
+    'demo/',
+    'dist/extension/',
+    'node_modules/ace-builds/src-noconflict/',
+    'node_modules/codemirror/',
+];
+// the extension acts as in Marketing Cloud Next only under an address of Salesforce's Lightning
+// pages. The demo page of that editor is opened under this one, and every request to it is answered
+// with the file of the local server; nothing goes to Salesforce
+const NEXT_ORIGIN = 'https://demo.lightning.force.com';
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
@@ -101,6 +110,27 @@ async function serve() {
 }
 
 /**
+ * Answers a request of a page with what the local server gives for the same path.
+ *
+ * @param {object} request the request, which is held until it is answered
+ * @param {string} local the same path on the local server
+ * @param {string[]} problems what went wrong, for the end of the run
+ */
+async function answerLocally(request, local, problems) {
+    try {
+        const response = await fetch(local);
+        await request.respond({
+            status: response.status,
+            contentType: response.headers.get('content-type') ?? 'application/octet-stream',
+            body: Buffer.from(await response.arrayBuffer()),
+        });
+    } catch (ex) {
+        problems.push(`${request.url()} could not be answered: ${ex.message}`);
+        await request.abort();
+    }
+}
+
+/**
  * Opens a page that may reach the local server only. What it tries to reach elsewhere, its
  * script errors and the errors in its console are noted, and fail the run at the end.
  *
@@ -124,6 +154,10 @@ async function openPage(browser, origin, problems, scale) {
         }
         if (url.startsWith(`${origin}/`) || url.startsWith('data:')) {
             request.continue();
+            return;
+        }
+        if (url.startsWith(`${NEXT_ORIGIN}/`)) {
+            answerLocally(request, `${origin}${url.slice(NEXT_ORIGIN.length)}`, problems);
             return;
         }
         problems.push(`a request to ${url} was refused`);
@@ -1244,6 +1278,35 @@ async function richText(context) {
     await page.close();
 }
 
+/**
+ * Marketing Cloud Next: Handlebars in the HTML component of the content editor. A helper in the
+ * wrong case and a block closed with the wrong name are underlined, and the mouse rests on the
+ * closing tag, whose box says what is wrong.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function nextHandlebars(context) {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.goto(`${NEXT_ORIGIN}/demo/next-editor.html?pointer=on`);
+    await expect(
+        page,
+        'the underlines on the helper in the wrong case and the wrong closing tag',
+        () => document.querySelectorAll('.CodeMirror .sfmc-diagnostic').length >= 2,
+    );
+    const place = await placeOf(page, '{{/each}}');
+    await page.mouse.move(place.x, place.y);
+    await expect(page, 'the box that says the block is closed with the wrong name', () =>
+        document.querySelector('.sfmc-hover .sfmc-problem')?.textContent.includes('each'),
+    );
+    await pause(300);
+    await picture(
+        page,
+        'next-handlebars.png',
+        await regionOf(page, ['.next-component-header', '.CodeMirror', '.sfmc-hover']),
+    );
+    await page.close();
+}
+
 const CAPTURES = {
     colours,
     completion,
@@ -1252,6 +1315,7 @@ const CAPTURES = {
     diagnostics,
     lostScript,
     richText,
+    nextHandlebars,
     quickFix,
     format,
     panelList,

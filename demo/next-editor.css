@@ -1,0 +1,23 @@
+/*
+ * SFMC UX Tools — demo page of Marketing Cloud Next's content editor: a white component with a
+ * header, in the plain look of Salesforce's Lightning pages.
+ */
+.next-stage {
+    width: 600px;
+    padding-top: 140px;
+}
+
+.next-component-header {
+    padding: 8px 12px;
+    color: #181818;
+    font-size: 13px;
+    font-weight: 700;
+    background: #ffffff;
+    border: 1px solid #c9c9c9;
+    border-bottom: 0;
+    border-radius: 4px 4px 0 0;
+}
+
+.next-stage .CodeMirror {
+    border-radius: 0 0 4px 4px;
+}

@@ -4,6 +4,18 @@
 
 ### Added
 
+- **Readable keys for a copied data extension or list**: in Email Studio, the **Copy** dialog of an open data extension or list left the **External Key** empty, so the copy got a random key. Now the key follows the name while you type it, as in the dialogs that create something ([#12](https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues/12)).
+    - **Your own key wins:** a key you type yourself is kept; empty the field and it follows the name again.
+    - **At most 36 characters:** that is what the dialog's key field allows, so a long name is cut.
+    - **Switch:** the **Readable keys** option switches it off.
+    - **Tried on a real account:** a data extension and a list were copied, and each copy had the key shown in the dialog.
+    - The extension runs no new script for this and needs no new permission.
+- **Copy a data extension into the folder it came from**: in Email Studio, the **Copy** dialog of an open data extension or list asks for a location and selected none, so each copy began with a search for the folder, and with **Error: Select a folder** when it was forgotten. Now the folder of the original is selected when the dialog opens ([#12](https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues/12)).
+    - **How:** the extension reads the path that Email Studio shows above the open data extension or list and clicks through the dialog's folder tree along it: on each folder to open it, which makes Email Studio load its subfolders, and on the name of the last one to select it.
+    - **Your choice wins:** a click of yours in the tree ends it, and any other folder can be chosen as before. Nothing is copied until you click **Copy**.
+    - **Limits:** folders are found by name; where the path and the tree do not fit, nothing is selected, as before. A folder that cannot be selected, such as **Shared Items**, is left alone.
+    - **Tried on a real account:** a data extension in the top folder and one in a shared folder two levels down.
+    - The extension runs one more script in Email Studio's frame (`https://*.exacttarget.com/C12/Default.aspx`), where it ran already. It makes no request and needs no new permission. The feature is always on and has no switch.
 - **Content Builder, a `<script>` that will be lost is underlined**: Marketing Cloud cuts JavaScript for the browser out of emails, email templates and content blocks when it saves them, the tag and what is in it, and still reports the save as done. The extension now underlines the opening tag of every such `<script>` and says so when you rest the mouse on it, with a link to the page on sfmc.guide that lists what is kept where.
     - **What the note also says:** after the save the editor may still show the tag although the stored content no longer has it, and `runat="server"` may just be missing if server-side JavaScript was meant.
     - **Error** in an email and an email template, also in a block you edit inside an email.

@@ -25,6 +25,7 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **Links into Contact Builder:** the address in the browser now follows what you open in Contact Builder, so you can copy it and send it. Such a link also works for a coworker without the extension.
 - **A wider menu in Email Studio:** drag the right edge of the folder menu to make it wider or narrower. The width is remembered, and hiding the menu got a clearer button.
 - **Jump between the data extensions of a folder:** in Email Studio, click the name of an open data extension in the path above it to list the others of its folder. Pick one and it opens.
+- **The right folder when you copy a data extension:** in Email Studio, the **Copy** dialog of an open data extension or list starts with the folder of the original selected.
 - **Search data extension records on every field:** in Contact Builder, the search above the records of a data extension works on any field, also when the data extension has no primary key.
 - **Small fixes for everyday annoyances:** select all scopes of an installed package, and a pasted name or key that Marketing Cloud would ignore is used.
 - **Marketing Cloud Next:** the same help for AMPscript and for Handlebars in the content editor.
@@ -51,6 +52,7 @@ Every section below starts with the platforms it works on: [![Engagement](images
 - **Automation Studio, SQL query activity**: theme, tidying up and [mistakes underlined](#mistakes-are-underlined) while you type. There are no suggestions or explanations for SQL.
 - **Automation Studio**: new automations and the dialogs that create an activity, for [readable keys](#readable-keys).
 - **Contact Builder and Email Studio**: the dialogs that create a data extension, for readable keys.
+- **Email Studio**: the dialog that copies a data extension or a list, for readable keys and for [the folder of the original](#copy-a-data-extension-into-the-folder-it-came-from).
 - **Contact Builder**: the **Records** tab of a data extension, for the [search on every field](#search-the-records-of-a-data-extension-on-every-field).
 - **Email Studio**: the dialog that saves a data filter, for readable keys.
 - **Email Studio**: the page that creates a triggered send, for readable keys.
@@ -278,6 +280,7 @@ Where it works:
 - **Automation Studio**: a new **automation**. Its key is on the **Summary** tab and in the **Save Automation** dialog, which appears when you save an automation that has no name yet.
 - **Contact Builder**: the dialog that creates a **data extension**.
 - **Email Studio**: the dialog that creates a **data extension**.
+- **Email Studio**: the **Copy** dialog of an open **data extension** or **list** (the copy button at the top right). The copy gets a key made from the name you give it. That dialog allows keys of up to 36 characters, so a long name is cut.
 - **Email Studio**: the page that creates a **triggered send** (Interactions → Triggered Emails → Create).
 - **Email Studio**: the dialog that saves a new **data filter** (Subscribers → Data Filters → Create, then Save). It is the same dialog for a filter on profile attributes and for one on a data extension. If the dialog answers **Error: Internal server error**, the key is most likely used by another data filter already: change the key and save again.
 - **Content Builder**: a new **content block** and a new **email message**. See below.
@@ -867,6 +870,23 @@ In Email Studio, an open data extension fills the page. To open another one of t
 - **Limits:**
     - Subfolders are not listed, only the data extensions of the folder itself.
     - At most 1,000 data extensions are listed. A folder with more says so below the search box.
+- **Always on:** there is no option for it.
+
+### Copy a data extension into the folder it came from
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+In Email Studio, the **Copy** dialog of an open data extension asks for a location and selects none. You have to find the folder again every time, and Marketing Cloud answers **Error: Select a folder** if you forget. With the extension, the folder of the original is selected when the dialog opens.
+
+- **Where:** Email Studio → **Subscribers** → **Data Extensions** → open a data extension → the copy button at the top right. It works the same for an open **list**.
+- **What you see:** the folder tree in the dialog opens down to the folder of the original, and that folder is marked.
+- **Another folder is one click away:** click any other folder, as before. The extension does not change your choice.
+- **Nothing is copied for you:** the copy is only made when you click **Copy**.
+- **The key is filled in too:** with [readable keys](#readable-keys), the **External Key** follows the name you type.
+- **How it works:** the extension reads the path that Email Studio shows above the open data extension (Data Extensions > … > the name) and clicks through the folder tree of the dialog along that path, the way you would. It asks nothing of Marketing Cloud itself.
+- **Limits:**
+    - Folders are found by their name. If the path and the tree do not fit, nothing is selected, as without the extension.
+    - A data extension directly in **Shared Items** gets no folder, because that folder cannot be selected.
 - **Always on:** there is no option for it.
 
 ### Options

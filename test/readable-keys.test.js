@@ -357,6 +357,44 @@ test('a data filter gets its key in the dialog that saves it, where the key is a
     assert.equal(existing.value('#exp-save-key-input'), 'abc');
 });
 
+test("the copy of a data extension or list gets its key in Email Studio's Copy dialog, cut to what its field takes", async () => {
+    // the dialog as Email Studio draws it for a data extension; the one of a list has more below
+    const dialog =
+        '<div class="op-copy-wrap"><div class="op-copy-right">' +
+        '<div class="op-copy-right-box"><input class="op-copy-input op-copy-name-input" type="text" /></div>' +
+        '<div class="op-copy-right-box"><input class="op-copy-input op-copy-desc-input" type="text" /></div>' +
+        '<div class="op-copy-right-box"><input class="op-copy-input op-copy-key-input" type="text" maxlength="36" /></div>' +
+        '</div></div>';
+    const name = '.op-copy-name-input';
+    const key = '.op-copy-key-input';
+    const address =
+        'https://members.s7.exacttarget.com/C12/Default.aspx?entityType=none&entityID=0&ks=ks';
+    const { type, value } = page(dialog, {}, false, address);
+    type(name, 'Order history (copy) 2026');
+    assert.equal(value(key), 'Order_history_copy_2026');
+    // the description is no name
+    type('.op-copy-desc-input', 'Some text');
+    assert.equal(value(key), 'Order_history_copy_2026');
+    type(name, 'c'.repeat(50));
+    assert.equal(value(key), 'c'.repeat(36));
+    // a key the user typed stays, until the user empties the field
+    type(key, 'my-key');
+    type(name, 'Renamed');
+    assert.equal(value(key), 'my-key');
+    type(key, '');
+    type(name, 'Renamed again');
+    assert.equal(value(key), 'Renamed_again');
+    // the same fields outside that dialog
+    const elsewhere = page(dialog.replace('op-copy-wrap', 'other'), {}, false, address);
+    elsewhere.type(name, 'Order history');
+    assert.equal(elsewhere.value(key), '');
+    // with readable keys switched off the key stays empty
+    const off = page(dialog, { readableKeys: 'off' }, false, address);
+    await tick();
+    off.type(name, 'Order history');
+    assert.equal(off.value(key), '');
+});
+
 test('a triggered send gets its key on its own page, when it is new', () => {
     const form =
         '<input id="txtName" maxlength="64" /><input id="txtCustomerKey" maxlength="36" />';

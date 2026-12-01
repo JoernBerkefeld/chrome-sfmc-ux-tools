@@ -194,6 +194,12 @@
         },
         {
             "matches": ["https://*.exacttarget.com/C12/Default.aspx*"],
+            "js": ["email-studio-copy-folder.js"],
+            "all_frames": true,
+            "run_at": "document_idle"
+        },
+        {
+            "matches": ["https://*.exacttarget.com/C12/Default.aspx*"],
             "js": ["email-studio-de-switcher.js"],
             "css": ["email-studio-de-switcher.css"],
             "all_frames": true,

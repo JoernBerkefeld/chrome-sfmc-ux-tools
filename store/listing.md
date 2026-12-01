@@ -32,6 +32,10 @@ SEARCH A DATA EXTENSION ON EVERY FIELD
 • It also searches data extensions without a primary key, where Marketing Cloud offers no search at all.
 • Type the start of a value; % stands for any text.
 
+JUMP BETWEEN THE DATA EXTENSIONS OF A FOLDER
+• In Email Studio, click the name of the open data extension in the path above it to see the others of the same folder.
+• Type to narrow the list down, and pick one to open it, without going back to the folder first.
+
 TRANSACTIONAL SMS, PUSH AND OTT MESSAGES
 • A new entry in the Mobile Studio menu lists your transactional messages, which Marketing Cloud otherwise only shows through its API.
 • Search, sort and filter them by status, and open their details.
@@ -79,7 +83,7 @@ FOR TEAMS THAT DEPLOY
 
 PRIVATE
 • Nothing is collected and nothing is sent anywhere but to Marketing Cloud itself.
-• The only stored data is your choice on the options page.
+• What it stores stays in your browser: your choices on the options page and a few notes it needs to work, such as the width of a menu. The privacy policy lists them all.
 • Open source under the MIT license: https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools
 
 Built by Jörn Berkefeld, the developer behind SFMC DevTools (mcdev), with the same language service as the SFMC Language Service extension for VS Code.

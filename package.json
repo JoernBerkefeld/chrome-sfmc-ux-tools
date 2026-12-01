@@ -2,7 +2,7 @@
     "name": "chrome-sfmc-ux-tools",
     "displayName": "SFMC UX Tools",
     "description": "Chrome extension with usability helpers for Salesforce Marketing Cloud Engagement and Next: code editor help, readable keys, transactional messages.",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "private": true,
     "type": "module",
     "author": "Jörn Berkefeld",

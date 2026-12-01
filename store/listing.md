@@ -61,7 +61,7 @@ MISTAKES SHOWN BEFORE YOU SAVE
 HELP IN THE CODE EDITORS
 • AMPscript and SSJS in colour, in Content Builder, CloudPages and the script activity of Automation Studio, in a light or dark theme.
 • Suggestions for functions, objects and your own variables, and explanations with parameters, an example and links when you point at code.
-• The { } button or Shift+Alt+F formats AMPscript, SSJS, HTML, CSS, JavaScript and SQL. Ctrl+S saves.
+• The { } button or Shift+Alt+F tidies up the layout of your code: scripts, page markup, styles and queries. Ctrl+S saves.
 • Ctrl+click jumps to where a function or variable is defined.
 
 MARKETING CLOUD NEXT

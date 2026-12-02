@@ -27,6 +27,8 @@ function checkbox(name, attributes = '') {
  * @param {string} [options.boxes] html of the checkboxes below the heading
  * @param {string} [options.dialog] class of the dialog container
  * @param {boolean} [options.hasHeading] false leaves the heading bar out
+ * @param {boolean} [options.isWebApp] true adds what a web app or public app has on top: the
+ * redirect URIs above the heading and "Offline Access" between the heading and the scopes
  * @returns {string} html
  */
 function modalHtml({
@@ -35,11 +37,18 @@ function modalHtml({
     boxes = checkbox('email_read') + checkbox('email_write') + checkbox('push_send'),
     dialog = 'mc-packages--components_creation-modal',
     hasHeading = true,
+    isWebApp = false,
 } = {}) {
     // the real dialog has many categories; a second one keeps the common container realistic
     const assets = boxes ? checkbox('documents_and_images_read', 'disabled') : '';
     const bar = hasHeading ? `<div><div class="css-ozs2lt">${heading}</div></div>` : '';
-    return `<div class="slds-modal slds-fade-in-open"><div class="slds-modal__container ${dialog}"><div class="slds-modal__content"><section>${before}<div class="css-upjinv">${bar}<div class="css-1t62idy"><div class="css-1t62idy"><div class="css-670dbu">Channels</div>${boxes}</div><div class="css-1t62idy"><div class="css-670dbu">Assets</div>${assets}</div></div></div></section></div></div></div>`;
+    const redirect = isWebApp
+        ? `<div><div class="css-ozs2lt">Redirect URIs</div></div><div class="css-1t62idy"><input type="text" value="https://"></div>`
+        : '';
+    const offline = isWebApp
+        ? `<div class="css-by4bar">${checkbox('offline')}<span class="css-s6zmbs"></span></div>`
+        : '';
+    return `<div class="slds-modal slds-fade-in-open"><div class="slds-modal__container ${dialog}"><div class="slds-modal__content"><section>${before}<div class="css-upjinv">${redirect}${bar}${offline}<div class="css-1t62idy"><div class="css-1t62idy"><div class="css-670dbu">Channels</div>${boxes}</div><div class="css-1t62idy"><div class="css-670dbu">Assets</div>${assets}</div></div></div></section></div></div></div>`;
 }
 
 /**
@@ -135,6 +144,27 @@ test('adds its own bar above the checkboxes when the dialog has no heading', asy
     await tick();
     assert.equal(checkedNames(document).length, 3);
     assert.equal(document.querySelectorAll(BUTTON).length, 1);
+});
+
+test('web app: the button sits in the Scope bar, above "Offline Access"', () => {
+    const document = load(modalHtml({ isWebApp: true }));
+    const buttons = document.querySelectorAll(BUTTON);
+    assert.equal(buttons.length, 1);
+    assert.equal(buttons[0].parentElement.className, 'css-ozs2lt');
+    assert.equal(buttons[0].parentElement.firstChild.textContent, 'Scope');
+    buttons[0].click();
+    // "Offline Access" decides about refresh tokens; it is not one of the scopes to tick
+    assert.deepEqual(checkedNames(document), ['email_read', 'email_write', 'push_send']);
+});
+
+test('web app without a Scope bar: own bar, never the bar of the redirect URIs', async () => {
+    const document = load(modalHtml({ isWebApp: true, hasHeading: false }));
+    await tick();
+    const buttons = document.querySelectorAll(BUTTON);
+    assert.equal(buttons.length, 1);
+    assert.equal(buttons[0].parentElement.nextElementSibling.className, 'css-1t62idy');
+    assert.equal(buttons[0].parentElement.previousElementSibling.className, 'css-by4bar');
+    assert.equal(document.querySelector('.css-ozs2lt').children.length, 0);
 });
 
 test('leaves disabled checkboxes and checkboxes that are not scopes alone', () => {

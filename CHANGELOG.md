@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **Select all scopes, also for a web app or public app**: the **Select all** button was missing when the integration type was **Web App** or **Public App**. It only showed for **Server-to-Server**.
+    - **Why:** these two types have an **Offline Access** checkbox right under the **Scope** bar, and the button ended up hidden inside it.
+    - **Now:** the button sits in the **Scope** bar for all three types.
+    - **Offline Access stays yours:** the button does not tick it, because it is not a permission but decides whether the app gets a refresh token.
+    - **Tried on a real account:** all three types, select and deselect, without saving.
+
 ## [2.0.0] - 2026-12-01
 
 ### Added

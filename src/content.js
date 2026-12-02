@@ -72,12 +72,19 @@
      * container, or the innermost element in it that carries the heading text. If the dialog has
      * no such element, a bar of our own is placed there.
      *
+     * A web app or public app has the "Offline Access" checkbox between the heading and the
+     * scopes; such checkboxes are stepped over. Anything else with a form field in it (the
+     * redirect URIs, for one) is not a heading.
+     *
      * @param {Element} container common container of the scope checkboxes
      * @returns {Element} element that hosts the toggle button
      */
     function headingBar(container) {
         let bar = container.previousElementSibling;
-        if (!bar) {
+        while (bar?.querySelector('input[type="checkbox"]')) {
+            bar = bar.previousElementSibling;
+        }
+        if (!bar || bar.querySelector('input, select, textarea')) {
             bar = document.createElement('div');
             bar.style.display = 'flex';
             container.before(bar);

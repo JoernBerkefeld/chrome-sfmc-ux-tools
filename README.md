@@ -389,6 +389,8 @@ When you add or edit an API integration under **Setup → Platform Tools → App
 - Once everything is ticked, the button turns into **Deselect all**.
 - Nothing is saved until you press the dialog's own **Save** button.
 - Works in every language of Marketing Cloud, when adding a component and when editing one.
+- Works for all three integration types: **Web App**, **Public App** and **Server-to-Server**.
+- **Offline Access**, which a web app or public app has above the scopes, is left as you set it.
 
 ### Transactional messages: SMS, push and OTT
 

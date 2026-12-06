@@ -1,0 +1,163 @@
+/*
+ * SFMC UX Tools — the panel "Audit Trail" on the Marketing Cloud page.
+ * Every rule starts with a class of the panel, so that nothing of the page itself is restyled.
+ */
+.sfmc-ux-tools-audit-panel {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
+    color: #181818;
+    font:
+        13px/1.5 system-ui,
+        sans-serif;
+    max-height: 80vh;
+    max-width: 1200px;
+    overflow: auto;
+    padding: 16px;
+    width: 90vw;
+}
+.sfmc-ux-tools-audit-panel::backdrop {
+    background: rgb(0 0 0 / 40%);
+}
+.sfmc-ux-tools-audit-head {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+}
+.sfmc-ux-tools-audit-head h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+}
+.sfmc-ux-tools-audit-icon {
+    vertical-align: text-bottom;
+}
+.sfmc-ux-tools-audit-made-by {
+    color: #5c5c5c;
+    margin: 0 12px 0 auto;
+}
+.sfmc-ux-tools-audit-made-by .sfmc-ux-tools-audit-icon {
+    margin-right: 6px;
+}
+.sfmc-ux-tools-audit-close,
+.sfmc-ux-tools-audit-back,
+.sfmc-ux-tools-audit-tab {
+    background: none;
+    border: 0;
+    color: #0176d3;
+    cursor: pointer;
+    font: inherit;
+    padding: 4px 8px;
+}
+.sfmc-ux-tools-audit-close {
+    color: #181818;
+    font-size: 20px;
+    line-height: 1;
+}
+.sfmc-ux-tools-audit-tabs {
+    border-bottom: 1px solid #c9c9c9;
+    margin: 8px 0 12px;
+}
+.sfmc-ux-tools-audit-tab[aria-selected='true'] {
+    border-bottom: 2px solid #0176d3;
+    color: #181818;
+    font-weight: 600;
+}
+.sfmc-ux-tools-audit-range,
+.sfmc-ux-tools-audit-bar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 12px;
+}
+.sfmc-ux-tools-audit-range input,
+.sfmc-ux-tools-audit-bar select,
+.sfmc-ux-tools-audit-bar input {
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    font: inherit;
+    padding: 2px 6px;
+}
+.sfmc-ux-tools-audit-show {
+    background: #0176d3;
+    border: 1px solid #0176d3;
+    border-radius: 4px;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    padding: 2px 12px;
+}
+.sfmc-ux-tools-audit-note {
+    background: #eef4ff;
+    border-left: 3px solid #0176d3;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+}
+.sfmc-ux-tools-audit-note.sfmc-ux-tools-audit-error {
+    background: #fef1ee;
+    border-left-color: #ba0517;
+}
+.sfmc-ux-tools-audit-count {
+    color: #5c5c5c;
+    margin: 0 0 4px;
+}
+.sfmc-ux-tools-audit-list {
+    border-collapse: collapse;
+    width: 100%;
+}
+.sfmc-ux-tools-audit-list th,
+.sfmc-ux-tools-audit-list td {
+    border-bottom: 1px solid #e5e5e5;
+    padding: 4px 8px;
+    text-align: left;
+    vertical-align: top;
+}
+.sfmc-ux-tools-audit-list th {
+    background: #f3f3f3;
+    font-weight: 600;
+}
+.sfmc-ux-tools-audit-list tbody tr {
+    cursor: pointer;
+}
+.sfmc-ux-tools-audit-list tbody tr:hover,
+.sfmc-ux-tools-audit-list tbody tr:focus {
+    background: #eef4ff;
+}
+.sfmc-ux-tools-audit-pager {
+    align-items: center;
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 12px;
+}
+.sfmc-ux-tools-audit-download {
+    margin-left: auto;
+}
+.sfmc-ux-tools-audit-page,
+.sfmc-ux-tools-audit-download {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    cursor: pointer;
+    font: inherit;
+    padding: 2px 12px;
+}
+.sfmc-ux-tools-audit-page:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+.sfmc-ux-tools-audit-details {
+    display: grid;
+    gap: 4px 16px;
+    grid-template-columns: max-content 1fr;
+    margin: 12px 0 0;
+}
+.sfmc-ux-tools-audit-details dt {
+    color: #5c5c5c;
+}
+.sfmc-ux-tools-audit-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}

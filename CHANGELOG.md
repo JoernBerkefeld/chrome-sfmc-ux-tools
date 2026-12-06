@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The Audit Trail on screen**: Marketing Cloud records what is changed in an account and who signs in, but shows it nowhere. A new entry **Audit Trail** in the user menu, below **Setup**, opens a panel that lists these events.
+    - **Two tabs:** **Changes** and **Sign-ins**, each with its own columns.
+    - **Days to show:** the last 30 days at first; pick others with **From** and **to**.
+    - **Filters and search** on user, action, object type, event, result, source and any text.
+    - **Pages** and **the details of one event** with every field.
+    - **Download CSV** saves the events that the filters let through as a file, with the time in UTC.
+    - **Basic and Advanced Audit Trail** both work: Advanced only brings more events and fields.
+    - **A clear message** when your user lacks the role Marketing Cloud Security Administrator, or when there are no events, with where Audit Trail is switched on.
+    - **Nothing is kept:** the events are read when you click **Show** and are gone when you close the panel; only a CSV file you download stays on your computer.
+    - **Tried on a real account:** both tabs, filters, search and details, including about 7,000 sign-ins of a top business unit, and the download in Chrome. The case where Audit Trail is switched off could not be tried: once on, Setup does not let it be switched off.
+    - The extension runs one more script and stylesheet on the Marketing Cloud page (`https://mc.<stack>.exacttarget.com/cloud/`), where it ran already. It needs no new permission.
+
 ### Fixed
 
 - **Select all scopes, also for a web app or public app**: the **Select all** button was missing when the integration type was **Web App** or **Public App**. It only showed for **Server-to-Server**.

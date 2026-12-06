@@ -1,0 +1,527 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { JSDOM } from 'jsdom';
+
+// a time zone with a change to summer time, for the range around it
+process.env.TZ = 'Europe/Berlin';
+
+const script = readFileSync(new URL('../src/audit-trail.js', import.meta.url), 'utf8');
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+// enough turns of the event loop for the panel to read every page the tests hand out
+const TURNS = 20;
+const settle = async () => {
+    for (let index = 0; index < TURNS; index++) {
+        await tick();
+    }
+};
+const PREFIX = '/cloud/fuelapi/data/v1/audit/';
+// the user menu of the Marketing Cloud page, as far as the script looks at it
+const MENU = `<ul class="mc-user-info-menu-item-list mc-user-info-menu-apps">
+    <li class="mc-user-info-menu-item-header">Settings</li>
+    <li class="mc-user-info-menu-app"><a href="/cloud/#app/Setup">Setup</a></li>
+    <li class="mc-user-info-menu-app"><a href="/cloud/#app/Cloud%20Preferences">Cloud Preferences</a></li>
+</ul>`;
+
+// made-up events in the shape the API uses
+const CHANGE = (id, overrides = {}) => ({
+    id,
+    createdDate: '2026-03-04T05:06:07Z',
+    memberId: 1001,
+    enterpriseId: 1000,
+    employee: { id: 7, employeeName: 'Alex Example', userName: 'alex.example' },
+    objectType: { id: 1, name: 'Role' },
+    operation: { id: 2, name: 'Create' },
+    object: { id: '42', name: 'Made-up role' },
+    transactionId: `tx-${id}`,
+    ...overrides,
+});
+const SIGN_IN = {
+    id: 1,
+    createdDate: '2026-03-04T05:06:07Z',
+    memberId: 1000,
+    enterpriseId: 1000,
+    employee: { employeeName: 'Sam Sample', userName: 'sam.sample' },
+    ipAddress: '192.0.2.10',
+    eventType: { id: 1, name: 'Login Attempted' },
+    loginStatus: { id: 4, name: 'Successful' },
+    eventSource: { id: 21, name: 'Fuel API' },
+};
+
+/**
+ * Runs the script in a page with the user menu.
+ *
+ * @param {(route: string, query: URLSearchParams) => {status?: number, body?: unknown, isDown?: boolean, isHeld?: boolean}} answer what the API answers; isDown lets the request fail, isHeld keeps it waiting until release() is called
+ * @returns {object} the page, what was asked, and helpers
+ */
+function page(answer) {
+    const { window } = new JSDOM(`<!doctype html><body>${MENU}</body>`, {
+        runScripts: 'outside-only',
+        url: 'https://mc.s7.exacttarget.com/cloud/',
+    });
+    window.eval(`
+        HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+        HTMLDialogElement.prototype.close = function () {
+            this.removeAttribute('open');
+            this.dispatchEvent(new Event('close'));
+        };
+    `);
+    window.chrome = { runtime: { getURL: (path) => `chrome-extension://id/${path}` } };
+    const asked = [];
+    const held = [];
+    window.fetch = async (url, options) => {
+        assert.ok(url.startsWith(PREFIX), url);
+        assert.equal(options.method, 'GET');
+        const [route, query = ''] = url.slice(PREFIX.length).split('?', 2);
+        const parameters = new URLSearchParams(query);
+        asked.push({ route, parameters });
+        const reply = answer(route, parameters);
+        if (reply.isHeld) {
+            await new Promise((resolve) => {
+                held.push(resolve);
+            });
+        }
+        if (reply.isDown) {
+            throw new TypeError('Failed to fetch');
+        }
+        const { status = 200, body } = reply;
+        return {
+            ok: status >= 200 && status < 300,
+            status,
+            json: async () => body,
+        };
+    };
+    window.eval(script);
+    const { document } = window;
+    const entry = () => document.querySelector('[data-sfmc-ux-tools-audit] a');
+    const panel = () => document.querySelector('dialog');
+    return {
+        window,
+        document,
+        asked,
+        entry,
+        panel,
+        settle,
+        release: () => held.shift()?.(),
+        open: async () => {
+            entry().click();
+            await settle();
+        },
+        note: () => panel().querySelector('.sfmc-ux-tools-audit-note'),
+        rows: () => [...panel().querySelectorAll(':scope tbody > tr')],
+        cells: (row) => [...row.querySelectorAll(':scope > td')].map((cell) => cell.textContent),
+        headers: () => [...panel().querySelectorAll('th')].map((cell) => cell.textContent),
+    };
+}
+
+/**
+ * Answers every list with the given events, in pages of the given size.
+ *
+ * @param {object[]} events all events
+ * @param {number} [size] events per page
+ * @returns {(route: string, query: URLSearchParams) => object} the answer
+ */
+const pages =
+    (events, size = 50) =>
+    (route, query) => {
+        const number = Number(query.get('$page'));
+        return {
+            body: {
+                page: number,
+                pageSize: size,
+                count: events.length,
+                items: events.slice((number - 1) * size, number * size),
+            },
+        };
+    };
+
+test('adds the entry below Setup in the user menu, once, with an icon that says what it is', async () => {
+    const tab = page(pages([]));
+    const items = [...tab.document.querySelectorAll('li')].map((item) => item.textContent.trim());
+    assert.deepEqual(items, ['Settings', 'Setup', 'Audit Trail', 'Cloud Preferences']);
+    const icon = tab.entry().querySelector('img');
+    assert.match(icon.title, /^SFMC UX Tools: .*Audit Trail/);
+    assert.equal(icon.src, 'chrome-extension://id/icons/icon16.png');
+    // the menu is drawn again: still one entry
+    tab.document.body.append(tab.document.createElement('div'));
+    await tick();
+    assert.equal(tab.document.querySelectorAll('[data-sfmc-ux-tools-audit]').length, 1);
+    assert.equal(tab.asked.length, 0, 'nothing is read before the panel opens');
+});
+
+test('adds the entry again when the menu is drawn anew', async () => {
+    const tab = page(pages([]));
+    const menu = tab.document.querySelector('ul');
+    menu.remove();
+    tab.document.body.insertAdjacentHTML('beforeend', MENU);
+    await tick();
+    assert.ok(tab.entry());
+});
+
+test('reads the changes of the last 30 days, today included, newest first, from the start of the first day to the end of the last', async () => {
+    const tab = page(pages([CHANGE(1)]));
+    await tab.open();
+    assert.ok(tab.panel().open);
+    const [{ route, parameters }] = tab.asked;
+    assert.equal(route, 'auditEvents');
+    assert.equal(parameters.get('$page'), '1');
+    assert.equal(parameters.get('$orderBy'), 'createdDate DESC');
+    const today = new tab.window.Date();
+    const end = new Date(parameters.get('enddate'));
+    const start = new Date(parameters.get('startdate'));
+    // the last moment of today and the first one of the day 29 days before, in the browser's time
+    assert.equal(
+        end.getTime(),
+        new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime() - 1,
+    );
+    assert.equal(
+        start.getTime(),
+        new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29).getTime(),
+    );
+    assert.deepEqual(tab.headers(), [
+        'Time',
+        'User',
+        'Action',
+        'Object type',
+        'Object',
+        'Business unit',
+    ]);
+    const [row] = tab.rows();
+    const [, who, action, type, object, unit] = tab.cells(row);
+    assert.deepEqual(
+        [who, action, type, object, unit],
+        ['Alex Example (alex.example)', 'Create', 'Role', 'Made-up role', '1001'],
+    );
+    assert.ok(tab.note().hidden);
+});
+
+test('reads every page of the range and leaves out an event that comes twice', async () => {
+    const events = [CHANGE(1), CHANGE(2), CHANGE(3), CHANGE(4), CHANGE(5)];
+    const answer = pages(events, 2);
+    // a new event came in between the pages, so the second page starts with one already read
+    const tab = page((route, query) =>
+        query.get('$page') === '2'
+            ? { body: { pageSize: 2, count: 5, items: [CHANGE(2), CHANGE(3)] } }
+            : answer(route, query),
+    );
+    await tab.open();
+    assert.deepEqual(
+        tab.asked.map(({ parameters }) => parameters.get('$page')),
+        ['1', '2', '3'],
+    );
+    assert.equal(tab.panel().querySelector('.sfmc-ux-tools-audit-count').textContent, '4 events');
+});
+
+test('shows the events in pages of the API, with buttons to page', async () => {
+    const tab = page(pages([CHANGE(1), CHANGE(2), CHANGE(3)], 2));
+    await tab.open();
+    assert.equal(tab.rows().length, 2);
+    const [previous, next] = tab.panel().querySelectorAll('.sfmc-ux-tools-audit-page');
+    assert.ok(previous.disabled);
+    next.click();
+    assert.equal(tab.rows().length, 1);
+    assert.match(
+        tab.panel().querySelector('.sfmc-ux-tools-audit-where').textContent,
+        /Page 2 of 2/,
+    );
+});
+
+test('the filters and the search narrow the list', async () => {
+    const tab = page(
+        pages([
+            CHANGE(1),
+            CHANGE(2, { operation: { id: 3, name: 'Delete' } }),
+            CHANGE(3, { object: { id: '9', name: 'Another thing' } }),
+        ]),
+    );
+    await tab.open();
+    const action = tab.panel().querySelector('select[aria-label="Action"]');
+    assert.deepEqual(
+        [...action.options].map((option) => option.value),
+        ['', 'Create', 'Delete'],
+    );
+    action.value = 'Delete';
+    action.dispatchEvent(new tab.window.Event('change'));
+    assert.equal(tab.rows().length, 1);
+    assert.equal(
+        tab.panel().querySelector('.sfmc-ux-tools-audit-count').textContent,
+        '1 of 3 events',
+    );
+    tab.panel().querySelector('select[aria-label="Action"]').value = '';
+    tab.panel()
+        .querySelector('select[aria-label="Action"]')
+        .dispatchEvent(new tab.window.Event('change'));
+    const search = tab.panel().querySelector('input[type="search"]');
+    search.value = 'another';
+    search.dispatchEvent(new tab.window.Event('input'));
+    assert.equal(tab.rows().length, 1);
+    assert.equal(tab.cells(tab.rows()[0])[4], 'Another thing');
+});
+
+test('a click on an event shows all its fields, and Back returns to the list', async () => {
+    const tab = page(pages([CHANGE(1)]));
+    await tab.open();
+    tab.rows()[0].click();
+    const terms = [...tab.panel().querySelectorAll('dt')].map((term) => term.textContent);
+    assert.ok(terms.includes('transactionId'));
+    assert.ok(terms.includes('employee.userName'));
+    assert.ok(terms.includes('createdDate'));
+    tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    assert.equal(tab.rows().length, 1);
+});
+
+test('the tab Sign-ins reads the security events and shows their columns', async () => {
+    const tab = page((route, query) =>
+        route === 'securityEvents' ? pages([SIGN_IN])(route, query) : pages([])(route, query),
+    );
+    await tab.open();
+    tab.panel().querySelector('[data-kind="sign-ins"]').click();
+    await tab.settle();
+    assert.equal(tab.asked.at(-1).route, 'securityEvents');
+    assert.deepEqual(tab.headers(), ['Time', 'User', 'Event', 'Result', 'Source', 'IP address']);
+    assert.deepEqual(tab.cells(tab.rows()[0]).slice(1), [
+        'Sam Sample (sam.sample)',
+        'Login Attempted',
+        'Successful',
+        'Fuel API',
+        '192.0.2.10',
+    ]);
+});
+
+test('without the role, it says which role is needed instead of showing an empty table', async () => {
+    const tab = page(() => ({
+        status: 403,
+        body: { message: 'Insufficient Privileges to complete this action.', errorcode: 20002 },
+    }));
+    await tab.open();
+    assert.match(tab.note().textContent, /Security Administrator/);
+    assert.match(tab.note().textContent, /log out/);
+    assert.ok(tab.note().classList.contains('sfmc-ux-tools-audit-error'));
+    assert.equal(tab.panel().querySelector('table'), null);
+});
+
+test('without events, it says why there may be none', async () => {
+    const tab = page(pages([]));
+    await tab.open();
+    assert.match(tab.note().textContent, /No changes/);
+    assert.match(tab.note().textContent, /Enable Audit Trail Data Collection/);
+    assert.equal(tab.panel().querySelector('table'), null);
+    tab.panel().querySelector('[data-kind="sign-ins"]').click();
+    await tab.settle();
+    assert.match(tab.note().textContent, /business unit below the top one/);
+});
+
+test('says so when Marketing Cloud does not answer, and shows the message of a refused request', async () => {
+    const down = page(() => ({ isDown: true }));
+    await down.open();
+    assert.match(down.note().textContent, /still logged in/);
+    const refused = page(() => ({
+        status: 400,
+        body: { message: "Unable to parse date: 'x'.", errorcode: 10003 },
+    }));
+    await refused.open();
+    assert.equal(refused.note().textContent, "Unable to parse date: 'x'.");
+});
+
+test('a first day after the last one is refused without a request', async () => {
+    const tab = page(pages([CHANGE(1)]));
+    await tab.open();
+    const [from, to] = tab.panel().querySelectorAll('input[type="date"]');
+    from.value = '2026-03-05';
+    to.value = '2026-03-04';
+    tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
+    await tab.settle();
+    assert.equal(tab.asked.length, 1);
+    assert.match(tab.note().textContent, /must not come after/);
+    to.value = '2026-03-05';
+    tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
+    await tab.settle();
+    const { parameters } = tab.asked.at(-1);
+    assert.equal(new Date(parameters.get('startdate')).getTime(), new Date(2026, 2, 5).getTime());
+    assert.equal(new Date(parameters.get('enddate')).getTime(), new Date(2026, 2, 6).getTime() - 1);
+});
+
+test('stops reading once the panel is closed', async () => {
+    const answer = pages([CHANGE(1), CHANGE(2), CHANGE(3)], 1);
+    const tab = page((route, query) => ({ ...answer(route, query), isHeld: true }));
+    tab.entry().click();
+    await tab.settle();
+    tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
+    tab.release();
+    await tab.settle();
+    assert.equal(tab.asked.length, 1);
+    assert.equal(tab.panel().querySelector('table'), null);
+});
+
+test('the manifest runs the script and its stylesheet on the Marketing Cloud page, in its top frame', () => {
+    const manifest = JSON.parse(
+        readFileSync(new URL('../src/manifest.json', import.meta.url), 'utf8'),
+    );
+    const entries = manifest.content_scripts.filter((item) => item.js.includes('audit-trail.js'));
+    assert.equal(entries.length, 1);
+    const [entry] = entries;
+    assert.deepEqual(entry.matches, ['https://*.exacttarget.com/cloud/*']);
+    assert.deepEqual(entry.include_globs, ['https://mc.*']);
+    assert.ok(entry.css.includes('audit-trail.css'));
+    assert.equal(entry.all_frames, undefined);
+    assert.equal(entry.world, undefined);
+    // no new permission and no new host
+    assert.deepEqual(manifest.permissions, ['storage', 'scripting']);
+});
+
+test('every rule of the stylesheet is limited to the panel', () => {
+    const css = readFileSync(new URL('../src/audit-trail.css', import.meta.url), 'utf8').replaceAll(
+        /\/\*[\s\S]*?\*\//g,
+        '',
+    );
+    const selectors = css
+        .matchAll(/([^{}]+)\{/g)
+        .flatMap(([, list]) => list.split(','))
+        .toArray();
+    assert.ok(selectors.length > 0);
+    for (const selector of selectors) {
+        assert.match(selector.trim(), /^\.sfmc-ux-tools-audit-/);
+    }
+});
+
+test('a filter whose value the events read now do not hold is dropped on Show', async () => {
+    let events = [CHANGE(1), CHANGE(2, { employee: { id: 8, employeeName: 'Kim Placeholder' } })];
+    const tab = page((route, query) => pages(events)(route, query));
+    await tab.open();
+    const who = tab.panel().querySelector('select[aria-label="User"]');
+    who.value = 'Kim Placeholder';
+    who.dispatchEvent(new tab.window.Event('change'));
+    assert.equal(tab.rows().length, 1);
+    events = [CHANGE(3), CHANGE(4)];
+    tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
+    await settle();
+    assert.equal(tab.rows().length, 2);
+    assert.equal(tab.panel().querySelector('select[aria-label="User"]').value, '');
+});
+
+test('a filter changed with the keys keeps the focus on its list', async () => {
+    const tab = page(pages([CHANGE(1), CHANGE(2, { operation: { id: 3, name: 'Delete' } })]));
+    await tab.open();
+    const action = tab.panel().querySelector('select[aria-label="Action"]');
+    action.focus();
+    action.value = 'Delete';
+    action.dispatchEvent(new tab.window.Event('change'));
+    assert.ok(action.isConnected);
+    assert.equal(tab.document.activeElement, action);
+    assert.equal(tab.rows().length, 1);
+});
+
+test('Back returns the focus to the row of the event, and keeps the filters', async () => {
+    const tab = page(
+        pages([CHANGE(1), CHANGE(2), CHANGE(3, { operation: { id: 3, name: 'Delete' } })], 2),
+    );
+    await tab.open();
+    tab.panel().querySelector('.sfmc-ux-tools-audit-page:last-child').click();
+    const [row] = tab.rows();
+    row.dispatchEvent(new tab.window.KeyboardEvent('keydown', { key: 'Enter' }));
+    assert.ok(tab.panel().querySelector('dl'));
+    tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    assert.equal(tab.document.activeElement, tab.rows()[0]);
+    assert.match(tab.panel().querySelector('.sfmc-ux-tools-audit-where').textContent, /Page 2/);
+    const action = tab.panel().querySelector('select[aria-label="Action"]');
+    action.value = 'Delete';
+    action.dispatchEvent(new tab.window.Event('change'));
+    tab.rows()[0].click();
+    tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    assert.equal(tab.panel().querySelector('select[aria-label="Action"]').value, 'Delete');
+    assert.equal(tab.rows().length, 1);
+});
+
+test('a late answer for the tab left behind does not fill the other one', async () => {
+    const tab = page((route, query) =>
+        route === 'auditEvents'
+            ? { ...pages([CHANGE(1)])(route, query), isHeld: true }
+            : pages([SIGN_IN])(route, query),
+    );
+    tab.entry().click();
+    await settle();
+    tab.panel().querySelector('[data-kind="sign-ins"]').click();
+    await settle();
+    tab.release();
+    await settle();
+    assert.equal(tab.headers()[2], 'Event');
+    assert.equal(tab.rows().length, 1);
+});
+
+test('a session that ended is told as such', async () => {
+    const tab = page(() => ({ status: 401, body: { message: 'Not Authorized' } }));
+    await tab.open();
+    assert.match(tab.note().textContent, /still logged in/);
+});
+
+test('without a count or a page size, reading stops at an empty page', async () => {
+    const tab = page((route, query) => ({
+        body: { items: query.get('$page') === '1' ? [CHANGE(1), CHANGE(2)] : [] },
+    }));
+    await tab.open();
+    assert.equal(tab.asked.length, 2);
+    assert.equal(tab.rows().length, 2);
+});
+
+test('a day with the change to summer time counts whole', async () => {
+    const tab = page(pages([CHANGE(1)]));
+    await tab.open();
+    const [from, to] = tab.panel().querySelectorAll('input[type="date"]');
+    from.value = '2026-03-29';
+    to.value = '2026-03-29';
+    tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
+    await settle();
+    const { parameters } = tab.asked.at(-1);
+    // 23 hours long in Berlin: from 00:00 at UTC+1 to 23:59:59.999 at UTC+2
+    assert.equal(parameters.get('startdate'), '2026-03-28T23:00:00.000Z');
+    assert.equal(parameters.get('enddate'), '2026-03-29T21:59:59.999Z');
+});
+
+test('Download CSV saves the events the filters let through, with the UTC time and safe fields', async () => {
+    const tab = page(
+        pages([
+            CHANGE(1),
+            CHANGE(2, {
+                operation: { id: 3, name: 'Delete' },
+                object: { id: '9', name: '=Made-up "quoted", name' },
+            }),
+        ]),
+    );
+    await tab.open();
+    const saved = [];
+    tab.window.URL.createObjectURL = (blob) => {
+        saved.push({ blob });
+        return 'blob:made-up';
+    };
+    tab.window.URL.revokeObjectURL = () => {};
+    // the link that saves the file is made by the panel: its click is caught, and its name kept
+    const create = tab.document.createElement.bind(tab.document);
+    tab.document.createElement = (tag) => {
+        const element = create(tag);
+        if (tag === 'a') {
+            element.addEventListener('click', (clicked) => {
+                clicked.preventDefault();
+                saved.at(-1).name = element.download;
+            });
+        }
+        return element;
+    };
+    const action = tab.panel().querySelector('select[aria-label="Action"]');
+    action.value = 'Delete';
+    action.dispatchEvent(new tab.window.Event('change'));
+    const download = tab.panel().querySelector('.sfmc-ux-tools-audit-download');
+    assert.equal(download.textContent, 'Download CSV');
+    download.click();
+    const [{ blob, name }] = saved;
+    assert.match(name, /^audit-trail-changes-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.csv$/u);
+    assert.equal(blob.type, 'text/csv;charset=utf-8');
+    const bytes = Buffer.from(await blob.arrayBuffer());
+    // the mark that tells spreadsheets the file is UTF-8
+    assert.equal(bytes.subarray(0, 3).toString('hex'), 'efbbbf');
+    const content = bytes.subarray(3).toString('utf8');
+    assert.equal(
+        content,
+        '"Time (UTC)","User","Action","Object type","Object","Business unit"\r\n' +
+            '"2026-03-04T05:06:07Z","Alex Example (alex.example)","Delete","Role","\'=Made-up ""quoted"", name","1001"\r\n',
+    );
+});

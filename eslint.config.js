@@ -140,6 +140,7 @@ export default [
             'src/readable-keys.js',
             'src/journey-settings.js',
             'src/transactional-messages.js',
+            'src/audit-trail.js',
             'src/mobile-delete.js',
             'src/deep-link-shell.js',
             'src/deep-link-content-builder.js',

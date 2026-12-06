@@ -19,6 +19,7 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **Readable keys instead of random ones:** new automations, activities, data extensions, journeys, API events, sender profiles, send classifications, file locations, roles and users get a key made from their name, such as `Welcome_series`.
 - **No more "New Journey - 18 November…":** Journey Builder asks you for a real name before a new journey is saved.
 - **Transactional SMS, push and OTT messages in a list:** a new entry in the Mobile Studio menu shows them, and lets you create, change and delete them. Marketing Cloud itself has no place for this.
+- **The Audit Trail on screen:** a new entry **Audit Trail** in your user menu, below **Setup**, lists what was changed in the account and who signed in. Marketing Cloud records this but has no screen for it.
 - **Delete in Mobile Studio:** MobileConnect and MobilePush get what they lack, a way to delete one message or many, after a question that names each of them.
 - **Links to a Content Builder asset:** the address shows which asset is open, and in which business unit, so you can send it to a coworker who also has the extension. In another business unit, the link offers to switch first.
 - **Links into Email Studio:** the same for data extensions and lists, and for folders of data extensions, lists, groups and data filters.
@@ -63,6 +64,7 @@ Every section below starts with the platforms it works on: [![Engagement](images
 - **Read-only editors**, such as the summary step of an activity, get colours, explanations and underlines, but no suggestions and no fixes.
 - **Setup → Installed Packages**: the dialog with the list of scopes.
 - **The Mobile Studio menu** at the top of Marketing Cloud: the entry for [transactional messages](#transactional-messages-sms-push-and-ott).
+- **The user menu** at the top right of Marketing Cloud: the entry for [the Audit Trail](#audit-trail-changes-and-sign-ins).
 - **MobileConnect and MobilePush**: the list of messages in both, and the page of a message in MobileConnect, for [deleting messages](#delete-in-mobile-studio).
 
 #### Marketing Cloud ![Next](images/badge-next.svg)
@@ -569,6 +571,33 @@ The folder names of contents, the texts of a push content, the list for personal
 - **What Marketing Cloud does with a deleted message:** it keeps it, marked as deleted, and replaces its key and name with a random ID, so the key is free again. The panel leaves deleted messages out.
 - **Always marked as ours:** the panel shows the icon and **SFMC UX Tools** at its top, so nobody takes it for a part of Marketing Cloud.
 - **OTT is untested:** it was built from Salesforce's documentation, because we have no account with WhatsApp or a similar channel. If you have one, please tell us whether it works, in the [issues on GitHub](https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues). The tab says so too.
+
+### Audit Trail: changes and sign-ins
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+Marketing Cloud keeps a record of what is changed in an account and of who signs in, its **Audit Trail**. It has no screen for it: the records can only be read through the API or exported to a file. The extension adds that screen.
+
+- **A new entry in the menu:** click your name at the top right of Marketing Cloud. Below **Setup** you find **Audit Trail**. The small icon behind it is this extension's, to show who added the entry.
+- **Two tabs:**
+    - **Changes:** time, user, action (such as Create or ManageRoles), object type (such as Role or AccountUser), the object's name and the business unit.
+    - **Sign-ins:** time, user, event, result, source and IP address.
+- **Choose the days:** **From** and **to** pick the first and the last day, the last 30 days at first. Click **Show** to read them. Every day counts whole, from its first to its last second.
+- **All events of those days are read**, page by page, newest first. The panel says how far it is, such as "Read 120 of 480 events…". Many events take a while: about 7,000 sign-ins took around half a minute.
+- **Filters and search:** lists above the table show only one user, action, object type, event, result or source. The search box finds text in every column. It says how many events are left, such as "3 of 10 events".
+- **Pages:** as many events per page as Marketing Cloud hands out at a time, with **Previous** and **Next**.
+- **Download CSV:** saves the events that the filters and the search let through as a CSV file, with the columns of the table, to keep them somewhere or open them in a spreadsheet. The time is in UTC there, such as 2026-03-04T05:06:07Z, so that it sorts well. The file name says the tab and the days, such as `audit-trail-changes-2026-11-07-to-2026-12-06.csv`.
+- **The details of one event:** click a row to see every field Marketing Cloud stores for it, ids included. **← Back to the list** keeps your filters.
+- **Times** are shown in your local date and time.
+- **Nothing is kept:** the events are read again on each **Show** and are gone when you close the panel. Only a CSV file that you download stays, on your computer.
+- **A clear message instead of an empty table:**
+    - **Without the right role**, the panel says which one is needed: **Marketing Cloud Security Administrator**, or the permission **Audit Logging > Administer Audit Logging and API Access**. After the role was added, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.
+    - **Without any events**, it says that Marketing Cloud records them only once **Enable Audit Trail Data Collection** is ticked under **Setup → Security → Security Settings**, and keeps them 30 days, or 60 with Advanced Audit Trail.
+    - **Sign-ins** are recorded for the account as a whole, so a business unit below the top one may list none.
+- **What Marketing Cloud records** depends on your contract. Basic Audit Trail covers sign-ins, users, roles, permissions, security settings and installed packages. Advanced Audit Trail adds changes to business units, email content, imports and exports, CloudPages, MobilePush, SMS and Automation Studio.
+- **Basic or Advanced: the same panel.** Both are read the same way. Advanced only brings more events and a few more fields, such as the browser of a sign-in; the details of an event show every field there is.
+- **Tried on a real account with Basic Audit Trail:** both tabs, the filters, the search and the details, on a business unit with a few changes, and the sign-ins of the top business unit (about 7,000 in 30 days). The download was tried in Chrome. The case where Audit Trail is switched off could not be tried: once it is on, Setup shows the box ticked and greyed out, on the top business unit and on one below it alike, so it cannot be switched off again.
+- **Always marked as ours:** the panel shows the icon and **SFMC UX Tools** at its top.
 
 ### Delete in Mobile Studio
 

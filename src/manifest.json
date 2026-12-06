@@ -153,9 +153,15 @@
                 "key-rule.js",
                 "editor-theme.js",
                 "editor-format-setting.js",
-                "transactional-messages.js"
+                "transactional-messages.js",
+                "audit-trail.js"
             ],
-            "css": ["editor-codemirror.css", "editor-highlight.css", "transactional-messages.css"],
+            "css": [
+                "editor-codemirror.css",
+                "editor-highlight.css",
+                "transactional-messages.css",
+                "audit-trail.css"
+            ],
             "run_at": "document_idle"
         },
         {

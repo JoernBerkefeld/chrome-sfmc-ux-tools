@@ -4786,6 +4786,8 @@ test('the manifest runs the script on the Marketing Cloud page only, in its top 
         'editor-codemirror.css',
         'editor-highlight.css',
         'transactional-messages.css',
+        // the panel Audit Trail, which this page also opens
+        'audit-trail.css',
     ]);
     // the rule that makes a key from a name comes first, for the form of a new message; the
     // theme of the code editor is the one chosen in the options, and so is "format on save"
@@ -4794,6 +4796,7 @@ test('the manifest runs the script on the Marketing Cloud page only, in its top 
         'editor-theme.js',
         'editor-format-setting.js',
         'transactional-messages.js',
+        'audit-trail.js',
     ]);
     // the menu is in the page itself, not in the frames of the apps
     assert.equal(entry.all_frames, undefined);

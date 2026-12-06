@@ -36,7 +36,7 @@
         "ampscript-data": "^4.5.2",
         "codemirror": "5.65.21",
         "prettier": "^3.10.1",
-        "prettier-plugin-sfmc": "^2.3.3",
+        "prettier-plugin-sfmc": "^2.4.0",
         "sfmc-language-lsp": "^4.8.3",
         "ssjs-data": "^2.2.1",
         "typescript": "6.0.3"

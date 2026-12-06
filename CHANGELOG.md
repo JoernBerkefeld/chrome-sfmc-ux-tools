@@ -57,6 +57,13 @@
 
 ### Fixed
 
+- **Formatting: a browser script written by AMPscript stays working.** Content Builder removes a `<script>` element on save, so some people let AMPscript write the two tags, for example `%%=Concat("<", "script>")=%%` … `%%=Concat("<", "/script>")=%%`.
+    - **Before:** the tidy button, Shift+Alt+F and format on save ran the script's lines together, and a `//` comment could then swallow the code after it.
+    - **Now:** the code between the two expressions is formatted as JavaScript, like a real `<script>` element.
+    - **Recognised:** `Concat` with fixed text, in any letter case, quotes and spacing, also split differently or nested, with or without attributes on the tag.
+    - **Left as written:** a tag built from variables, data or other functions, or a plain string without `Concat`.
+    - **Also fixed:** the last line break of the content is kept, and no `;` is added after AMPscript that stands alone in a script.
+    - Comes with prettier-plugin-sfmc 2.4.0.
 - **Select all scopes, also for a web app or public app**: the **Select all** button was missing when the integration type was **Web App** or **Public App**. It only showed for **Server-to-Server**.
     - **Why:** these two types have an **Offline Access** checkbox right under the **Scope** bar, and the button ended up hidden inside it.
     - **Now:** the button sits in the **Scope** bar for all three types.

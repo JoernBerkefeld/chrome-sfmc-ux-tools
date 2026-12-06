@@ -578,6 +578,14 @@ The folder names of contents, the texts of a push content, the list for personal
 - **A safeguard against the wrong business unit:** right before deleting, the panel reads the message again. If it is no longer the one on screen, for example because you changed the business unit in another browser tab, nothing is deleted.
 - **Creating, changing and deleting were tried on real messages:** on a business unit with SMS and push, a test message of each kind was created, changed and deleted through the panel, and nothing else on that business unit changed. OTT could not be tried, see the last point.
 - **What Marketing Cloud does with a deleted message:** it keeps it, marked as deleted, and replaces its key and name with a random ID, so the key is free again. The panel leaves deleted messages out.
+- **A clear message when your user lacks the rights:** when Marketing Cloud refuses to list, open, create, save or delete a message because of your user's rights, the panel says what you may not do and for which channel.
+    - **SMS:** it names the permission Salesforce documents for this: **MobileConnect › General › Access** to read, **MobileConnect › Message › Create & Edit** to create, change or delete. Your admin gives it to your role in **Setup › Users › your user › Manage Roles**.
+    - **Push and OTT:** Salesforce does not document which permission is needed, so the panel names none. It asks you to have your admin check your MobilePush roles (for OTT: your access to the Chat Messaging package), or give you the role **Marketing Cloud Administrator**.
+    - **After a role change, log out and in again:** the panel says so, because a session keeps the rights it started with.
+    - **Marketing Cloud's own words** stay in brackets at the end, with its error number.
+    - **Not your role:** when Marketing Cloud answers that a business rule of the business unit is not set (error 20001), the panel says so instead, because no role changes that.
+    - **Lists to choose from:** when a list in a form is refused for your rights, the field says "Your Marketing Cloud user may not read this list". You can still type the ID or key.
+    - **Not tried with a user without these rights:** the messages follow Salesforce's documentation of errors and permissions.
 - **Always marked as ours:** the panel shows the icon and **SFMC UX Tools** at its top, so nobody takes it for a part of Marketing Cloud.
 - **OTT is untested:** it was built from Salesforce's documentation, because we have no account with WhatsApp or a similar channel. If you have one, please tell us whether it works, in the [issues on GitHub](https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues). The tab says so too.
 

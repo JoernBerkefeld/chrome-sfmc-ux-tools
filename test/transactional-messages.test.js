@@ -533,11 +533,90 @@ test('what Marketing Cloud refuses is shown with its message', async () => {
     };
     const at = page(MENU, (path) => answers[path.split('/', 1)[0]]);
     await at.open();
-    assert.match(at.text(), /did not work: Insufficient privileges/);
+    assert.match(at.text(), /did not work: Your Marketing Cloud user may not read/);
+    assert.match(at.text(), /\(Marketing Cloud said: Insufficient privileges, error 20\.\)/);
     await tab(at, 'push');
     assert.match(at.text(), /did not work: Marketing Cloud answered with 502/);
     await tab(at, 'ott');
     assert.match(at.text(), /did not work: Marketing Cloud answered with 200/);
+});
+
+test('a refusal for rights says what the user may not do, and the permission only where Salesforce names it', async () => {
+    const answers = {
+        sms: { status: 403, body: { message: 'Insufficient Privileges', errorcode: 20_002 } },
+        push: { status: 403 },
+        ott: { status: 403, body: { message: 'No', errorcode: 20_002 } },
+    };
+    const at = page(MENU, (path) => answers[path.split('/', 1)[0]]);
+    await at.open();
+    const said = at.text();
+    assert.match(said, /may not read transactional SMS messages/);
+    assert.match(said, /permission MobileConnect › General › Access/);
+    assert.match(said, /log out of Marketing Cloud and in again/);
+    assert.match(said, /\(Marketing Cloud said: Insufficient Privileges, error 20002\.\)/);
+    await tab(at, 'push');
+    assert.match(at.text(), /may not read transactional push messages/);
+    assert.match(at.text(), /does not document which permission/);
+    assert.match(at.text(), /MobilePush roles/);
+    assert.match(at.text(), /\(Marketing Cloud answered with 403\.\)/);
+    assert.doesNotMatch(at.text(), /MobileConnect/);
+    await tab(at, 'ott');
+    assert.match(at.text(), /may not read transactional OTT messages/);
+    assert.match(at.text(), /Chat Messaging package/);
+    assert.doesNotMatch(at.text(), /MobileConnect|MobilePush/);
+});
+
+test('a business rule that is not set, and a session that ended, are not told as missing rights', async () => {
+    const answers = {
+        sms: { status: 403, body: { message: 'Business Rule Not Set', errorcode: 20_001 } },
+        push: { status: 401, body: { message: 'Not Authorized', errorcode: 0 } },
+    };
+    const at = page(MENU, (path) => answers[path.split('/', 1)[0]] ?? { body: [] });
+    await at.open();
+    assert.match(at.text(), /business rule this needs is not set for this business unit/);
+    assert.doesNotMatch(at.text(), /may not read|log out/);
+    await tab(at, 'push');
+    assert.match(at.text(), /did not work: Not Authorized/);
+    assert.doesNotMatch(at.text(), /may not read/);
+});
+
+test('a refused create, save or delete names what was refused and the permission for changing SMS', async () => {
+    const refused = {
+        status: 403,
+        body: { message: 'Insufficient Privileges', errorcode: 20_002 },
+    };
+    const created = await form('sms', (path, method) =>
+        method === 'GET' ? { body: path.startsWith('sms/') ? { definitions: [] } : [] } : refused,
+    );
+    fillSms(created);
+    await created.send();
+    assert.match(
+        created.text(),
+        /Not created: Your Marketing Cloud user may not create transactional SMS messages/,
+    );
+    assert.match(created.text(), /permission MobileConnect › Message › Create & Edit/);
+
+    const saved = await editing(DEFINITION, (path, method) =>
+        method === 'GET' ? { body: DEFINITION } : refused,
+    );
+    saved.type('name', 'New name');
+    await saved.send();
+    assert.match(
+        saved.text(),
+        /Not saved: Your Marketing Cloud user may not change transactional SMS messages/,
+    );
+    assert.match(saved.text(), /Create & Edit/);
+
+    const deleted = await details((path, method) =>
+        method === 'DELETE' ? refused : { body: DEFINITION },
+    );
+    await deleted.press('Delete');
+    await deleted.press('Delete it');
+    assert.match(
+        deleted.text(),
+        /Not deleted: Your Marketing Cloud user may not delete transactional SMS messages/,
+    );
+    assert.match(deleted.text(), /Create & Edit/);
 });
 
 test('a row opens the details of its definition, and the way back shows the list again', async () => {
@@ -1733,6 +1812,30 @@ test('the content field works without its list, and the rest of the list is not 
     );
     await tick();
     assert.equal(listOf(down.field('content.customerKey')), null);
+    // refused for the user's rights: the field says so
+    assert.match(
+        down.field('content.customerKey').closest(FIELD).textContent,
+        /Your Marketing Cloud user may not read this list/,
+    );
+    // refused before, broken now: the field no longer blames the rights
+    let contentReads = 0;
+    const broken = await form('push', (path) =>
+        path.startsWith(CONTENTS) ? { status: contentReads++ === 0 ? 403 : 500 } : { body: [] },
+    );
+    await tick();
+    assert.match(
+        broken.field('content.customerKey').closest(FIELD).textContent,
+        /may not read this list/,
+    );
+    broken.button('Cancel').click();
+    await tick();
+    broken.panel().querySelector('.sfmc-ux-tools-transactional-new').click();
+    await tick();
+    await tick();
+    assert.match(
+        broken.field('content.customerKey').closest(FIELD).textContent,
+        /The list to choose from could not be read/,
+    );
     down.type('content.customerKey', 'typed');
     assert.equal(down.field('content.customerKey').value, 'typed');
 

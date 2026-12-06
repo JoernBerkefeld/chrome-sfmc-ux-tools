@@ -131,6 +131,28 @@
     const MOBILE_VIEWS = new Set(['push', 'sms', 'inapp']);
     // said under a field whose list could not be read
     const NO_LIST = 'The list to choose from could not be read. Type the id or key.';
+    // said under a field whose list Marketing Cloud refused for the user's rights
+    const NO_RIGHTS_LIST = 'Your Marketing Cloud user may not read this list. Type the id or key.';
+    // the requests run with the session of the page, so the role of the user in Setup decides
+    // what is refused, not an installed package. Salesforce's "Permissions for MobileConnect"
+    // names these two; for push and OTT no page that names one was found, so none is named
+    const RIGHTS = {
+        sms: {
+            name: 'SMS',
+            read: 'MobileConnect › General › Access',
+            change: 'MobileConnect › Message › Create & Edit',
+        },
+        push: { name: 'push', ask: 'to check your MobilePush roles' },
+        ott: { name: 'OTT', ask: 'to check your access to the Chat Messaging package' },
+    };
+    // what each way of asking does to a message
+    const DOING = { GET: 'read', POST: 'create', PATCH: 'change', DELETE: 'delete' };
+    // the rights a session has are those it started with (seen with the Audit Trail's role)
+    const SIGN_IN_AGAIN =
+        'After a role change, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.';
+    // Salesforce's error table for REST: 20002 "Insufficient Privileges" is the user's rights,
+    // 20001 "Business Rule Not Set" a setting of the account
+    const RULE_NOT_SET = 20_001;
     // said of an app that MobilePush greys out, in the list and under the field that holds its id
     const NO_CREDENTIALS = 'no push credentials set up';
     const APP_REFUSED =
@@ -595,6 +617,8 @@
     // counts how often all of these lists were forgotten at once: what was kept of one before
     // that is not put back afterwards
     let cleared = 0;
+    // the lists Marketing Cloud refused for the user's rights the last time they were asked for
+    const refusedOffers = new Set();
     // what the mobile messages of Content Builder say, by their customer key, as it was read
     // for the details of a push message; kept until the lists are read again
     const texts = new Map();
@@ -653,6 +677,37 @@
     }
 
     /**
+     * Says what a refusal for the user's rights means, for a request about transactional messages:
+     * who can give the rights, and the permission where Salesforce names it.
+     *
+     * @param {string} path address below the API
+     * @param {string} method GET, POST, PATCH or DELETE
+     * @param {number} status the status of the answer
+     * @param {unknown} answer what came with it
+     * @returns {string|undefined} what to say; nothing for any other answer
+     */
+    function refusal(path, method, status, answer) {
+        const rights = RIGHTS[path.slice(MESSAGES.length).split('/', 1)[0]];
+        if (status !== 403 || !rights || !path.startsWith(MESSAGES)) {
+            return;
+        }
+        const code = answer?.errorcode;
+        const said =
+            typeof answer?.message === 'string' && answer.message
+                ? `(Marketing Cloud said: ${answer.message}${code === undefined || code === null ? '' : `, error ${code}`}.)`
+                : '(Marketing Cloud answered with 403.)';
+        if (Number(code) === RULE_NOT_SET) {
+            return `Marketing Cloud says a business rule this needs is not set for this business unit: no role of your user changes that. ${said}`;
+        }
+        const doing = DOING[method] ?? 'change';
+        const permission = rights[doing === 'read' ? 'read' : 'change'];
+        const who = permission
+            ? `Salesforce names the permission ${permission} for this: ask your admin to give it to your role (Setup › Users › your user › Manage Roles).`
+            : `Salesforce does not document which permission this needs: ask your admin ${rights.ask}, or to give you the role Marketing Cloud Administrator.`;
+        return `Your Marketing Cloud user may not ${doing} transactional ${rights.name} messages. ${who} ${SIGN_IN_AGAIN} ${said}`;
+    }
+
+    /**
      * Asks Marketing Cloud's API through the page.
      *
      * @param {string} path address below the API
@@ -693,7 +748,9 @@
         const isUnreadable = method === 'GET' && !isObject;
         if (isUnreadable || !response.ok) {
             const error = new Error(
-                answer?.message || `Marketing Cloud answered with ${response.status}.`,
+                refusal(path, method, response.status, answer) ||
+                    answer?.message ||
+                    `Marketing Cloud answered with ${response.status}.`,
             );
             error.status = response.status;
             throw error;
@@ -905,6 +962,7 @@
                           return isWhole;
                       })
                     : await ask(from.path);
+                refusedOffers.delete(name);
                 if (isWhole && offers.get(name) === offer) {
                     // only what can be chosen
                     offer.entries = from
@@ -915,8 +973,13 @@
                             label: typeof entry.label === 'string' ? entry.label : '',
                         }));
                 }
-            } catch {
-                // whoever asked does without the list
+            } catch (ex) {
+                // whoever asked does without the list, and is told when it was refused for rights
+                if (ex?.status === 403) {
+                    refusedOffers.add(name);
+                } else {
+                    refusedOffers.delete(name);
+                }
             }
             offer.wanted = [];
             if (!offer.entries && offers.get(name) === offer) {
@@ -1916,7 +1979,9 @@
             ]) {
                 face.removeAttribute(attribute);
             }
-            drop.replaceWith(make('span', 'help', NO_LIST));
+            drop.replaceWith(
+                make('span', 'help', refusedOffers.has(name) ? NO_RIGHTS_LIST : NO_LIST),
+            );
         };
         // the folders come when they come, and are done without when they do not
         const nameFolders = async () => {

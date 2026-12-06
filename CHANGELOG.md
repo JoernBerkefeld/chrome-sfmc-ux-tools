@@ -43,6 +43,18 @@
     - **Tried on a real account:** the entry, all 375 rules of a business unit, search, filters and details. Not tried yet: whether rules differ between business units, and what a user without administrator roles sees.
     - The extension runs two more scripts and one more stylesheet on the Marketing Cloud page (`https://mc.<stack>.exacttarget.com/cloud/`), where it ran already. It needs no new permission.
 
+### Changed
+
+- **Transactional messages: a clear message when your user lacks the rights.** Before, the panel only showed Marketing Cloud's short "Insufficient Privileges".
+    - **It says what you may not do:** read, create, change or delete transactional SMS, push or OTT messages.
+    - **SMS:** it names the permission Salesforce documents: **MobileConnect › General › Access** to read, **MobileConnect › Message › Create & Edit** to change.
+    - **Push and OTT:** Salesforce documents no permission for them, so none is named. It points to your MobilePush roles, the Chat Messaging package for OTT, or the role **Marketing Cloud Administrator**.
+    - **It reminds you** to log out and in again after a role change.
+    - **Marketing Cloud's own words** and error number stay at the end.
+    - **A business rule that is not set** (error 20001) is told as such, not as missing rights.
+    - **Lists in a form** that are refused for your rights say so in the field.
+    - **Not tried with a user without these rights:** built from Salesforce's documentation.
+
 ### Fixed
 
 - **Select all scopes, also for a web app or public app**: the **Select all** button was missing when the integration type was **Web App** or **Public App**. It only showed for **Server-to-Server**.

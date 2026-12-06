@@ -681,9 +681,8 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
     - Where the extension knows better, it shows a short note, marked with its icon. Point at the icon to see where the note comes from. Marketing Cloud's own text is one click away, under **What Salesforce says**.
     - A rule whose values the extension cannot explain shows its raw values in grey, as **not decoded**, instead of a guess.
 - **Share what you know:** every rule has a link below its description.
-    - **Know what this rule does? Tell us about it** is on every rule without a note.
-    - **Improve this description** is on every rule with a note.
-    - Both open a new issue on GitHub in a new tab, with the title already filled in: **[Business rule: new description] RULE_NAME** or **[Business rule: improve description] RULE_NAME**. Please keep that title, so the issue can be matched to its rule.
+    - **Improve this description** is on every rule.
+    - It opens a new issue on GitHub in a new tab, with the title already filled in: **[Business rule: new description] RULE_NAME** for a rule without a note, **[Business rule: improve description] RULE_NAME** for a rule with one. Please keep that title, so the issue can be matched to its rule.
     - The text of the issue names the rule and, where there is one, quotes the note. It asks what the rule does and where that knowledge comes from.
     - None of your account's values go along.
     - What you share there becomes a note in a later version, for everyone.

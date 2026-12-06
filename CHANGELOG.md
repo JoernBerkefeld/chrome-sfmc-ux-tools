@@ -34,7 +34,7 @@
         - **Download CSV** saves that view, with the MID and name of each business unit in its column title and the MID of the top parent in the file name.
         - The comparison is kept only in this browser tab, until you close it.
     - **Honest readings:** rules that keep their number in an unusual place, such as the limit of business units, are read correctly. Notes correct or add to Marketing Cloud's descriptions where they are wrong or too short, each with its source. Rules the extension cannot explain show their raw values in grey, as **not decoded**.
-    - **Share what you know:** every rule has a link. A rule without a note asks **Know what this rule does? Tell us about it**. A rule with a note offers **Improve this description**.
+    - **Share what you know:** every rule has a link. The link reads **Improve this description** on every rule.
         - The link opens a new issue on GitHub in a new tab. Its title is already filled in, **[Business rule: new description] RULE_NAME** or **[Business rule: improve description] RULE_NAME**, and its text asks to keep that title.
         - The text also names the rule and, where there is one, quotes the note.
         - None of your account's values go along.

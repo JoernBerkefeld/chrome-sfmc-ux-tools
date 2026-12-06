@@ -305,7 +305,7 @@ test('every rule has a link that opens a new issue in a new tab: to tell what it
         );
     }
     // without a note: asks what the rule does, with the extension's icon that says so
-    assert.equal(linkOf('ExampleSwitch').textContent, 'Know what this rule does? Tell us about it');
+    assert.equal(linkOf('ExampleSwitch').textContent, 'Improve this description');
     assert.equal(
         queryOf('ExampleSwitch').get('title'),
         '[Business rule: new description] ExampleSwitch',

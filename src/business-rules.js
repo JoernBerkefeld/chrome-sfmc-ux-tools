@@ -554,11 +554,7 @@
                   ]
             ).join('\n\n'),
         );
-        const link = make(
-            'a',
-            'share',
-            note ? 'Improve this description' : 'Know what this rule does? Tell us about it',
-        );
+        const link = make('a', 'share', 'Improve this description');
         link.href = address.href;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
@@ -591,7 +587,9 @@
             cell.append(item.description);
             const ask = make('div', 'share-first');
             ask.append(
-                icon('asks you to share what this rule does, as a new issue on GitHub.'),
+                icon(
+                    'asks you to improve Marketing Cloud’s description, as a new issue on GitHub.',
+                ),
                 ' ',
                 shareLink(item),
             );

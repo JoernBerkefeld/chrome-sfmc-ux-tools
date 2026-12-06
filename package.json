@@ -56,6 +56,6 @@
         "globals": "^17.14.0",
         "husky": "^9.1.7",
         "jsdom": "^31.0.1",
-        "puppeteer-core": "^25.19.0"
+        "puppeteer-core": "^26.0.0"
     }
 }

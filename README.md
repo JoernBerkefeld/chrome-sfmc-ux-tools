@@ -587,6 +587,10 @@ The folder names of contents, the texts of a push content, the list for personal
 
 Marketing Cloud keeps a record of what is changed in an account and of who signs in, its **Audit Trail**. It has no screen for it: the records can only be read through the API or exported to a file. The extension adds that screen.
 
+![The Audit Trail panel on the tab Changes, with made-up events: a list of who created a role, changed its permissions or gave a user roles, with the time, the user, the action, the object type, the object and the business unit; above it the days, filters for user, action and object type, a search box and the button Download CSV](images/audit-changes.png)
+
+![The Audit Trail panel on the tab Sign-ins, with made-up events: who signed in or out and when, whether it worked or failed, where it came from and from which IP address; above it filters for user, event, result and source](images/audit-sign-ins.png)
+
 - **A new entry in the menu:** click your name at the top right of Marketing Cloud. Below **Setup** you find **Audit Trail**. The small icon behind it is this extension's, to show who added the entry.
 - **Two tabs:**
     - **Changes:** time, user, action (such as Create or ManageRoles), object type (such as Role or AccountUser), the object's name and the business unit.

@@ -1307,6 +1307,59 @@ async function nextHandlebars(context) {
     await page.close();
 }
 
+/**
+ * Opens the demo page of the panel "Audit Trail" on one of its tabs, once its events are read.
+ *
+ * @param {object} context browser, origin and problems
+ * @param {string} tab text of the tab: Changes or Sign-ins
+ * @returns {Promise.<object>} the page
+ */
+async function auditPage(context, tab) {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    // the times in the table follow the browser's time zone; the pictures show UTC
+    await page.emulateTimezone('UTC');
+    await page.goto(`${context.origin}/demo/audit-trail.html`);
+    await expect(page, 'the menu entry Audit Trail', () =>
+        document.querySelector('[data-sfmc-ux-tools-audit] a'),
+    );
+    await page.click('[data-sfmc-ux-tools-audit] a');
+    await press(page, tab);
+    await expect(
+        page,
+        `the events of the tab ${tab}`,
+        (wanted) =>
+            document
+                .querySelector('dialog [aria-selected="true"]')
+                ?.textContent.trim()
+                .startsWith(wanted) && document.querySelectorAll('dialog tbody tr').length > 0,
+        tab,
+    );
+    await pause(200);
+    return page;
+}
+
+/**
+ * The Audit Trail: the changes made in the account.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function auditChanges(context) {
+    const page = await auditPage(context, 'Changes');
+    await picture(page, 'audit-changes.png', await regionOf(page, [PANEL], { margin: 0 }));
+    await page.close();
+}
+
+/**
+ * The Audit Trail: sign-ins and sign-outs.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function auditSignIns(context) {
+    const page = await auditPage(context, 'Sign-ins');
+    await picture(page, 'audit-sign-ins.png', await regionOf(page, [PANEL], { margin: 0 }));
+    await page.close();
+}
+
 const CAPTURES = {
     colours,
     completion,
@@ -1329,6 +1382,8 @@ const CAPTURES = {
     sqlCheck,
     recordSearch,
     mobileDelete,
+    auditChanges,
+    auditSignIns,
     linkDialog,
     options,
 };

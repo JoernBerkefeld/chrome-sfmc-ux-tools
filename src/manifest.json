@@ -154,13 +154,18 @@
                 "editor-theme.js",
                 "editor-format-setting.js",
                 "transactional-messages.js",
-                "audit-trail.js"
+                "csv.js",
+                "audit-trail.js",
+                "business-rules-map.js",
+                "business-rules.js",
+                "business-rules-all.js"
             ],
             "css": [
                 "editor-codemirror.css",
                 "editor-highlight.css",
                 "transactional-messages.css",
-                "audit-trail.css"
+                "audit-trail.css",
+                "business-rules.css"
             ],
             "run_at": "document_idle"
         },

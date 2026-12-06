@@ -15,6 +15,33 @@
     - **Nothing is kept:** the events are read when you click **Show** and are gone when you close the panel; only a CSV file you download stays on your computer.
     - **Tried on a real account:** both tabs, filters, search and details, including about 7,000 sign-ins of a top business unit, and the download in Chrome. The case where Audit Trail is switched off could not be tried: once on, Setup does not let it be switched off.
     - The extension runs one more script and stylesheet on the Marketing Cloud page (`https://mc.<stack>.exacttarget.com/cloud/`), where it ran already. It needs no new permission.
+- **Business rules on screen**: Marketing Cloud's business rules are the switches and limits of an account, such as which features are on and how many users or business units it may have. Only Salesforce Support can change them, and Marketing Cloud shows them nowhere. A new entry **Business Rules** in the user menu, below **Setup** and **Audit Trail**, opens a panel that lists them.
+    - **One table:** rule, state in plain words, default, last change and Marketing Cloud's own description.
+        - States changed from the default are light blue, those not decoded grey and slanted; a short legend explains the colours.
+        - Where the extension has a note, Marketing Cloud's description is folded away under **What Salesforce says**.
+    - **Search and filter:** find a rule by a part of its name or description; show only rules that are on, off, have a number or text, were changed from the default, or are not decoded.
+    - **The details of one rule** show every value Marketing Cloud sends for it.
+    - **Download CSV** saves the rules on show as a file: rule, state in plain words, default, Salesforce's description, and the extension's note. The state column is titled with the MID and name of the business unit, and the MID is in the file name.
+    - **The panel names the business unit** the rules belong to, with its MID.
+    - **Compare all business units:** a button reads the business rules of every business unit you have access to, one after another, in the same tab, and then switches back to where you started.
+        - Before it starts, it warns when other Marketing Cloud tabs are open, because the switch reloads them too. It says how many there are, with a **Go to tab** button for each.
+        - A warning in red asks to save open work first, because each switch reloads every Marketing Cloud tab.
+        - A note says that only business units you have access to can be compared, and how many others the account has.
+        - A box covers the whole page while it runs: which business unit of how many is read, a turning wheel, the time so far, and **Cancel**.
+        - Every other Marketing Cloud tab of the same Chrome profile is covered by a box too, until the comparison ends or its tab is closed. It says that another tab is comparing, how far it is, and has a **Go to that tab** button.
+        - The panel then has a second tab, **All business units**, with one column per business unit (name and MID). **Only rules that differ** is on at first; values that differ from most business units are marked.
+        - The table keeps its scroll bars in view, and **Full screen** shows it on the whole screen.
+        - **Download CSV** saves that view, with the MID and name of each business unit in its column title and the MID of the top parent in the file name.
+        - The comparison is kept only in this browser tab, until you close it.
+    - **Honest readings:** rules that keep their number in an unusual place, such as the limit of business units, are read correctly. Notes correct or add to Marketing Cloud's descriptions where they are wrong or too short, each with its source. Rules the extension cannot explain show their raw values in grey, as **not decoded**.
+    - **Share what you know:** every rule has a link. A rule without a note asks **Know what this rule does? Tell us about it**. A rule with a note offers **Improve this description**.
+        - The link opens a new issue on GitHub in a new tab. Its title is already filled in, **[Business rule: new description] RULE_NAME** or **[Business rule: improve description] RULE_NAME**, and its text asks to keep that title.
+        - The text also names the rule and, where there is one, quotes the note.
+        - None of your account's values go along.
+    - **Read only, nothing kept:** the rules are read when the panel opens and are gone when it closes.
+    - **What it relies on:** an address of Marketing Cloud's own server that its apps use but Salesforce has not documented. It may change without notice.
+    - **Tried on a real account:** the entry, all 375 rules of a business unit, search, filters and details. Not tried yet: whether rules differ between business units, and what a user without administrator roles sees.
+    - The extension runs two more scripts and one more stylesheet on the Marketing Cloud page (`https://mc.<stack>.exacttarget.com/cloud/`), where it ran already. It needs no new permission.
 
 ### Fixed
 

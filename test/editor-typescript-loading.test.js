@@ -43,6 +43,7 @@ function background(state) {
                 },
             },
         },
+        tabs: { onRemoved: { addListener: () => {} } },
         scripting: {
             executeScript: (injection) => {
                 // copied, because an object of the script's world is never deep-equal to one of the test

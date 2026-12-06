@@ -1,0 +1,442 @@
+/*
+ * SFMC UX Tools — the panel "Business Rules" on the Marketing Cloud page.
+ * Every rule starts with a class of the panel, so that nothing of the page itself is restyled.
+ */
+.sfmc-ux-tools-rules-panel {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
+    color: #181818;
+    font:
+        13px/1.5 system-ui,
+        sans-serif;
+    max-height: 80vh;
+    max-width: 1200px;
+    overflow: hidden;
+    padding: 16px;
+    width: 90vw;
+}
+/* the list scrolls inside the panel, so that the scroll bars of a wide table stay in view */
+.sfmc-ux-tools-rules-panel[open] {
+    display: flex;
+    flex-direction: column;
+}
+.sfmc-ux-tools-rules-panel > * {
+    flex: none;
+}
+.sfmc-ux-tools-rules-panel > .sfmc-ux-tools-rules-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+}
+.sfmc-ux-tools-rules-body > * {
+    flex: none;
+}
+/* a button keeps its own width in the column */
+.sfmc-ux-tools-rules-body > button {
+    align-self: flex-start;
+}
+.sfmc-ux-tools-rules-body > .sfmc-ux-tools-rules-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+/* full screen: the panel takes the whole window */
+.sfmc-ux-tools-rules-panel.sfmc-ux-tools-rules-is-full {
+    border: 0;
+    border-radius: 0;
+    box-sizing: border-box;
+    height: 100%;
+    margin: 0;
+    max-height: none;
+    max-width: none;
+    width: 100%;
+}
+.sfmc-ux-tools-rules-full {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    cursor: pointer;
+    font: inherit;
+    margin-right: 8px;
+    padding: 2px 12px;
+}
+.sfmc-ux-tools-rules-panel::backdrop {
+    background: rgb(0 0 0 / 40%);
+}
+.sfmc-ux-tools-rules-head {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+}
+.sfmc-ux-tools-rules-head h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+}
+.sfmc-ux-tools-rules-icon {
+    vertical-align: text-bottom;
+}
+.sfmc-ux-tools-rules-made-by {
+    color: #5c5c5c;
+    margin: 0 12px 0 auto;
+}
+.sfmc-ux-tools-rules-made-by .sfmc-ux-tools-rules-icon {
+    margin-right: 6px;
+}
+.sfmc-ux-tools-rules-close,
+.sfmc-ux-tools-rules-back {
+    background: none;
+    border: 0;
+    color: #0176d3;
+    cursor: pointer;
+    font: inherit;
+    padding: 4px 8px;
+}
+.sfmc-ux-tools-rules-close {
+    color: #181818;
+    font-size: 20px;
+    line-height: 1;
+}
+.sfmc-ux-tools-rules-unit {
+    font-weight: 600;
+    margin: 4px 0 0;
+}
+.sfmc-ux-tools-rules-about {
+    color: #5c5c5c;
+    margin: 8px 0 12px;
+}
+.sfmc-ux-tools-rules-bar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 12px;
+}
+.sfmc-ux-tools-rules-bar select,
+.sfmc-ux-tools-rules-bar input {
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    font: inherit;
+    padding: 2px 6px;
+}
+.sfmc-ux-tools-rules-download {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    cursor: pointer;
+    font: inherit;
+    margin-left: auto;
+    padding: 2px 12px;
+}
+.sfmc-ux-tools-rules-search {
+    min-width: 280px;
+}
+.sfmc-ux-tools-rules-note {
+    background: #eef4ff;
+    border-left: 3px solid #0176d3;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+}
+.sfmc-ux-tools-rules-note.sfmc-ux-tools-rules-error {
+    background: #fef1ee;
+    border-left-color: #ba0517;
+}
+.sfmc-ux-tools-rules-count {
+    color: #5c5c5c;
+    margin: 0 0 4px;
+}
+.sfmc-ux-tools-rules-list {
+    border-collapse: collapse;
+    width: 100%;
+}
+.sfmc-ux-tools-rules-list th,
+.sfmc-ux-tools-rules-list td {
+    border-bottom: 1px solid #e5e5e5;
+    padding: 4px 8px;
+    text-align: left;
+    vertical-align: top;
+}
+.sfmc-ux-tools-rules-list th {
+    background: #f3f3f3;
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+}
+.sfmc-ux-tools-rules-list tbody tr {
+    cursor: pointer;
+}
+.sfmc-ux-tools-rules-list tbody tr:hover,
+.sfmc-ux-tools-rules-list tbody tr:focus {
+    background: #eef4ff;
+}
+.sfmc-ux-tools-rules-name {
+    font-family: ui-monospace, monospace;
+    /* seen live in a narrow window: without it, a name broke after every few letters */
+    min-width: 24ch;
+    overflow-wrap: anywhere;
+}
+/* a state that differs from the default, and one the extension cannot read */
+.sfmc-ux-tools-rules-changed {
+    background: #dcecfb;
+}
+.sfmc-ux-tools-rules-raw {
+    color: #747474;
+    font-style: italic;
+}
+/* what the colours of a table mean */
+.sfmc-ux-tools-rules-legend {
+    color: #5c5c5c;
+    font-size: 12px;
+    margin: 0 0 4px;
+}
+.sfmc-ux-tools-rules-sample {
+    border: 1px solid #e5e5e5;
+    border-radius: 2px;
+    margin-left: 12px;
+    padding: 0 6px;
+}
+.sfmc-ux-tools-rules-sample:first-child {
+    margin-left: 0;
+}
+/* Salesforce's own description, folded away below the extension's note */
+.sfmc-ux-tools-rules-salesforce {
+    color: #5c5c5c;
+    margin-top: 4px;
+}
+.sfmc-ux-tools-rules-salesforce summary {
+    color: #0176d3;
+    cursor: pointer;
+}
+/* the warning to save open work before the business units are switched */
+.sfmc-ux-tools-rules-unsaved {
+    color: #ba0517;
+    font-weight: 600;
+    margin: 0 0 8px;
+}
+.sfmc-ux-tools-rules-note-added {
+    color: #181818;
+}
+.sfmc-ux-tools-rules-note-added .sfmc-ux-tools-rules-icon {
+    margin-right: 4px;
+}
+.sfmc-ux-tools-rules-share-first {
+    color: #5c5c5c;
+    margin-top: 4px;
+}
+.sfmc-ux-tools-rules-share-first .sfmc-ux-tools-rules-icon {
+    margin-right: 4px;
+}
+.sfmc-ux-tools-rules-share {
+    color: #0176d3;
+}
+.sfmc-ux-tools-rules-details {
+    display: grid;
+    gap: 4px 16px;
+    grid-template-columns: max-content 1fr;
+    margin: 12px 0 0;
+}
+.sfmc-ux-tools-rules-details dt {
+    color: #5c5c5c;
+}
+.sfmc-ux-tools-rules-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.sfmc-ux-tools-rules-compare {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    cursor: pointer;
+    font: inherit;
+    padding: 2px 12px;
+}
+.sfmc-ux-tools-rules-views {
+    border-bottom: 1px solid #c9c9c9;
+    display: flex;
+    gap: 4px;
+    margin: 8px 0 12px;
+}
+.sfmc-ux-tools-rules-views[hidden] {
+    display: none;
+}
+.sfmc-ux-tools-rules-view {
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: #5c5c5c;
+    cursor: pointer;
+    font: inherit;
+    padding: 4px 12px;
+}
+.sfmc-ux-tools-rules-view[aria-selected='true'] {
+    border-bottom-color: #0176d3;
+    color: #181818;
+    font-weight: 600;
+}
+.sfmc-ux-tools-rules-prepare-head {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0 0 8px;
+}
+.sfmc-ux-tools-rules-warning {
+    background: #fef0cd;
+    border-left: 3px solid #dd7a01;
+    margin: 0 0 8px;
+    padding: 8px 12px;
+}
+.sfmc-ux-tools-rules-tabs {
+    margin: 0 0 8px;
+    padding-left: 20px;
+}
+.sfmc-ux-tools-rules-tabs li {
+    margin: 2px 0;
+}
+.sfmc-ux-tools-rules-go,
+.sfmc-ux-tools-rules-again {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    cursor: pointer;
+    font: inherit;
+    padding: 0 8px;
+}
+.sfmc-ux-tools-rules-actions {
+    display: flex;
+    gap: 8px;
+    margin: 12px 0 0;
+}
+.sfmc-ux-tools-rules-start {
+    background: #0176d3;
+    border: 1px solid #0176d3;
+    border-radius: 4px;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    padding: 2px 16px;
+}
+.sfmc-ux-tools-rules-start:disabled {
+    background: #c9c9c9;
+    border-color: #c9c9c9;
+    cursor: default;
+}
+.sfmc-ux-tools-rules-compared {
+    margin: 0 0 8px;
+}
+/* the sentence that nothing is kept beyond this tab */
+.sfmc-ux-tools-rules-kept {
+    color: #747474;
+    font-size: 12px;
+    margin: 0 0 8px;
+}
+.sfmc-ux-tools-rules-only {
+    white-space: nowrap;
+}
+.sfmc-ux-tools-rules-scroll {
+    overflow-x: auto;
+}
+.sfmc-ux-tools-rules-compare-table tbody tr {
+    cursor: default;
+}
+.sfmc-ux-tools-rules-compare-table td,
+.sfmc-ux-tools-rules-compare-table th {
+    min-width: 12ch;
+}
+/* the rule's name stays in view while the business units scroll sideways */
+.sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name,
+.sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name-head {
+    background: #fff;
+    left: 0;
+    position: sticky;
+    z-index: 1;
+}
+.sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name-head {
+    background: #f3f3f3;
+    z-index: 2;
+}
+/* seen live: the cell width of the business units won over the width of the name */
+.sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name {
+    min-width: 24ch;
+}
+.sfmc-ux-tools-rules-mid {
+    color: #5c5c5c;
+    font-weight: 400;
+}
+.sfmc-ux-tools-rules-differs {
+    background: #fef0cd;
+    font-weight: 600;
+}
+.sfmc-ux-tools-rules-not-sent {
+    color: #747474;
+    font-style: italic;
+}
+.sfmc-ux-tools-rules-run {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
+    color: #181818;
+    font:
+        13px/1.5 system-ui,
+        sans-serif;
+    max-width: 560px;
+    padding: 16px;
+}
+.sfmc-ux-tools-rules-run::backdrop {
+    background: rgb(0 0 0 / 60%);
+}
+.sfmc-ux-tools-rules-run h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 8px;
+}
+.sfmc-ux-tools-rules-run-progress {
+    align-items: center;
+    display: flex;
+    font-weight: 600;
+    gap: 8px;
+}
+.sfmc-ux-tools-rules-run-told {
+    color: #5c5c5c;
+}
+.sfmc-ux-tools-rules-run-cancel {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    cursor: pointer;
+    font: inherit;
+    padding: 2px 12px;
+}
+/* the note that only business units with access can be compared */
+.sfmc-ux-tools-rules-access {
+    color: #747474;
+    font-size: 12px;
+    margin: 0 0 8px;
+}
+.sfmc-ux-tools-rules-spinner {
+    animation: sfmc-ux-tools-rules-spin 0.9s linear infinite;
+    border: 2px solid #c9c9c9;
+    border-radius: 50%;
+    border-top-color: #0176d3;
+    flex: none;
+    height: 14px;
+    width: 14px;
+}
+@keyframes sfmc-ux-tools-rules-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+/* without motion, the spinner stands still and the ticking clock shows it is busy */
+@media (prefers-reduced-motion: reduce) {
+    .sfmc-ux-tools-rules-spinner {
+        animation: none;
+    }
+}
+.sfmc-ux-tools-rules-run-time {
+    color: #5c5c5c;
+    font-variant-numeric: tabular-nums;
+}

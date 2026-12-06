@@ -20,6 +20,7 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **No more "New Journey - 18 November…":** Journey Builder asks you for a real name before a new journey is saved.
 - **Transactional SMS, push and OTT messages in a list:** a new entry in the Mobile Studio menu shows them, and lets you create, change and delete them. Marketing Cloud itself has no place for this.
 - **The Audit Trail on screen:** a new entry **Audit Trail** in your user menu, below **Setup**, lists what was changed in the account and who signed in. Marketing Cloud records this but has no screen for it.
+- **Business rules on screen:** a new entry **Business Rules** in your user menu lists the switches and limits of your account, such as which features are on, in plain words. Marketing Cloud has no screen for them.
 - **Delete in Mobile Studio:** MobileConnect and MobilePush get what they lack, a way to delete one message or many, after a question that names each of them.
 - **Links to a Content Builder asset:** the address shows which asset is open, and in which business unit, so you can send it to a coworker who also has the extension. In another business unit, the link offers to switch first.
 - **Links into Email Studio:** the same for data extensions and lists, and for folders of data extensions, lists, groups and data filters.
@@ -64,7 +65,7 @@ Every section below starts with the platforms it works on: [![Engagement](images
 - **Read-only editors**, such as the summary step of an activity, get colours, explanations and underlines, but no suggestions and no fixes.
 - **Setup → Installed Packages**: the dialog with the list of scopes.
 - **The Mobile Studio menu** at the top of Marketing Cloud: the entry for [transactional messages](#transactional-messages-sms-push-and-ott).
-- **The user menu** at the top right of Marketing Cloud: the entry for [the Audit Trail](#audit-trail-changes-and-sign-ins).
+- **The user menu** at the top right of Marketing Cloud: the entries for [the Audit Trail](#audit-trail-changes-and-sign-ins) and [the business rules](#business-rules-switches-and-limits).
 - **MobileConnect and MobilePush**: the list of messages in both, and the page of a message in MobileConnect, for [deleting messages](#delete-in-mobile-studio).
 
 #### Marketing Cloud ![Next](images/badge-next.svg)
@@ -193,6 +194,7 @@ The extension checks your AMPscript and SSJS while you type.
     - **Hints too:** Marketing Cloud's hints, such as a missing `WHERE`, are shown in yellow at the place they name.
     - **One wrong field at a time:** Marketing Cloud names only one unknown field per check. Fix it and the next one shows up.
     - **When Marketing Cloud does not say where:** the mark is at the start of the query.
+
 - **A `<script>` that will be lost** (Content Builder): Marketing Cloud removes JavaScript for the browser from emails, email templates and content blocks when it saves them, and still says the save worked. The extension underlines the opening `<script>` tag.
 
     ![A made-up email in the code view: the opening <script> tag of a script for the browser is underlined in red, and the box above it says that Marketing Cloud removes this script, tag and content, when you save, that the editor may still show it afterwards, and that runat="server" may be missing](images/lost-script.png)
@@ -201,6 +203,7 @@ The extension checks your AMPscript and SSJS while you type.
     - **Yellow** in a content block on its own: it may have been meant for a CloudPage, but the block loses the script when it is saved all the same.
     - **Not marked:** server-side scripts (`<script runat="server">`), AMPscript, and everything in CloudPages, which keeps such scripts.
     - **Good to know:** after the save the editor may still show the tag although the stored content no longer has it. If you meant server-side JavaScript, add `runat="server"` to the tag.
+
 - **A tag typed into the text editor** (Content Builder): the **Content** tab of a free form block and a text block is a text editor. A tag typed there, such as `<script>` or `<div>`, is saved as plain text: readers see it as written, and code in it never runs.
 
     ![The Content tab of a made-up free form block: a note above the text editor says that "<script>" and one more look like HTML tags, are saved as plain text and belong in the HTML Editor tab; in the text, the typed <script> and </script> are underlined in yellow](images/rich-text.png)
@@ -209,6 +212,7 @@ The extension checks your AMPscript and SSJS while you type.
     - **A note above the editor** says what happens and that HTML and code belong in the HTML Editor tab of the block.
     - **Not marked:** formatting made with the editor's buttons, comparisons such as `a < b`, and AMPscript in `%%[ ]%%` and `%%= =%%`.
     - **Only a warning:** saving works as before.
+
 - **Not covered**: what is inside a browser script is not checked, and there is no list of all problems yet.
 - **In Marketing Cloud Next**: AMPscript that Marketing Cloud Next does not support is underlined, such as a function that only Engagement has, and so is server-side JavaScript. Point at the underline to read why.
     - **Handlebars too:** a helper that Marketing Cloud Next does not have, and a helper written in the wrong case (`properCase` instead of `propercase`), are underlined. So are a block closed with the wrong name, a block that is never closed, and an expression without its `}}`.
@@ -455,6 +459,7 @@ The folder names of contents, the texts of a push content, the list for personal
         - There is no link when the content is not in the list of Content Builder, or when the panel cannot find out which business unit you are in.
         - SMS and OTT messages have no such link.
     - **Open this code in MobileConnect:** a link next to the code of an SMS message opens that code in a new tab. It is shown once the list of codes is read and has the code.
+
 - **Create a message:** every list has a **New … message** button. It opens a form with the fields of that channel:
     - **SMS:** name, key, description, status, the text of the message, the code and keyword it is sent with, the country code of a short code, and whether the recipient is added or updated as a subscriber.
     - **Push:** name, key, description, status, the app, the custom keys of that app, the content (the customer key of the push message in Content Builder), sound and badge.
@@ -475,6 +480,7 @@ The folder names of contents, the texts of a push content, the list for personal
         - If you leave the form while it is still tidying, nothing is saved.
     - If the editor cannot be loaded, the plain text field stays and works as before.
     - The forms for push and OTT have no such field and are unchanged.
+
 - **Helpers below the text of an SMS:**
     - **Insert personalization:** the button with the person sign opens a list of the attributes your business unit added to **MobileConnect Demographics**. Choose one and `%%Name%%` is put in at the cursor.
         - **Keys:** the arrow keys move through the list, **Enter** or **Space** takes the marked attribute, **Esc** closes the list and leaves the form open.
@@ -517,6 +523,7 @@ The folder names of contents, the texts of a push content, the list for personal
         - **The app a message already has stays.** When you edit a message whose app has no credentials, that app is still chosen, can be kept and can be chosen again.
         - **A typed or pasted ID of such an app is refused:** a line under the field says why, and the form is not sent until you choose another app.
         - If the panel cannot find out which apps have credentials, no app is greyed out or refused.
+
     - **Content:** the list has the push messages of Content Builder, sorted by name. Choosing one fills in its customer key.
 
         ![The open list of the Content field: three made-up push messages, each with its folder, when and by whom it was last changed, and its key](images/push-content.png)
@@ -525,6 +532,7 @@ The folder names of contents, the texts of a push content, the list for personal
         - Typing the name of a folder keeps the messages in that folder.
         - If the folders cannot be read, the entries are shown without them.
         - Messages written for SMS or for in-app are left out: on an account with push messages, every transactional one held a message written for push.
+
     - If Marketing Cloud's list cannot be read, the field is a plain text field that shows and takes the ID or key.
 - **The content of an OTT message is chosen from a list too**, which works like the one of push: name in the field, customer key below it, folder, date and author in each entry, and any typed key is still taken.
     - **Which messages it offers:** the mobile messages of Content Builder that are written for something other than push, SMS or in-app. Each entry says what it is written for.
@@ -559,6 +567,7 @@ The folder names of contents, the texts of a push content, the list for personal
     - **Setup > MobileConnect** in that line is a link. It opens MobileConnect's administration in a new tab, so the form stays open.
     - A box that is already ticked on a message stays usable, so that you can untick it.
     - A box that cannot be ticked changes nothing in what is sent.
+
 - **Send blockout window:** if your account has a send blockout window in MobileConnect's setup, the SMS form says above the message that messages may be held back during it, with the same link to MobileConnect's administration. There is nothing to fill in.
 - **Where this comes from:** the panel reads the MobileConnect settings of the account once, when an SMS form opens, and again after **Refresh**. If they cannot be read, the form is as it would be without them.
 - **Change a message:** the details have an **Edit** button. It opens the same form, filled in. The key cannot be changed.
@@ -597,6 +606,78 @@ Marketing Cloud keeps a record of what is changed in an account and of who signs
 - **What Marketing Cloud records** depends on your contract. Basic Audit Trail covers sign-ins, users, roles, permissions, security settings and installed packages. Advanced Audit Trail adds changes to business units, email content, imports and exports, CloudPages, MobilePush, SMS and Automation Studio.
 - **Basic or Advanced: the same panel.** Both are read the same way. Advanced only brings more events and a few more fields, such as the browser of a sign-in; the details of an event show every field there is.
 - **Tried on a real account with Basic Audit Trail:** both tabs, the filters, the search and the details, on a business unit with a few changes, and the sign-ins of the top business unit (about 7,000 in 30 days). The download was tried in Chrome. The case where Audit Trail is switched off could not be tried: once it is on, Setup shows the box ticked and greyed out, on the top business unit and on one below it alike, so it cannot be switched off again.
+- **Always marked as ours:** the panel shows the icon and **SFMC UX Tools** at its top.
+
+### Business Rules: switches and limits
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+Marketing Cloud's **business rules** are the switches and limits of an account: which features are on, how many users or business units it may have, and many settings that only Salesforce Support can change. Marketing Cloud shows them nowhere. The extension lists them, so you can check quickly whether a rule is on.
+
+- **A new entry in the menu:** click your name at the top right of Marketing Cloud. Below **Setup** (and **Audit Trail**) you find **Business Rules**. The small icon behind it is this extension's, to show who added the entry.
+- **Which business unit:** the panel names the business unit the rules belong to, with its MID.
+- **One table of all rules**, sorted by name:
+    - **Rule:** its name, as Marketing Cloud spells it.
+    - **State:** in plain words, such as **On**, **Off**, **On, 10 business units** or **Log failures and enforce**.
+    - **Default:** what Salesforce sets when nobody changed the rule.
+    - **Last changed:** the date of the last change.
+    - **Description:** Marketing Cloud's own text about the rule. Where the extension has a note of its own, the note comes first and Salesforce's text is folded away under **What Salesforce says**; click it to unfold it.
+- **Colours instead of more words:** a short legend above the table says what they mean.
+    - A light blue state is **changed from the default**.
+    - A grey, slanted state is **not decoded**: the values as Marketing Cloud sends them.
+    - Point at a coloured state to read the same as a tip.
+- **Is rule X on?** Type part of its name, or a word of its description, into the search box.
+- **Filter:** all rules, only those on, only those off, those with a number or text, those changed from the default, or those not decoded.
+- **The details of one rule:** click a row to see every value Marketing Cloud sends for it, unchanged. **← Back to the list** keeps your search and filter.
+- **Download CSV** saves the rules that the search and filter let through as a file for Excel or any other spreadsheet.
+    - One row per rule, with these columns: the rule, its state in plain words, the default, Salesforce's description, and what the extension knows about it, or **–** where it knows nothing yet.
+    - The column of the state is titled with the MID and the name of your business unit, on two lines in one cell, and the MID is in the file name too. Salesforce Support knows business units by their MID.
+    - A value that a spreadsheet would take for a formula gets an apostrophe in front, so opening the file runs nothing.
+- **Compare all business units:** business rules can differ from one business unit to the next. Marketing Cloud only hands out those of the business unit you are in, so the button **Compare all business units** reads them one business unit after another.
+    - **Before it starts,** the panel says how many business units you have access to and that this tab switches to each of them and back. Nothing happens before you click **Start**.
+    - **Save open work first:** a warning in red says so. Each switch reloads every Marketing Cloud tab, and changes not saved by then are lost.
+    - **Only business units you have access to:** a note says so. Business units of the account that your user cannot open cannot be read, and the note says how many there are.
+    - **Other Marketing Cloud tabs:** switching the business unit reloads every Marketing Cloud tab of the browser. Unsaved work there, such as an email open in Content Builder, can be lost. When the extension finds other Marketing Cloud tabs, the panel says how many and lists them, each with a **Go to tab** button. **Check again** lists them anew.
+    - **While it runs,** a box covers the whole page, so nothing can be clicked by mistake, and asks you to wait.
+        - It shows which business unit is read, such as **Business unit 3 of 8**, with a turning wheel and the time so far.
+        - **Cancel** stops and switches back to where you started.
+    - **In the other Marketing Cloud tabs** of the same Chrome profile, a box covers the page too, while the comparison runs. They reload with each switch, so work there would be lost anyway.
+        - It says that another tab reads the business rules of all business units, how far it is, and that the box goes away by itself.
+        - **Go to that tab** brings the tab that compares to the front.
+        - The box also goes away when that tab is closed.
+    - **At the end** the tab is back in the business unit you started in, and the panel has two tabs: **This business unit** and **All business units**.
+    - **The comparison:** one row per rule, one column per business unit with its name and MID, then the default and the description.
+        - **Only rules that differ** is ticked at first. Untick it to see all rules.
+        - A value that differs from what most business units have is yellow. A short legend above the table says so.
+        - **not sent**, in grey, means that business unit does not have the rule at all.
+        - Where the extension has a note, Salesforce's own text is folded away under **What Salesforce says**.
+        - The table has its own scroll bars, always in view, also the one to scroll sideways.
+        - **Full screen** puts the browser into full screen and the panel on the whole screen. **Exit full screen**, Esc or closing the panel ends it.
+        - The search box works here too.
+    - **Download CSV** saves the comparison on show: the rule, one column per business unit titled with its MID and name on two lines, the default, Salesforce's description and the extension's note. The file name has the MID of the top parent, such as `business-rules-all-bus-123456789-2026-12-06.csv`.
+    - **Read again** starts a new comparison.
+    - **Kept only in this tab:** the comparison stays until you close this browser tab, then it is gone. It is stored nowhere else.
+    - **What it cannot see:** Marketing Cloud tabs opened before the extension was installed or updated, until they are reloaded, and tabs of sites where Chrome lets the extension run only on click. Other browsers and other Chrome profiles have their own sessions and are not switched.
+- **Read only:** the panel only reads. Only Salesforce Support can change business rules.
+- **Honest about what is not known:**
+    - Most rules are switches: their value is 0 for off or 1 for on.
+    - Some keep their real value elsewhere. For example, the number of business units allowed is not in the main value but in a second one.
+    - Some descriptions are wrong or say too little. For example, **DISABLE_APPROVALS_FEATURES** is described as enabling the approval features.
+    - Where the extension knows better, it shows a short note, marked with its icon. Point at the icon to see where the note comes from. Marketing Cloud's own text is one click away, under **What Salesforce says**.
+    - A rule whose values the extension cannot explain shows its raw values in grey, as **not decoded**, instead of a guess.
+- **Share what you know:** every rule has a link below its description.
+    - **Know what this rule does? Tell us about it** is on every rule without a note.
+    - **Improve this description** is on every rule with a note.
+    - Both open a new issue on GitHub in a new tab, with the title already filled in: **[Business rule: new description] RULE_NAME** or **[Business rule: improve description] RULE_NAME**. Please keep that title, so the issue can be matched to its rule.
+    - The text of the issue names the rule and, where there is one, quotes the note. It asks what the rule does and where that knowledge comes from.
+    - None of your account's values go along.
+    - What you share there becomes a note in a later version, for everyone.
+- **Nothing is kept:** the rules are read each time you open the panel and are gone when you close it.
+- **What it relies on:** Marketing Cloud's apps read the rules from an address of Marketing Cloud's own server that Salesforce has not documented. The panel reads that same address through the page you are logged in to. Salesforce may change it at any time; the panel then says that it could not read the rules.
+- **A clear message instead of an empty table:**
+    - **When Marketing Cloud refuses** to hand out the rules to your user, the panel says so. Which role this needs is not documented; it is likely one of the administrator roles. After a role was added, log out of Marketing Cloud and in again.
+    - **When Marketing Cloud does not answer**, it asks whether you are still logged in.
+- **Tried on a real account:** the entry in the user menu, the table of all 375 rules of a business unit, the search, every filter, the details and **← Back to the list**. Not tried yet: whether the rules differ between business units of one account, and what a user without administrator roles sees.
 - **Always marked as ours:** the panel shows the icon and **SFMC UX Tools** at its top.
 
 ### Delete in Mobile Studio
@@ -686,6 +767,7 @@ The address of Content Builder is always the same, whatever you open in it. So y
     - For the switch, the browser goes to Content Builder's plain address in that business unit. The link itself waits in this browser tab meanwhile, and the page that opens after the switch picks it up, once.
     - **Stay here** closes the dialog and leaves everything as it is. The link is then not asked about again.
     - Nothing switches without that click.
+
 - **When the link is from another Marketing Cloud account:**
     - The dialog says that the business unit of the link does not exist in the account your coworker is logged in to, or that they have no access to it.
     - If this browser was in that business unit's account before, the dialog also says its name and the name of its account, such as "Example Shop Germany in Example Shop". This helps people who work in several accounts.

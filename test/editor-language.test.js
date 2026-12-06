@@ -2031,6 +2031,7 @@ test('TypeScript: from the editor to the loaded script, through the loader and t
                 return promise;
             },
         },
+        tabs: { onRemoved: { addListener: () => {} } },
         scripting: {
             executeScript: (injection) => {
                 injections.push(structuredClone(injection));

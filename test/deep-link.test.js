@@ -633,6 +633,7 @@ function background(page = () => ({})) {
                 passed.push(structuredClone({ tabId, message, options }));
                 return page(message);
             },
+            onRemoved: { addListener: () => {} },
         },
     };
     vm.runInNewContext(backgroundScript, { chrome, URL });

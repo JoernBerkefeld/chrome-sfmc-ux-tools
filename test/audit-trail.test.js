@@ -7,6 +7,7 @@ import { JSDOM } from 'jsdom';
 process.env.TZ = 'Europe/Berlin';
 
 const script = readFileSync(new URL('../src/audit-trail.js', import.meta.url), 'utf8');
+const csv = readFileSync(new URL('../src/csv.js', import.meta.url), 'utf8');
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 // enough turns of the event loop for the panel to read every page the tests hand out
 const TURNS = 20;
@@ -91,6 +92,7 @@ function page(answer) {
             json: async () => body,
         };
     };
+    window.eval(csv);
     window.eval(script);
     const { document } = window;
     const entry = () => document.querySelector('[data-sfmc-ux-tools-audit] a');
@@ -363,6 +365,8 @@ test('the manifest runs the script and its stylesheet on the Marketing Cloud pag
     assert.deepEqual(entry.matches, ['https://*.exacttarget.com/cloud/*']);
     assert.deepEqual(entry.include_globs, ['https://mc.*']);
     assert.ok(entry.css.includes('audit-trail.css'));
+    // the CSV file is written by csv.js, which runs first
+    assert.ok(entry.js.indexOf('csv.js') < entry.js.indexOf('audit-trail.js'));
     assert.equal(entry.all_frames, undefined);
     assert.equal(entry.world, undefined);
     // no new permission and no new host

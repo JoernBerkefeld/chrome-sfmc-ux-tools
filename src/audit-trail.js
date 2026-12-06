@@ -406,35 +406,15 @@
     }
 
     /**
-     * One value as a field of a CSV file. A value that a spreadsheet would take for a formula
-     * gets an apostrophe in front, so that opening the file runs nothing.
-     *
-     * @param {string} value the value
-     * @returns {string} the field, in quotes
-     */
-    function field(value) {
-        const safe = /^[=+\-@\t\r]/u.test(value) ? `'${value}` : value;
-        return `"${safe.replaceAll('"', '""')}"`;
-    }
-
-    /**
-     * Saves the events that the filters let through as a CSV file, with the columns of the table.
+     * Saves the events that the filters let through as a CSV file, with the columns of the table
+     * (csv.js).
      */
     function save() {
-        const columns = kind.columns.map((column) => column.file ?? column);
-        const table = [columns.map((column) => field(column.title)).join(',')];
-        for (const event of filtered()) {
-            table.push(columns.map((column) => field(column.value(event))).join(','));
-        }
-        // the mark at the start tells spreadsheets that the file is UTF-8, for names with accents
-        const file = new Blob([`\u{FEFF}${table.join('\r\n')}\r\n`], {
-            type: 'text/csv;charset=utf-8',
-        });
-        const link = make('a');
-        link.href = URL.createObjectURL(file);
-        link.download = `audit-trail-${kind.id}-${days}.csv`;
-        link.click();
-        URL.revokeObjectURL(link.href);
+        globalThis.sfmcUxToolsCsv.save(
+            `audit-trail-${kind.id}-${days}.csv`,
+            kind.columns.map((column) => column.file ?? column),
+            filtered(),
+        );
     }
 
     /**

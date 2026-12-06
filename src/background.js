@@ -2,7 +2,9 @@
  * SFMC UX Tools — background script: loads the TypeScript script into a document that asks for it,
  * and passes messages about links from the frames of Content Builder, Email Studio and Contact
  * Builder to the page around them, and three from that page to the frames below it. It also asks
- * that page, for Email Studio's frame, for the data extensions of the folder of an open one.
+ * that page, for Email Studio's frame, for the data extensions of the folder of an open one. For
+ * the panel "Business Rules" it tells the Marketing Cloud page which other tabs show Marketing
+ * Cloud, and brings one of them to the front.
  *
  * The TypeScript script is too large to run in every frame of Content Builder and Automation
  * Studio. A document with a code editor asks for it through editor-typescript-loader.js; it then
@@ -449,7 +451,247 @@
         sendResponse(listed(answer));
     }
 
+    // what the Marketing Cloud page asks before the panel "Business Rules" switches through the
+    // business units, which reloads every tab of Marketing Cloud: which other tabs show it, and to
+    // bring one of them to the front. Each tab is asked itself (TABS_PING), and only a Marketing
+    // Cloud page answers; no permission to read the addresses of tabs is needed
+    const TABS_LIST = 'sfmc-ux-tools:mc-tabs:list';
+    const TABS_SHOW = 'sfmc-ux-tools:mc-tabs:show';
+    const TABS_PING = 'sfmc-ux-tools:mc-tabs:ping';
+    // while one tab compares the business rules of all business units, the other Marketing Cloud
+    // tabs are blocked: the tab of the run says how far it is (RUN_STATE), which is kept for the
+    // browser session in the extension's session storage, held in memory, and passed on to every
+    // other tab (RUN_SHOW); a tab that loads asks for it (RUN_ASK); and the blocked tabs can bring
+    // the tab of the run to the front (RUN_FOCUS)
+    const RUN_STATE = 'sfmc-ux-tools:mc-run:state';
+    const RUN_SHOW = 'sfmc-ux-tools:mc-run:show';
+    const RUN_ASK = 'sfmc-ux-tools:mc-run:ask';
+    const RUN_FOCUS = 'sfmc-ux-tools:mc-run:focus';
+    const RUN_KEY = 'mcRun';
+
+    /**
+     * The tabs other than one that show the Marketing Cloud page.
+     *
+     * @param {number} own the tab that asks, left out
+     * @returns {Promise.<{tabId: number, windowId: number, title: string}[]>} the tabs, with the
+     * title each page gave
+     */
+    async function otherPages(own) {
+        const tabs = await chrome.tabs.query({});
+        const answers = await Promise.all(
+            tabs
+                .filter((tab) => typeof tab.id === 'number' && tab.id !== own)
+                .map(async (tab) => {
+                    try {
+                        const answer = await chrome.tabs.sendMessage(
+                            tab.id,
+                            { type: TABS_PING },
+                            { frameId: TOP_FRAME },
+                        );
+                        return answer?.isPage === true
+                            ? {
+                                  tabId: tab.id,
+                                  windowId: tab.windowId,
+                                  title: typeof answer.title === 'string' ? answer.title : '',
+                              }
+                            : undefined;
+                    } catch {
+                        // a tab without the page: nothing listens there
+                        return;
+                    }
+                }),
+        );
+        return answers.filter(Boolean);
+    }
+
+    /**
+     * Answers the Marketing Cloud page about the other tabs: lists them, or brings one to the
+     * front, if it still shows Marketing Cloud.
+     *
+     * @param {object} message what the page asked
+     * @param {number} own the tab of the page
+     * @param {function(object): void} sendResponse where the answer goes
+     */
+    async function answerTabs(message, own, sendResponse) {
+        try {
+            const pages = await otherPages(own);
+            if (message.type === TABS_LIST) {
+                sendResponse({ pages: pages.map(({ tabId, title }) => ({ tabId, title })) });
+                return;
+            }
+            const page = pages.find((item) => item.tabId === message.tabId);
+            if (page) {
+                await chrome.tabs.update(page.tabId, { active: true });
+                await chrome.windows.update(page.windowId, { focused: true });
+            }
+            sendResponse({ isShown: Boolean(page) });
+        } catch {
+            sendResponse({ isFailed: true });
+        }
+    }
+
+    /**
+     * The run kept for the browser session, if its tab is still open.
+     *
+     * @returns {Promise.<object|undefined>} the run: how far it is, and its tab
+     */
+    async function runNow() {
+        const run = (await chrome.storage.session.get(RUN_KEY))[RUN_KEY];
+        if (!run) {
+            return;
+        }
+        try {
+            await chrome.tabs.get(run.tabId);
+            return run;
+        } catch {
+            // its tab was closed while the worker slept
+            await chrome.storage.session.remove(RUN_KEY);
+            return;
+        }
+    }
+
+    /**
+     * Passes how far a run is on to every tab but its own; only the Marketing Cloud page listens.
+     *
+     * @param {number} own the tab of the run
+     * @param {object|null} run the run; null when it ended
+     */
+    async function tellOthers(own, run) {
+        const tabs = await chrome.tabs.query({});
+        await Promise.all(
+            tabs
+                .filter((tab) => typeof tab.id === 'number' && tab.id !== own)
+                .map(async (tab) => {
+                    try {
+                        await chrome.tabs.sendMessage(
+                            tab.id,
+                            { type: RUN_SHOW, run },
+                            { frameId: TOP_FRAME },
+                        );
+                    } catch {
+                        // a tab without the page: nothing listens there
+                    }
+                }),
+        );
+    }
+
+    // the messages about the run are handled one after another, in the order they came: a late
+    // state must not overtake the end of the run, nor an answer to a tab the news it was told
+    let turn = Promise.resolve();
+
+    /**
+     * Handles a message about the run once all handled before it are done.
+     *
+     * @param {function(): Promise.<void>} job what to do
+     */
+    function inTurn(job) {
+        const before = turn;
+        turn = (async () => {
+            await before;
+            try {
+                await job();
+            } catch {
+                // a failed one does not hold up the next
+            }
+        })();
+    }
+
+    /**
+     * Keeps how far the run of a tab is, or forgets it when it ended, and tells the other tabs.
+     * Only the parts the other tabs show are kept.
+     *
+     * @param {number} own the tab of the run
+     * @param {object|null} state how far it is; null when it ended
+     */
+    async function keepRun(own, state) {
+        let run = null;
+        if (state && typeof state === 'object') {
+            const text = (value) => (typeof value === 'string' ? value : '');
+            const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : 0);
+            run = {
+                tabId: own,
+                done: count(state.done),
+                total: count(state.total),
+                name: text(state.name),
+                mid: text(state.mid),
+                isFinishing: state.isFinishing === true,
+                since: text(state.since),
+                start: { name: text(state.start?.name), mid: text(state.start?.mid) },
+            };
+            await chrome.storage.session.set({ [RUN_KEY]: run });
+        } else {
+            const kept = (await chrome.storage.session.get(RUN_KEY))[RUN_KEY];
+            // only the tab of the run ends it; with no run kept there is nothing to tell
+            if (kept?.tabId !== own) {
+                return;
+            }
+            await chrome.storage.session.remove(RUN_KEY);
+        }
+        await tellOthers(own, run);
+    }
+
+    /**
+     * Answers a tab about the run of another tab: what it is, or brings its tab to the front.
+     *
+     * @param {object} message what the page asked
+     * @param {number} own the tab of the page
+     * @param {function(object): void} sendResponse where the answer goes
+     */
+    async function answerRun(message, own, sendResponse) {
+        try {
+            const run = await runNow();
+            const other = run && run.tabId !== own ? run : undefined;
+            if (message.type === RUN_ASK) {
+                sendResponse({ run: other });
+                return;
+            }
+            if (other) {
+                const tab = await chrome.tabs.get(other.tabId);
+                await chrome.tabs.update(other.tabId, { active: true });
+                await chrome.windows.update(tab.windowId, { focused: true });
+            }
+            sendResponse({ isShown: Boolean(other) });
+        } catch {
+            sendResponse({ isFailed: true });
+        }
+    }
+
+    // a run whose tab is closed has ended: the other tabs are no longer blocked
+    chrome.tabs.onRemoved.addListener((tabId) => {
+        inTurn(async () => {
+            const kept = (await chrome.storage.session.get(RUN_KEY))[RUN_KEY];
+            if (kept?.tabId !== tabId) {
+                return;
+            }
+
+            await chrome.storage.session.remove(RUN_KEY);
+            await tellOthers(tabId, null);
+        });
+    });
+
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+        if (message?.type === RUN_STATE) {
+            // taken from the Marketing Cloud page only; nobody waits for an answer
+            if (sender.id === chrome.runtime.id && isShellPage(sender)) {
+                inTurn(() => keepRun(sender.tab.id, message.state));
+            }
+            return false;
+        }
+        if (message?.type === RUN_ASK || message?.type === RUN_FOCUS) {
+            if (sender.id !== chrome.runtime.id || !isShellPage(sender)) {
+                return false;
+            }
+            inTurn(() => answerRun(message, sender.tab.id, sendResponse));
+            return true;
+        }
+        if (message?.type === TABS_LIST || message?.type === TABS_SHOW) {
+            // taken from the Marketing Cloud page only
+            if (sender.id !== chrome.runtime.id || !isShellPage(sender)) {
+                return false;
+            }
+            answerTabs(message, sender.tab.id, sendResponse);
+            return true;
+        }
         if (message?.type === SWITCHER_LIST) {
             // taken from Email Studio's frame only, and only for an id of the form
             if (

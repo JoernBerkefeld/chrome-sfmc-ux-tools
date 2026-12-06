@@ -1,0 +1,924 @@
+/*
+ * SFMC UX Tools — content script for the Marketing Cloud page that holds the user menu.
+ *
+ * Marketing Cloud's business rules are the switches and limits of an account: which features are
+ * on, how many users or business units it may have. Only Salesforce Support can change them, and
+ * Marketing Cloud shows them nowhere. This adds an entry "Business Rules" to the user menu, below
+ * "Setup" and the extension's "Audit Trail", which opens a panel that lists them with their state
+ * in plain words, their default, when they were changed and Marketing Cloud's own description,
+ * with a search and a filter. The list comes from Marketing Cloud's own server, through the page's
+ * session, by a call that Marketing Cloud's apps make themselves but that is not documented, so
+ * it may change. It is read again each time the panel opens, and nothing is kept once it closes.
+ * How to read the rules whose values are not a plain on or off comes from
+ * business-rules-map.js; a rule it does not explain is shown with its raw values, marked as not
+ * decoded.
+ */
+(() => {
+    'use strict';
+
+    const TITLE = 'Business Rules';
+    // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
+    const MADE_BY = 'SFMC UX Tools';
+    const ICON = chrome.runtime.getURL('icons/icon16.png');
+    // where the page passes the call on to Marketing Cloud's server; it reads, and changes nothing
+    const API = '/cloud/fuelapi/internal/v1/access/businessrules';
+    const MARK = 'data-sfmc-ux-tools-rules';
+    const NAME = 'sfmc-ux-tools-rules';
+    // the entry "Setup" of the user menu, and the extension's entry "Audit Trail" that follows it
+    const SETUP = '.mc-user-info-menu-apps a[href$="#app/Setup"]';
+    const AUDIT_TRAIL = '[data-sfmc-ux-tools-audit]';
+    const NO_DEFAULT = '–';
+    // what the background script asks every tab (see background.js), and the path of the page
+    // that answers it
+    const PING = 'sfmc-ux-tools:mc-tabs:ping';
+    const SHELL_PATH = '/cloud/';
+    // what the CSV file says where the extension has no note on a rule
+    const NO_NOTE = '–';
+    // the business unit the user is in, in the page's header: its name, and "MID: <id> <name>"
+    const UNIT_NAME = '.mc-account-switcher-current-account-name';
+    const UNIT_DETAILS = '.mc-account-switcher-current-account-details';
+    const UNIT_MID = /MID:\s*(\d+)/u;
+    // where anyone can tell what a rule does, or how the extension's note on it could read better
+    const NEW_ISSUE = 'https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues/new';
+    const SHARE_NOTHING =
+        'Please leave out anything that identifies an account, such as IDs, names or values that are not yours to share.';
+    const KEEP_TITLE =
+        'Please keep the title as it is: it tells which rule this is about and what kind of change it asks for.';
+    const SOURCE_ASKED =
+        'Where this comes from (Salesforce Support, documentation, your own tests):';
+    const CHANGED = 'Differs from the default that Marketing Cloud sends for this rule.';
+    const NOT_DECODED =
+        'How to read this rule is not known: these are the values as Marketing Cloud sends them.';
+    const REFUSED =
+        'Marketing Cloud does not hand out the business rules to your user. Which role or permission this takes is not documented; it is likely one of the administrator roles. After a role was added, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.';
+    const NO_ANSWER = 'Marketing Cloud did not answer. Are you still logged in?';
+    // the choices of the filter, and which rules each lets through
+    const STATES = [
+        { id: '', title: 'All rules', isShown: () => true },
+        { id: 'on', title: 'On', isShown: (line) => line.isOn },
+        { id: 'off', title: 'Off', isShown: (line) => line.isOff },
+        {
+            id: 'value',
+            title: 'With a number or text',
+            isShown: (line) => line.hasValue,
+        },
+        {
+            id: 'changed',
+            title: 'Changed from the default',
+            isShown: (line) => line.isChanged,
+        },
+        { id: 'unknown', title: 'Not decoded', isShown: (line) => !line.isDecoded },
+    ];
+
+    let dialog;
+    let views;
+    let about;
+    let unitLine;
+    // the business unit the rules on show belong to: the one the user was in when they were read
+    let unit = { mid: '', name: '' };
+    let note;
+    let body;
+    // the button for the full screen, and whether the panel fills it
+    let full;
+    let isFull = false;
+    // the rules read when the panel was opened, as lines of the table
+    let lines = [];
+    let state = '';
+    let text = '';
+    // counts what was asked for, so that a late answer for a closed panel is dropped
+    let asked = 0;
+    // the rows of the table on show, by their line
+    let rows = new Map();
+    // what business-rules-map.js knows, by the rule's name in lower case
+    let known;
+
+    /**
+     * Creates an element.
+     *
+     * @param {string} tag name of the element
+     * @param {string} [part] what it is in the panel, for the stylesheet
+     * @param {string} [content] its text
+     * @returns {HTMLElement} the element
+     */
+    function make(tag, part, content) {
+        const element = document.createElement(tag);
+        if (part) {
+            element.className = `${NAME}-${part}`;
+        }
+        if (content !== undefined) {
+            element.textContent = content;
+        }
+        return element;
+    }
+
+    /**
+     * Creates the icon of the extension, which says what the extension added at that place when
+     * the mouse rests on it.
+     *
+     * @param {string} says what the extension added there, in one sentence
+     * @returns {HTMLImageElement} the icon
+     */
+    function icon(says) {
+        const image = make('img', 'icon');
+        image.src = ICON;
+        image.alt = MADE_BY;
+        image.title = `${MADE_BY}: ${says}`;
+        image.width = 16;
+        image.height = 16;
+        return image;
+    }
+
+    /**
+     * What business-rules-map.js knows about a rule.
+     *
+     * @param {string} name the rule's name
+     * @returns {object|undefined} its entry; nothing when it has none
+     */
+    function entry(name) {
+        if (!known) {
+            const map = globalThis.sfmcUxToolsBusinessRuleMap ?? {};
+            known = new Map(Object.entries(map).map(([key, value]) => [key.toLowerCase(), value]));
+        }
+        return known.get(name.toLowerCase());
+    }
+
+    /**
+     * A pair of values of a rule in plain words.
+     *
+     * @param {unknown} data the number Marketing Cloud sends as data
+     * @param {unknown} quality the text Marketing Cloud sends as quality
+     * @param {object} [about] what business-rules-map.js knows about the rule
+     * @returns {{text: string, isDecoded: boolean}} the words, and whether they are known to be right
+     */
+    function reading(data, quality, about) {
+        const extra = typeof quality === 'string' ? quality.trim() : '';
+        const isNumber = Number.isFinite(data);
+        if (isNumber) {
+            switch (about?.reads) {
+                case 'count': {
+                    return { text: `${data} ${about.unit}`, isDecoded: true };
+                }
+                case 'limit': {
+                    if (data === 0) {
+                        return { text: 'Off', isDecoded: true };
+                    }
+                    if (data === 1 && /^\d+$/u.test(extra)) {
+                        return { text: `On, ${extra} ${about.unit}`, isDecoded: true };
+                    }
+                    break;
+                }
+                case 'choice': {
+                    if (Object.hasOwn(about.values, data)) {
+                        return { text: about.values[data], isDecoded: true };
+                    }
+                    break;
+                }
+                default: {
+                    // a switch: listed as one, or not listed at all. A rule listed with a note only
+                    // stays not decoded
+                    if (
+                        !extra &&
+                        (data === 0 || data === 1) &&
+                        (!about || about.reads === 'switch')
+                    ) {
+                        return { text: data === 1 ? 'On' : 'Off', isDecoded: true };
+                    }
+                }
+            }
+        }
+        const raw = [`data ${isNumber ? data : String(data ?? '')}`];
+        if (extra) {
+            raw.push(`quality “${extra}”`);
+        }
+        return { text: raw.join(', '), isDecoded: false };
+    }
+
+    /**
+     * Text without the markup that some descriptions hold. The parser runs no script and loads
+     * nothing; only the text is used.
+     *
+     * @param {unknown} value the description
+     * @returns {string} its text
+     */
+    function plain(value) {
+        const parsed = new DOMParser().parseFromString(
+            typeof value === 'string' ? value : '',
+            'text/html',
+        );
+        return (parsed.body.textContent ?? '').replaceAll(/\s+/gu, ' ').trim();
+    }
+
+    /**
+     * A date of Marketing Cloud's in the browser's time; the value itself where it cannot be read.
+     *
+     * @param {unknown} value the date
+     * @returns {string} the date
+     */
+    function date(value) {
+        if (!value) {
+            return '';
+        }
+        const parsed = new Date(String(value));
+        return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleDateString();
+    }
+
+    /**
+     * One rule as a line of the table.
+     *
+     * @param {object} rule the rule as Marketing Cloud sends it
+     * @returns {object} the line
+     */
+    function line(rule) {
+        const name = String(rule.name);
+        const about = entry(name);
+        const now = reading(rule.data, rule.quality, about);
+        // one rule comes without a default; it shows none and never counts as changed
+        const hasDefault = 'dataDefault' in rule;
+        const quality = typeof rule.quality === 'string' ? rule.quality.trim() : '';
+        return {
+            rule,
+            about,
+            name,
+            state: now.text,
+            isDecoded: now.isDecoded,
+            byDefault: hasDefault
+                ? reading(rule.dataDefault, rule.qualityDefault, about).text
+                : NO_DEFAULT,
+            isChanged:
+                hasDefault &&
+                (rule.data !== rule.dataDefault ||
+                    quality !== String(rule.qualityDefault ?? '').trim()),
+            isOn: Number.isFinite(rule.data) && rule.data !== 0,
+            isOff: rule.data === 0,
+            hasValue: Boolean(quality) || (Number.isFinite(rule.data) && rule.data > 1),
+            changed: date(rule.modifiedDate),
+            description: plain(rule.description),
+        };
+    }
+
+    /**
+     * Reads the business rules through the page.
+     *
+     * @returns {Promise.<object[]>} the rules; an error that says why when there are none
+     */
+    async function ask() {
+        let response;
+        try {
+            response = await fetch(API, {
+                cache: 'no-store',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+                method: 'GET',
+                redirect: 'error',
+            });
+        } catch {
+            throw new Error(NO_ANSWER);
+        }
+        let answer;
+        try {
+            answer = await response.json();
+        } catch {
+            // an answer that is no JSON is told by its status
+        }
+        const isObject = typeof answer === 'object' && answer !== null && !Array.isArray(answer);
+        if (!response.ok) {
+            throw new Error(
+                response.status === 403
+                    ? REFUSED
+                    : response.status === 401
+                      ? NO_ANSWER
+                      : answer?.message || `Marketing Cloud answered with ${response.status}.`,
+            );
+        }
+        const rules = isObject
+            ? Object.values(answer).filter(
+                  (rule) => typeof rule === 'object' && rule !== null && rule.name,
+              )
+            : [];
+        if (rules.length === 0) {
+            // an empty list would read as an account without rules, which none is
+            throw new Error('Marketing Cloud sent no business rules that the panel could read.');
+        }
+        return rules;
+    }
+
+    /**
+     * Shows a line above the table, or none.
+     *
+     * @param {string} [said] what to say
+     * @param {boolean} [isError] true when it tells why nothing can be shown
+     */
+    function say(said, isError = false) {
+        note.textContent = said ?? '';
+        note.hidden = !said;
+        note.classList.toggle(`${NAME}-error`, isError);
+    }
+
+    /**
+     * Reads the rules and shows them.
+     */
+    async function read() {
+        const mine = ++asked;
+        lines = [];
+        body.replaceChildren();
+        unit = currentUnit();
+        unitLine.textContent = [unit.name, unit.mid && `MID ${unit.mid}`]
+            .filter(Boolean)
+            .join(' · ');
+        unitLine.hidden = !unitLine.textContent;
+        say('Reading…');
+        let rules;
+        try {
+            rules = await ask();
+        } catch (ex) {
+            if (mine === asked) {
+                say(ex.message, true);
+            }
+            return;
+        }
+        if (mine !== asked) {
+            return;
+        }
+        lines = rules
+            .map((rule) => line(rule))
+            .toSorted((first, second) => first.name.localeCompare(second.name));
+        say();
+        showList();
+    }
+
+    /**
+     * The lines that the filter and the search let through.
+     *
+     * @returns {object[]} the lines
+     */
+    function filtered() {
+        const words = text.trim().toLowerCase();
+        const chosen = STATES.find((item) => item.id === state) ?? STATES[0];
+        return lines.filter(
+            (item) =>
+                chosen.isShown(item) &&
+                (!words ||
+                    [item.name, item.description, item.about?.note ?? '', item.state].some(
+                        (value) => value.toLowerCase().includes(words),
+                    )),
+        );
+    }
+
+    /**
+     * The business unit the user is in, as the page's header shows it.
+     *
+     * @returns {{mid: string, name: string}} its MID and name; empty where the header shows none
+     */
+    function currentUnit() {
+        const details = document.querySelector(UNIT_DETAILS)?.textContent ?? '';
+        return {
+            mid: UNIT_MID.exec(details)?.[1] ?? '',
+            name: document.querySelector(UNIT_NAME)?.textContent.trim() ?? '',
+        };
+    }
+
+    /**
+     * Saves the rules that the filter and the search let through as a CSV file (csv.js): the
+     * rule, its state in the business unit (one column, titled with the unit's MID and name), the
+     * default, Marketing Cloud's description, and what the extension knows about it.
+     */
+    function save() {
+        globalThis.sfmcUxToolsCsv.save(
+            // the MID goes into the name, for Salesforce Support, which knows units by it
+            `business-rules-${unit.mid ? `${unit.mid}-` : ''}${new Date().toISOString().slice(0, 10)}.csv`,
+            [
+                { title: 'Rule', value: (item) => item.name },
+                // MID and name in one cell, on two lines
+                {
+                    title: [unit.mid, unit.name].filter(Boolean).join('\n') || 'This business unit',
+                    value: (item) => item.state,
+                },
+                { title: 'Default', value: (item) => item.byDefault },
+                { title: 'Salesforce description', value: (item) => item.description },
+                {
+                    title: `What it means (${MADE_BY})`,
+                    value: (item) => item.about?.note ?? NO_NOTE,
+                },
+            ],
+            filtered(),
+        );
+    }
+
+    /**
+     * Shows the filter, the search and the table.
+     */
+    function showList() {
+        const bar = make('div', 'bar');
+        const select = make('select', 'filter');
+        select.setAttribute('aria-label', 'Show');
+        for (const item of STATES) {
+            select.append(new Option(item.title, item.id));
+        }
+        select.value = state;
+        // only the table changes, so that the list keeps the focus while it is changed by keys
+        select.addEventListener('change', () => {
+            state = select.value;
+            showTable(table, count);
+        });
+        const search = make('input', 'search');
+        search.type = 'search';
+        search.placeholder = 'Search rules and descriptions';
+        search.setAttribute('aria-label', 'Search the business rules');
+        search.value = text;
+        search.addEventListener('input', () => {
+            text = search.value;
+            showTable(table, count);
+        });
+        const download = make('button', 'download', 'Download CSV');
+        download.type = 'button';
+        download.title = 'Saves the rules that the filter and the search let through as a CSV file';
+        download.addEventListener('click', save);
+        bar.append(search, select, download);
+        // the comparison of all business units, by business-rules-all.js
+        const all = globalThis.sfmcUxToolsBusinessRulesAll;
+        if (all) {
+            const compare = make('button', 'compare', 'Compare all business units');
+            compare.type = 'button';
+            compare.title =
+                'Reads the business rules of every business unit you have access to, to compare them';
+            compare.addEventListener('click', () => all.prepare());
+            bar.append(compare);
+        }
+        const count = make('p', 'count');
+        const table = make('table', 'list');
+        // the table scrolls in its own box, which keeps its scroll bars in view
+        const scroll = make('div', 'scroll');
+        scroll.append(table);
+        body.replaceChildren(
+            bar,
+            legend([
+                ['changed', 'On', 'changed from the default'],
+                ['raw', 'data 2', 'not decoded: the values as Marketing Cloud sends them'],
+            ]),
+            count,
+            scroll,
+        );
+        showTable(table, count);
+        search.focus();
+    }
+
+    /**
+     * The cell of a rule's state: its state, and marks for what is special about it.
+     *
+     * @param {object} item the line
+     * @returns {HTMLTableCellElement} the cell
+     */
+    function stateCell(item) {
+        // marked by its colour, which the legend above the table explains, to keep the table short
+        const cell = make('td', undefined, item.state);
+        const said = [];
+        if (!item.isDecoded) {
+            cell.classList.add(`${NAME}-raw`);
+            said.push(NOT_DECODED);
+        }
+        if (item.isChanged) {
+            cell.classList.add(`${NAME}-changed`);
+            said.push(CHANGED);
+        }
+        cell.title = said.join(' ');
+        return cell;
+    }
+
+    /**
+     * A short legend of the colours of a table.
+     *
+     * @param {[string, string, string][]} marks the class of each colour, a value shown in it,
+     * and what it means
+     * @returns {HTMLParagraphElement} the legend
+     */
+    function legend(marks) {
+        const line = make('p', 'legend');
+        for (const [part, value, says] of marks) {
+            const sample = make('span', 'sample', value);
+            sample.classList.add(`${NAME}-${part}`);
+            line.append(sample, ` ${says}`);
+        }
+        return line;
+    }
+
+    /**
+     * Marketing Cloud's own description of a rule, folded away when the extension has a note of
+     * its own, so that the two do not say the same twice.
+     *
+     * @param {string} description Marketing Cloud's description
+     * @returns {HTMLDetailsElement} the folded description
+     */
+    function folded(description) {
+        const details = make('details', 'salesforce');
+        details.append(make('summary', undefined, 'What Salesforce says'), description);
+        return details;
+    }
+
+    /**
+     * A link that opens a new issue on GitHub about a rule, in a new tab: to tell what a rule
+     * without a note does, or to improve the note of one that has it. It names the rule and, for
+     * a note, quotes it; none of the account's values go into it.
+     *
+     * @param {object} item the line
+     * @returns {HTMLAnchorElement} the link
+     */
+    function shareLink(item) {
+        const note = item.about?.note;
+        const named = 'Business rule: `' + item.name + '`';
+        const address = new URL(NEW_ISSUE);
+        // the two kinds start differently, so that they are told apart in the list of issues
+        address.searchParams.set(
+            'title',
+            note
+                ? `[Business rule: improve description] ${item.name}`
+                : `[Business rule: new description] ${item.name}`,
+        );
+        address.searchParams.set(
+            'body',
+            (note
+                ? [
+                      KEEP_TITLE,
+                      named,
+                      `The note of ${MADE_BY} reads:`,
+                      `> ${note}`,
+                      'How it should read instead:',
+                      SOURCE_ASKED,
+                      SHARE_NOTHING,
+                  ]
+                : [
+                      KEEP_TITLE,
+                      named,
+                      'What the rule does, and how to read its values (data and quality):',
+                      SOURCE_ASKED,
+                      SHARE_NOTHING,
+                  ]
+            ).join('\n\n'),
+        );
+        const link = make(
+            'a',
+            'share',
+            note ? 'Improve this description' : 'Know what this rule does? Tell us about it',
+        );
+        link.href = address.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.title = `Opens a new issue for ${MADE_BY} on GitHub in a new tab, with the rule’s name filled in`;
+        return link;
+    }
+
+    /**
+     * The cell of a rule's description, with the extension's note below it.
+     *
+     * @param {object} item the line
+     * @returns {HTMLTableCellElement} the cell
+     */
+    function descriptionCell(item) {
+        const cell = make('td');
+        if (item.about?.note) {
+            const added = make('div', 'note-added');
+            added.append(
+                icon(
+                    `added this note to Marketing Cloud’s description. Source: ${item.about.source}.`,
+                ),
+                ` ${item.about.note} `,
+                shareLink(item),
+            );
+            cell.append(added);
+            if (item.description) {
+                cell.append(folded(item.description));
+            }
+        } else {
+            cell.append(item.description);
+            const ask = make('div', 'share-first');
+            ask.append(
+                icon('asks you to share what this rule does, as a new issue on GitHub.'),
+                ' ',
+                shareLink(item),
+            );
+            cell.append(ask);
+        }
+        return cell;
+    }
+
+    /**
+     * Fills the table with the lines that the filter and the search let through.
+     *
+     * @param {HTMLTableElement} table the table
+     * @param {HTMLElement} count where it says how many rules are let through
+     */
+    function showTable(table, count) {
+        const shown = filtered();
+        count.textContent =
+            shown.length === lines.length
+                ? `${lines.length} rules`
+                : `${shown.length} of ${lines.length} rules`;
+        const head = make('thead');
+        const titles = make('tr');
+        for (const title of ['Rule', 'State', 'Default', 'Last changed', 'Description']) {
+            titles.append(make('th', undefined, title));
+        }
+        head.append(titles);
+        const list = make('tbody');
+        for (const item of shown) {
+            const row = make('tr');
+            row.tabIndex = 0;
+            row.title = 'Show all values of this rule';
+            row.append(
+                make('td', 'name', item.name),
+                stateCell(item),
+                make('td', undefined, item.byDefault),
+                make('td', undefined, item.changed),
+                descriptionCell(item),
+            );
+            const details = () => showDetails(item);
+            // a click on a link of the row opens that link, and one on Salesforce's folded
+            // description unfolds it: neither opens the details
+            row.addEventListener('click', (click) => {
+                if (!click.target.closest('a, details')) {
+                    details();
+                }
+            });
+            row.addEventListener('keydown', (keyboard) => {
+                if (
+                    keyboard.target !== row ||
+                    !(keyboard.key === 'Enter' || keyboard.key === ' ')
+                ) {
+                    return;
+                }
+
+                keyboard.preventDefault();
+                details();
+            });
+            list.append(row);
+        }
+        table.replaceChildren(head, list);
+        rows = new Map(shown.map((item, index) => [item, list.children[index]]));
+    }
+
+    /**
+     * Shows all values of one rule in place of the list.
+     *
+     * @param {object} item the line
+     */
+    function showDetails(item) {
+        const back = make('button', 'back', '← Back to the list');
+        back.type = 'button';
+        back.addEventListener('click', () => {
+            showList();
+            // back where the rule was opened from
+            rows.get(item)?.focus();
+        });
+        const list = make('dl', 'details');
+        const add = (term, value) => {
+            list.append(make('dt', undefined, term), make('dd', undefined, value));
+        };
+        add('Rule', item.name);
+        add('State', item.isDecoded ? item.state : `${item.state} (not decoded)`);
+        add('Default', item.byDefault);
+        if (item.about) {
+            add(`How ${MADE_BY} reads it`, item.about.source);
+        }
+        if (item.about?.note) {
+            add(`Note of ${MADE_BY}`, item.about.note);
+        }
+        // the values as Marketing Cloud sends them, the description included as plain text
+        for (const [key, value] of Object.entries(item.rule)) {
+            add(key, value === null || value === undefined ? '' : String(value));
+        }
+        body.replaceChildren(back, list);
+        back.focus();
+    }
+
+    /**
+     * Builds the panel once.
+     */
+    function build() {
+        dialog = make('dialog', 'panel');
+        dialog.setAttribute('aria-label', TITLE);
+        const head = make('header', 'head');
+        const close = make('button', 'close', '×');
+        close.type = 'button';
+        close.title = 'Close';
+        close.setAttribute('aria-label', 'Close');
+        close.addEventListener('click', () => dialog.close());
+        full = make('button', 'full', 'Full screen');
+        full.type = 'button';
+        full.title = 'Shows the panel on the whole screen';
+        full.hidden = true;
+        full.addEventListener('click', () => setFull(!isFull));
+        // Esc or F11 ends the browser's full screen: the panel goes back to its size too
+        document.addEventListener('fullscreenchange', () => {
+            if (isFull && !document.fullscreenElement) {
+                setFull(false);
+            }
+        });
+        const madeBy = make('span', 'made-by');
+        madeBy.append(
+            icon('added this panel, which lists the business rules of Marketing Cloud.'),
+            MADE_BY,
+        );
+        head.append(make('h2', undefined, TITLE), madeBy, full, close);
+        about = make(
+            'p',
+            'about',
+            'The switches and limits of the business unit you are in, as Marketing Cloud hands them out. Only Salesforce Support can change them. Marketing Cloud’s descriptions are not always right; the notes of SFMC UX Tools below some of them say what is known.',
+        );
+        unitLine = make('p', 'unit');
+        // the two views, once business units were compared in this tab
+        views = make('div', 'views');
+        views.setAttribute('role', 'tablist');
+        for (const [id, title] of [
+            ['one', 'This business unit'],
+            ['all', 'All business units'],
+        ]) {
+            const tab = make('button', 'view', title);
+            tab.type = 'button';
+            tab.dataset.view = id;
+            tab.setAttribute('role', 'tab');
+            tab.addEventListener('click', () => showView(id));
+            views.append(tab);
+        }
+        note = make('p', 'note');
+        // read out by a screen reader when it changes: that it is reading, or why nothing shows
+        note.setAttribute('role', 'status');
+        body = make('div', 'body');
+        dialog.append(head, views, unitLine, about, note, body);
+        // a late answer must not fill a panel that was closed, and what was read goes with it
+        dialog.addEventListener('close', () => {
+            setFull(false);
+            asked++;
+            lines = [];
+            rows = new Map();
+            body.replaceChildren();
+        });
+        document.body.append(dialog);
+    }
+
+    /**
+     * Shows one of the two views: the rules of the business unit the user is in, read anew, or
+     * the comparison of all business units (business-rules-all.js). The tabs to switch between
+     * them show only once business units were compared in this tab.
+     *
+     * @param {'one'|'all'} id the view
+     */
+    function showView(id) {
+        const all = globalThis.sfmcUxToolsBusinessRulesAll;
+        const compared = all?.count() ?? 0;
+        const shown = id === 'all' && compared ? 'all' : 'one';
+        views.hidden = !compared;
+        for (const tab of views.children) {
+            const isShown = tab.dataset.view === shown;
+            tab.setAttribute('aria-selected', String(isShown));
+            if (tab.dataset.view === 'all') {
+                tab.textContent = `All business units (${compared})`;
+            }
+        }
+        about.hidden = shown === 'all';
+        // the comparison is wide: it can take the whole screen
+        full.hidden = shown !== 'all';
+        if (shown !== 'all') {
+            setFull(false);
+        }
+        if (shown === 'all') {
+            asked++;
+            unitLine.hidden = true;
+            say();
+            all.show();
+            return;
+        }
+        read();
+    }
+
+    /**
+     * Shows the panel on the whole screen, with the browser in full screen, or back as it was.
+     *
+     * @param {boolean} isOn whether to fill the screen
+     */
+    function setFull(isOn) {
+        if (isOn === isFull) {
+            return;
+        }
+        isFull = isOn;
+        dialog.classList.toggle(`${NAME}-is-full`, isOn);
+        full.textContent = isOn ? 'Exit full screen' : 'Full screen';
+        full.title = isOn
+            ? 'Shows the panel at its usual size'
+            : 'Shows the panel on the whole screen';
+        browserScreen(isOn);
+    }
+
+    /**
+     * Puts the browser into its full screen, or takes it out.
+     *
+     * @param {boolean} isOn whether the browser shows the page on the whole screen
+     */
+    async function browserScreen(isOn) {
+        try {
+            if (isOn) {
+                await document.documentElement.requestFullscreen?.();
+                // the panel was closed while the browser was still on its way
+                if (!isFull && document.fullscreenElement) {
+                    await document.exitFullscreen();
+                }
+            } else if (document.fullscreenElement) {
+                await document.exitFullscreen();
+            }
+        } catch {
+            // where the browser refuses its full screen, the panel still fills the window
+        }
+    }
+
+    /**
+     * Opens the panel.
+     *
+     * @param {'one'|'all'} [id] the view to show; the rules of the business unit the user is in
+     * unless told otherwise
+     */
+    function open(id = 'one') {
+        if (!dialog) {
+            build();
+        }
+        if (!dialog.open) {
+            dialog.showModal();
+        }
+        state = '';
+        text = '';
+        showView(id);
+    }
+
+    /**
+     * Adds the entry to the user menu, below "Setup" and the extension's "Audit Trail", unless it
+     * is there.
+     */
+    function addEntry() {
+        const setup = document.querySelector(SETUP)?.closest('li');
+        if (!setup || setup.parentElement.querySelector(`[${CSS.escape(MARK)}]`)) {
+            return;
+        }
+        const before = setup.parentElement.querySelector(AUDIT_TRAIL) ?? setup;
+        // built like the entries of the menu, to look like them
+        const item = make('li');
+        item.className = setup.className;
+        item.setAttribute(MARK, '');
+        const link = make('a');
+        // the page finds its apps by the address after "#"; this entry must not be taken for one
+        link.href = '#';
+        link.title = TITLE;
+        link.append(
+            TITLE,
+            ' ',
+            icon(
+                'added this menu entry, which opens the extension’s list of the business rules of Marketing Cloud: its switches and limits.',
+            ),
+        );
+        link.addEventListener('click', (clicked) => {
+            clicked.preventDefault();
+            clicked.stopPropagation();
+            open();
+        });
+        item.append(link);
+        before.after(item);
+    }
+
+    // the background script asks every tab whether it shows Marketing Cloud, before the business
+    // units are compared (see business-rules-all.js); only this page, not the page that switches
+    // the business unit, answers, with its title, so that the user can tell the tabs apart
+    chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+        if (
+            message?.type !== PING ||
+            sender.id !== chrome.runtime.id ||
+            sender.tab ||
+            location.pathname !== SHELL_PATH
+        ) {
+            return false;
+        }
+        sendResponse({ isPage: true, title: document.title });
+        return false;
+    });
+
+    // what business-rules-all.js uses of this script: content scripts of one world share nothing
+    // but their global object
+    // eslint-disable-next-line unicorn/no-global-object-property-assignment -- see above
+    globalThis.sfmcUxToolsBusinessRules = {
+        NAME,
+        MADE_BY,
+        NO_NOTE,
+        NO_DEFAULT,
+        make,
+        icon,
+        entry,
+        reading,
+        plain,
+        ask,
+        currentUnit,
+        open,
+        legend,
+        folded,
+        panel: () => ({ body, say, unitLine, about, close: () => dialog?.close() }),
+    };
+
+    // the menu is drawn after the page has loaded, and drawn again when the business unit changes
+    const menu = new MutationObserver(addEntry);
+    addEntry();
+    menu.observe(document.documentElement, { childList: true, subtree: true });
+})();

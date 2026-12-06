@@ -141,6 +141,8 @@ export default [
             'src/journey-settings.js',
             'src/transactional-messages.js',
             'src/audit-trail.js',
+            'src/business-rules.js',
+            'src/business-rules-all.js',
             'src/mobile-delete.js',
             'src/deep-link-shell.js',
             'src/deep-link-content-builder.js',

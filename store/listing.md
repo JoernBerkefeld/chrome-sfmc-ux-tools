@@ -48,6 +48,13 @@ AUDIT TRAIL ON SCREEN
 • Download what you see as a CSV file, to keep it or open it in a spreadsheet.
 • A clear message tells you which role is needed when your user may not read them.
 
+BUSINESS RULES ON SCREEN
+• A new entry in the user menu lists the business rules of your account, the switches and limits only Salesforce Support can change, which Marketing Cloud shows nowhere. It can also compare them across all your business units and save the comparison as a CSV file. While it compares, every Marketing Cloud tab is covered by a box that shows how far it is.
+• See in plain words whether a rule is on, its number or text, its default and when it was changed.
+• Search by name or description, or show only the rules that are on, off or changed.
+• Rules the extension cannot explain show their raw values, marked as not decoded, instead of a guess.
+• Know what a rule does? One click opens a new GitHub issue with the rule's name filled in, to share it or to improve a description.
+
 DELETE IN MOBILE STUDIO
 • Delete SMS and push messages from their lists, several at once. Marketing Cloud itself offers no delete there.
 • A dialog first names every message that will be deleted.
@@ -135,7 +142,7 @@ The pictures show what fills a gap for everyone. Readable keys and the journey n
 ### Single purpose
 
 ```text
-SFMC UX Tools improves the user interface of Salesforce Marketing Cloud for the people who work in it: language help and formatting in its code editors, keys made from names, a list of transactional messages, a screen for its Audit Trail, and small fixes to its screens. It only runs on Marketing Cloud's own pages.
+SFMC UX Tools improves the user interface of Salesforce Marketing Cloud for the people who work in it: language help and formatting in its code editors, keys made from names, a list of transactional messages, screens for its Audit Trail and its business rules, and small fixes to its screens. It only runs on Marketing Cloud's own pages.
 ```
 
 ### Permission justification: storage
@@ -155,7 +162,7 @@ The language service for server-side JavaScript includes TypeScript and is about
 ```text
 The extension only runs on Salesforce Marketing Cloud's own pages:
 - *.marketingcloudapps.com: Content Builder, Automation Studio, Contact Builder and Journey Builder. The stack number in the address differs per account, so the host cannot be narrower; include globs limit the content scripts to these apps. This host also lets the scripting permission load the bundled language service into code editors there.
-- *.exacttarget.com: the Marketing Cloud frame (Mobile Studio menu, transactional messages panel, Audit Trail panel in the user menu), Email Studio, Setup and Installed Packages, each limited to the exact pages in the manifest.
+- *.exacttarget.com: the Marketing Cloud frame (Mobile Studio menu, transactional messages panel, Audit Trail and Business Rules panels in the user menu), Email Studio, Setup and Installed Packages, each limited to the exact pages in the manifest.
 - *.lightning.force.com/cmsAuthor/contentEditor.app: the content editor of Marketing Cloud Next; the subdomain differs per account.
 It reads and changes these pages only to add its editor help and fixes, and sends requests only to Marketing Cloud's own servers, through the page the user is logged in to.
 ```
@@ -170,7 +177,7 @@ All JavaScript is part of the extension package. The bundles are built with esbu
 
 ### Data usage
 
-Proposed answer: tick **no** data type. The extension reads page content and the code in the editor inside the page only, and the only requests it makes are the ones the user starts on Marketing Cloud (a check whether a key is free, the lists and changes of transactional messages, the Audit Trail the user opens, which is shown and never stored, except as a CSV file the user downloads to their own computer), sent to Marketing Cloud's own servers through the page. Nothing reaches the developer or any third party.
+Proposed answer: tick **no** data type. The extension reads page content and the code in the editor inside the page only, and the only requests it makes are the ones the user starts on Marketing Cloud (a check whether a key is free, the lists and changes of transactional messages, the Audit Trail the user opens, which is shown and never stored, except as a CSV file the user downloads to their own computer, and the business rules the user opens or compares across business units, which are shown and kept at most in the session storage of that browser tab until it is closed, or in a CSV file the user downloads), sent to Marketing Cloud's own servers through the page. Nothing reaches the developer or any third party.
 
 If you would rather declare it: tick **Website content**, and the dashboard will then ask for a privacy policy URL (see below).
 

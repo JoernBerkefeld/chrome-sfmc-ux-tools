@@ -345,16 +345,33 @@
 .sfmc-ux-tools-rules-compare-table th {
     min-width: 12ch;
 }
+/* the names of the business units in plain weight, the one you are in bold */
+.sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-unit {
+    font-weight: 400;
+}
+.sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-here {
+    font-weight: 700;
+}
 /* the rule's name stays in view while the business units scroll sideways */
 .sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name,
 .sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name-head {
     background: #fff;
+    /* a line along the frozen column, as Excel draws one; a border would scroll away with the
+       collapsed borders of the table */
+    box-shadow: inset -1px 0 0 #c9c9c9;
     left: 0;
     position: sticky;
     z-index: 1;
 }
+/* and one below the frozen row of the business units */
+.sfmc-ux-tools-rules-compare-table th {
+    box-shadow: inset 0 -1px 0 #c9c9c9;
+}
 .sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name-head {
     background: #f3f3f3;
+    box-shadow:
+        inset -1px 0 0 #c9c9c9,
+        inset 0 -1px 0 #c9c9c9;
     z-index: 2;
 }
 /* seen live: the cell width of the business units won over the width of the name */

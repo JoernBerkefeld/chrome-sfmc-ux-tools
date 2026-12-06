@@ -650,7 +650,7 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
         - **Go to that tab** brings the tab that compares to the front.
         - The box also goes away when that tab is closed.
     - **At the end** the tab is back in the business unit you started in, and the panel has two tabs: **This business unit** and **All business units**.
-    - **The comparison:** one row per rule, one column per business unit with its name and MID, then the default and the description.
+    - **The comparison:** one row per rule, sorted by name, and one column per business unit with its name and MID: the parent first, then the others sorted by name. The name of the business unit you are in is bold. Then come the default and the description.
         - **Show only differences** is ticked at first: only the rules whose value is not the same in every business unit are listed. Untick it to see all rules.
         - A value that differs from what most business units have is blue and bold. A short legend above the table says so.
         - When no value is held by most business units, such as **On** in one and **Off** in the other of two, every value of that rule is blue.
@@ -658,6 +658,7 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
         - **not sent**, in grey, means that business unit does not have the rule at all.
         - Where the extension has a note, Salesforce's own text is folded away under **What Salesforce says**.
         - The table has its own scroll bars, always in view, also the one to scroll sideways.
+        - As in Excel, the row with the business units and the column with the rules stay in place while you scroll: down, you still see which business unit a column is; sideways, you still see the rule. A thin grey line marks where they end.
         - **Full screen** puts the browser into full screen and the panel on the whole screen. **Exit full screen**, Esc or closing the panel ends it.
         - The search box works here too.
     - **Download CSV** saves the comparison on show: the rule, one column per business unit titled with its MID and name on two lines, the default, Salesforce's description and the extension's note. The file name has the MID of the top parent, such as `business-rules-all-bus-123456789-2026-12-06.csv`.

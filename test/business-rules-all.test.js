@@ -77,12 +77,14 @@ afterEach(() => {
  * One browser tab that shows the Marketing Cloud page, with a session storage that survives its
  * loads, and a made-up Marketing Cloud behind it.
  *
- * @param {{tabs?: object[], stuck?: Set.<string>, refuse?: (key: string, value: string) => boolean}} [options] the other tabs that show Marketing
- * Cloud, the business units the switch does not reach, and which writes the session storage
- * refuses as full; the session starts in the child
+ * @param {{tabs?: object[], stuck?: Set.<string>, refuse?: (key: string, value: string) => boolean, more?: object[]}} [options] the other tabs that show Marketing
+ * Cloud, the business units the switch does not reach, which writes the session storage
+ * refuses as full, and more business units, with the child's rules; the session starts in the
+ * child
  * @returns {object} the tab and helpers
  */
-function browser({ tabs = [], stuck = new Set(), refuse = () => false } = {}) {
+function browser({ tabs = [], stuck = new Set(), refuse = () => false, more = [] } = {}) {
+    const units = [...UNITS, ...more];
     const state = {
         current: CHILD.mid,
         storage: {},
@@ -155,8 +157,8 @@ function browser({ tabs = [], stuck = new Set(), refuse = () => false } = {}) {
             }
             if (url.includes('/accounts?')) {
                 return reply({
-                    count: UNITS.length,
-                    items: UNITS.map((unit) => ({
+                    count: units.length,
+                    items: units.map((unit) => ({
                         accountId: Number(unit.mid),
                         name: unit.name,
                         accountType: unit.type ?? 'BUSINESS_UNIT',
@@ -164,7 +166,7 @@ function browser({ tabs = [], stuck = new Set(), refuse = () => false } = {}) {
                     })),
                 });
             }
-            return reply(answerOf(RULES[state.current]));
+            return reply(answerOf(RULES[state.current] ?? RULES[CHILD.mid]));
         };
         const keep = () => {
             state.storage = {};
@@ -383,6 +385,31 @@ test('the comparison can take the whole screen, and Close ends that', async () =
     assert.equal(tab.panel().classList.contains('sfmc-ux-tools-rules-is-full'), false);
 });
 
+test('the comparison shows the parent first, then the other business units by name', async () => {
+    // read in another order: the child the user is in first, then Marketing Cloud's order
+    const tab = browser({ more: [{ mid: '100000005', name: 'Made-up Austria' }] });
+    await tab.prepare();
+    await tab.start();
+    await tab.follow();
+    assert.deepEqual(
+        [...tab.panel().querySelectorAll(':scope thead .sfmc-ux-tools-rules-mid')].map(
+            (mid) => mid.textContent,
+        ),
+        ['MID 100000001', 'MID 100000005', 'MID 100000002'],
+    );
+    // the business unit the user is in, and only that one, has its name in bold
+    const here = [...tab.panel().querySelectorAll(':scope thead .sfmc-ux-tools-rules-here')];
+    assert.equal(here.length, 1);
+    assert.match(here[0].textContent, /^Made-up Child/u);
+    assert.equal(here[0].title, 'The business unit you are in');
+    // the rules by name
+    const names = tab.texts('name').filter((name) => name !== 'Rule');
+    assert.deepEqual(
+        names,
+        names.toSorted((first, second) => first.localeCompare(second)),
+    );
+});
+
 test('the CSV of the comparison has one column per business unit, titled with MID and name', async () => {
     const tab = browser();
     await tab.prepare();
@@ -416,13 +443,13 @@ test('the CSV of the comparison has one column per business unit, titled with MI
         .split('\r\n');
     assert.equal(
         lines[0],
-        '"Rule","100000002\nMade-up Child","100000001\nMade-up Parent","Default","Salesforce description","What it means (SFMC UX Tools)"',
+        '"Rule","100000001\nMade-up Parent","100000002\nMade-up Child","Default","Salesforce description","What it means (SFMC UX Tools)"',
     );
     assert.match(
         lines[1],
-        /^"ExampleOff","On","Off","Off","Made-up description of ExampleOff\.","–"$/u,
+        /^"ExampleOff","Off","On","Off","Made-up description of ExampleOff\.","–"$/u,
     );
-    assert.match(lines[2], /^"MultiUserConnect","not sent","data 12","data 5",/u);
+    assert.match(lines[2], /^"MultiUserConnect","data 12","not sent","data 5",/u);
     assert.equal(lines.length, 4);
 });
 
@@ -839,4 +866,33 @@ test('the end of a run that was never kept is told to no tab', async () => {
     const { tell, done } = background();
     await tell({ type: STATE, state: null }, PAGE);
     assert.deepEqual(done, []);
+});
+
+test('the comparison keeps its row of business units and its column of rules in view', () => {
+    const css = read('business-rules.css');
+    const rule = (selector) => {
+        // a rule of its own, not the end of a list of selectors
+        const at = css.search(
+            new RegExp(String.raw`(?<!,)\n${selector.replaceAll('.', String.raw`\.`)} \{`, 'u'),
+        );
+        assert.notEqual(at, -1, selector);
+        return css.slice(at, css.indexOf('}', at));
+    };
+    // the headings stay on top while the rules scroll down
+    assert.match(rule('.sfmc-ux-tools-rules-list th'), /position: sticky;\s+top: 0;/u);
+    // the rule's name stays on the left while the business units scroll sideways, above them
+    const name = rule(
+        '.sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name,\n.sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name-head',
+    );
+    assert.match(name, /left: 0;\s+position: sticky;\s+z-index: 1;/u);
+    // the corner stays above both
+    assert.match(
+        rule('.sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name-head'),
+        /z-index: 2;/u,
+    );
+    // the table scrolls in its own box, so that sticky keeps to that box
+    assert.match(
+        rule('.sfmc-ux-tools-rules-body > .sfmc-ux-tools-rules-scroll'),
+        /overflow: auto;/u,
+    );
 });

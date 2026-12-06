@@ -469,7 +469,15 @@
                 at: new Date().toISOString(),
                 enterprise: run.enterprise,
                 start: run.start,
-                units: run.units.filter((unit) => Object.hasOwn(run.results, unit.mid)),
+                // the parent first, then the others by name; the run read them in another order
+                units: run.units
+                    .filter((unit) => Object.hasOwn(run.results, unit.mid))
+                    .toSorted(
+                        (first, second) =>
+                            Number(second.mid === run.enterprise) -
+                                Number(first.mid === run.enterprise) ||
+                            first.name.localeCompare(second.name),
+                    ),
                 results: run.results,
                 descriptions: run.descriptions,
                 failed: run.failed,
@@ -794,8 +802,14 @@
                 : `${shown.length} of ${lines.length} rules`;
         const titles = make('tr');
         titles.append(make('th', 'name-head', 'Rule'));
+        // the business unit the tab is back in, after a run that ended at home: its name in bold
+        const here = result.isHome ? result.start?.mid : undefined;
         for (const unit of result.units) {
-            const title = make('th', undefined, unit.name);
+            const title = make('th', 'unit', unit.name);
+            if (unit.mid === here) {
+                title.classList.add(`${NAME}-here`);
+                title.title = 'The business unit you are in';
+            }
             title.append(make('br'), make('span', 'mid', `MID ${unit.mid}`));
             titles.append(title);
         }

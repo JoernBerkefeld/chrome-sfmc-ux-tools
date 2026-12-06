@@ -69,7 +69,7 @@
     // and its clock
     let overlay;
     let clock;
-    // the search and the choice "only rules that differ" of the comparison
+    // the search and the choice "Show only differences" of the comparison
     let text = '';
     let isOnlyDiffering = true;
     // true once Cancel was clicked: a step that is still waiting for an answer then ends there
@@ -694,12 +694,15 @@
                 const cells = values.map((value) =>
                     value ? reading(value.data, value.quality, about).text : NOT_SENT,
                 );
-                // what most business units have; a cell that differs from it is marked
+                // what most business units have; a cell that differs from it is marked. When no
+                // value is held by more business units than every other, there is none, and
+                // every cell of the rule is marked
                 const counts = new Map();
                 for (const cell of cells) {
                     counts.set(cell, (counts.get(cell) ?? 0) + 1);
                 }
-                const most = [...counts].toSorted((first, second) => second[1] - first[1])[0][0];
+                const [first, second] = [...counts].toSorted((one, other) => other[1] - one[1]);
+                const most = second?.[1] === first[1] ? undefined : first[0];
                 // the default, with the MIDs that have it when they do not agree
                 const defaults = new Map();
                 for (const [index, value] of values.entries()) {
@@ -728,7 +731,7 @@
     }
 
     /**
-     * The lines that the choice "only rules that differ" and the search let through.
+     * The lines that the choice "Show only differences" and the search let through.
      *
      * @param {object[]} lines the lines
      * @returns {object[]} them
@@ -810,7 +813,10 @@
                 }
                 if (cell !== item.most) {
                     value.classList.add(`${NAME}-differs`);
-                    value.title = `Differs from what most business units have: ${item.most}`;
+                    value.title =
+                        item.most === undefined
+                            ? 'The business units differ here, and no value is held by most of them'
+                            : `Differs from what most business units have: ${item.most}`;
                 }
                 row.append(value);
             }
@@ -872,7 +878,8 @@
         const box = make('input');
         box.type = 'checkbox';
         box.checked = isOnlyDiffering;
-        only.append(box, ' Only rules that differ');
+        only.title = 'Shows only the rules whose value is not the same in every business unit';
+        only.append(box, ' Show only differences');
         const download = make('button', 'download', 'Download CSV');
         download.type = 'button';
         download.title = 'Saves the comparison on show as a CSV file';
@@ -899,7 +906,7 @@
         parts.push(
             bar,
             legend([
-                ['differs', 'On', 'differs from what most business units have'],
+                ['differs', 'On', 'differs from the other business units'],
                 ['not-sent', 'not sent', 'the business unit does not have the rule'],
             ]),
             count,

@@ -17,7 +17,7 @@
     - The extension runs one more script and stylesheet on the Marketing Cloud page (`https://mc.<stack>.exacttarget.com/cloud/`), where it ran already. It needs no new permission.
 - **Business rules on screen**: Marketing Cloud's business rules are the switches and limits of an account, such as which features are on and how many users or business units it may have. Only Salesforce Support can change them, and Marketing Cloud shows them nowhere. A new entry **Business Rules** in the user menu, below **Setup** and **Audit Trail**, opens a panel that lists them.
     - **One table:** rule, state in plain words, default, last change and Marketing Cloud's own description.
-        - States changed from the default are light blue, those not decoded grey and slanted; a short legend explains the colours.
+        - States changed from the default are yellow, those not decoded grey and slanted; a short legend explains the colours.
         - Where the extension has a note, Marketing Cloud's description is folded away under **What Salesforce says**.
     - **Search and filter:** find a rule by a part of its name or description; show only rules that are on, off, have a number or text, were changed from the default, or are not decoded.
     - **The details of one rule** show every value Marketing Cloud sends for it.
@@ -29,7 +29,7 @@
         - A note says that only business units you have access to can be compared, and how many others the account has.
         - A box covers the whole page while it runs: which business unit of how many is read, a turning wheel, the time so far, and **Cancel**.
         - Every other Marketing Cloud tab of the same Chrome profile is covered by a box too, until the comparison ends or its tab is closed. It says that another tab is comparing, how far it is, and has a **Go to that tab** button.
-        - The panel then has a second tab, **All business units**, with one column per business unit (name and MID). **Only rules that differ** is on at first; values that differ from most business units are marked.
+        - The panel then has a second tab, **All business units**, with one column per business unit (name and MID). **Show only differences** is on at first, so only rules whose value is not the same everywhere are listed; values that differ from most business units are blue and bold, and every value of a rule where no value is held by most of them.
         - The table keeps its scroll bars in view, and **Full screen** shows it on the whole screen.
         - **Download CSV** saves that view, with the MID and name of each business unit in its column title and the MID of the top parent in the file name.
         - The comparison is kept only in this browser tab, until you close it.

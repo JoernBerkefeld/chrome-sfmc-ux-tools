@@ -290,10 +290,16 @@ test('the comparison reads each business unit with access, goes back, and shows 
     // only the rules that differ, at first
     const names = () => tab.texts('name').filter((name) => name !== 'Rule');
     assert.deepEqual(names(), ['ExampleOff', 'MultiUserConnect']);
+    // two business units that do not agree: no value is held by most, so both are marked
     const row = tab.panel().querySelector(':scope tbody tr');
-    assert.equal(row.querySelectorAll('.sfmc-ux-tools-rules-differs').length, 1);
+    const marked = row.querySelectorAll('.sfmc-ux-tools-rules-differs');
+    assert.equal(marked.length, 2);
+    assert.match(marked[0].title, /no value is held by most of them/u);
     assert.match(tab.panel().querySelector(':scope tbody').textContent, /not sent/u);
-    const only = tab.panel().querySelector(':scope .sfmc-ux-tools-rules-only input');
+    const label = tab.panel().querySelector(':scope .sfmc-ux-tools-rules-only');
+    assert.equal(label.textContent.trim(), 'Show only differences');
+    assert.ok(label.title);
+    const only = label.querySelector('input');
     only.checked = false;
     only.dispatchEvent(new tab.state.page.Event('change'));
     assert.deepEqual(names(), ['ExampleOff', 'ExampleSwitch', 'MultiUserConnect']);
@@ -316,6 +322,32 @@ test('the comparison reads each business unit with access, goes back, and shows 
     assert.equal(folded.querySelector('summary').textContent, 'What Salesforce says');
     // the table scrolls in its own box, which keeps its scroll bars in view
     assert.ok(tab.panel().querySelector(':scope .sfmc-ux-tools-rules-scroll > table'));
+});
+
+test('the comparison marks only the value that differs from what most business units have', async () => {
+    const tab = browser();
+    await tab.prepare();
+    await tab.start();
+    await tab.follow();
+    // a third business unit, made up, that agrees with the parent
+    const kept = JSON.parse(tab.state.page.sessionStorage.getItem(RESULT));
+    const third = { mid: '100000004', name: 'Made-up Third' };
+    kept.units.push(third);
+    kept.results[third.mid] = kept.results[PARENT.mid];
+    tab.state.page.sessionStorage.setItem(RESULT, JSON.stringify(kept));
+    tab.panel().querySelectorAll(':scope .sfmc-ux-tools-rules-view')[1].click();
+    await settle();
+    const row = [...tab.panel().querySelectorAll(':scope tbody tr')].find(
+        (line) => line.firstChild.textContent === 'ExampleOff',
+    );
+    const marked = [...row.querySelectorAll('.sfmc-ux-tools-rules-differs')];
+    // the child alone has the rule on: only its value is marked
+    assert.equal(marked.length, 1);
+    assert.equal(
+        marked[0],
+        row.children[1 + kept.units.findIndex((unit) => unit.mid === CHILD.mid)],
+    );
+    assert.match(marked[0].title, /^Differs from what most business units have: /u);
 });
 
 test('the comparison can take the whole screen, and Close ends that', async () => {

@@ -623,7 +623,7 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
     - **Last changed:** the date of the last change.
     - **Description:** Marketing Cloud's own text about the rule. Where the extension has a note of its own, the note comes first and Salesforce's text is folded away under **What Salesforce says**; click it to unfold it.
 - **Colours instead of more words:** a short legend above the table says what they mean.
-    - A light blue state is **changed from the default**.
+    - A yellow state is **changed from the default**.
     - A grey, slanted state is **not decoded**: the values as Marketing Cloud sends them.
     - Point at a coloured state to read the same as a tip.
 - **Is rule X on?** Type part of its name, or a word of its description, into the search box.
@@ -647,8 +647,10 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
         - The box also goes away when that tab is closed.
     - **At the end** the tab is back in the business unit you started in, and the panel has two tabs: **This business unit** and **All business units**.
     - **The comparison:** one row per rule, one column per business unit with its name and MID, then the default and the description.
-        - **Only rules that differ** is ticked at first. Untick it to see all rules.
-        - A value that differs from what most business units have is yellow. A short legend above the table says so.
+        - **Show only differences** is ticked at first: only the rules whose value is not the same in every business unit are listed. Untick it to see all rules.
+        - A value that differs from what most business units have is blue and bold. A short legend above the table says so.
+        - When no value is held by most business units, such as **On** in one and **Off** in the other of two, every value of that rule is blue.
+        - Blue, not yellow: in the comparison the colour means "differs from the other business units", while yellow on the tab **This business unit** means "changed from the default".
         - **not sent**, in grey, means that business unit does not have the rule at all.
         - Where the extension has a note, Salesforce's own text is folded away under **What Salesforce says**.
         - The table has its own scroll bars, always in view, also the one to scroll sideways.

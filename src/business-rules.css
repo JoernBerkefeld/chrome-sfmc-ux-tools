@@ -181,7 +181,7 @@
 }
 /* a state that differs from the default, and one the extension cannot read */
 .sfmc-ux-tools-rules-changed {
-    background: #dcecfb;
+    background: #fef0cd;
 }
 .sfmc-ux-tools-rules-raw {
     color: #747474;
@@ -365,8 +365,10 @@
     color: #5c5c5c;
     font-weight: 400;
 }
+/* in the comparison: a value that differs from the other business units, in blue, so that it is
+   not taken for the yellow of a state changed from the default */
 .sfmc-ux-tools-rules-differs {
-    background: #fef0cd;
+    background: #dcecfb;
     font-weight: 600;
 }
 .sfmc-ux-tools-rules-not-sent {

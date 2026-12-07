@@ -179,8 +179,15 @@
         if (!address.startsWith(API)) {
             return passOn(url, options);
         }
-        const [path] = address.slice(API.length).split('?', 1);
-        const items = EVENTS[path];
+        const [path, query = ''] = address.slice(API.length).split('?', 2);
+        const parameters = new URLSearchParams(query);
+        const start = Date.parse(parameters.get('startdate'));
+        const end = Date.parse(parameters.get('enddate'));
+        // only the events of the chosen days, as the API hands them out
+        const items = EVENTS[path]?.filter((event) => {
+            const at = Date.parse(event.createdDate);
+            return at >= start && at <= end;
+        });
         return items
             ? Response.json({ page: 1, pageSize: 50, count: items.length, items })
             : Response.json({ message: 'Not part of the demo' }, { status: 404 });

@@ -44,7 +44,7 @@ TRANSACTIONAL SMS, PUSH AND OTT MESSAGES
 
 AUDIT TRAIL ON SCREEN
 • A new entry in the user menu, below Setup, lists the changes and sign-ins Marketing Cloud records, which it otherwise only hands out through its API or as an exported file.
-• Pick the days, filter by user, action or object type, search, and open the details of one event.
+• Pick the days, filter by user, action or object type, search, and open the details of one event, with a link to the query, automation, data extension or asset that was changed.
 • Download what you see as a CSV file, to keep it or open it in a spreadsheet.
 • A clear message tells you which role is needed when your user may not read them.
 
@@ -177,7 +177,7 @@ All JavaScript is part of the extension package. The bundles are built with esbu
 
 ### Data usage
 
-Proposed answer: tick **no** data type. The extension reads page content and the code in the editor inside the page only, and the only requests it makes are the ones the user starts on Marketing Cloud (a check whether a key is free, the lists and changes of transactional messages, the Audit Trail the user opens, which is shown and never stored, except as a CSV file the user downloads to their own computer, and the business rules the user opens or compares across business units, which are shown and kept at most in the session storage of that browser tab until it is closed, or in a CSV file the user downloads), sent to Marketing Cloud's own servers through the page. Nothing reaches the developer or any third party.
+Proposed answer: tick **no** data type. The extension reads page content and the code in the editor inside the page only, and the only requests it makes are the ones the user starts on Marketing Cloud (a check whether a key is free, the lists and changes of transactional messages, the Audit Trail the user opens, and the item a change names when the user opens that change, which are shown and kept only in the memory of the page, except as a CSV file the user downloads to their own computer, and the business rules the user opens or compares across business units, which are shown and kept at most in the session storage of that browser tab until it is closed, or in a CSV file the user downloads), sent to Marketing Cloud's own servers through the page. Nothing reaches the developer or any third party.
 
 If you would rather declare it: tick **Website content**, and the dashboard will then ask for a privacy policy URL (see below).
 

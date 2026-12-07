@@ -6,8 +6,8 @@
  * This adds an entry "Audit Trail" to the user menu, below "Setup", which opens a panel that
  * lists them: the changes on one tab and the sign-ins on the other, for a range of days, with
  * filters, pages and the details of one event. They come from Marketing Cloud's own server,
- * through the page's session, and are read again on each "Show"; nothing is kept once the panel
- * is closed. Reading them needs the role Marketing Cloud Security Administrator, or the
+ * through the page's session. What was read stays in memory until the page is left, also while
+ * the panel is closed, and "Show" for the same days reads only newer events. Reading them needs the role Marketing Cloud Security Administrator, or the
  * permission to administer audit logging; without it the panel says so.
  */
 (() => {
@@ -22,15 +22,74 @@
     // without it the API hands out the oldest first, although its reference says otherwise
     // (seen live)
     const NEWEST_FIRST = `$orderBy=${encodeURIComponent('createdDate DESC')}`;
-    // what Marketing Cloud keeps without Advanced Audit Trail: the days shown at first, today
-    // included
-    const DAYS_KEPT = 30;
+    // the days shown at first, today included: few, so that opening the panel reads little
+    const DAYS_SHOWN = 3;
+    // what Marketing Cloud keeps at most, with Advanced Audit Trail; nothing older can be read
+    const DAYS_KEPT = 60;
+    // said next to the days
+    const KEPT_NOTE =
+        'Marketing Cloud keeps the events of the last 30 days, or of the last 60 with Advanced Audit Trail.';
     const MARK = 'data-sfmc-ux-tools-audit';
     const NAME = 'sfmc-ux-tools-audit';
     // the entry "Setup" of the user menu, which the new entry follows
     const SETUP = '.mc-user-info-menu-apps a[href$="#app/Setup"]';
     const ROLE_MISSING =
         'Your user may not read the Audit Trail. It needs the role Marketing Cloud Security Administrator, or the permission Audit Logging > Administer Audit Logging and API Access (Setup > Users > your user > Manage Roles). After the role was added, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.';
+    // where the page passes calls on to the other REST APIs, for the object of one change
+    const FUEL = '/cloud/fuelapi/';
+    const GUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+    const DIGITS = /^\d+$/;
+    const STUDIO = '/cloud/#app/Automation%20Studio/AutomationStudioFuel3/%23';
+    const DATA_EXTENSION = {
+        id: GUID,
+        read: (id) => `data/v1/customobjects/${id}`,
+        app: 'Contact Builder',
+        href: (id, unit) =>
+            `/cloud/#app/Contact%20Builder/contactsmeta/admin.html?ux-tools=${unit}%23admin/data-extension/${id}`,
+    };
+    // the objects that the details of a change can name and link to, by the id of their type;
+    // object.id of other types is the id of one run (imports, data extracts) or no id at all
+    // (seen live)
+    const OBJECTS = new Map([
+        [
+            300,
+            {
+                id: GUID,
+                read: (id) => `automation/v1/queries/${id}`,
+                app: 'Automation Studio',
+                href: (id) => `${STUDIO}ActivityDetails/300/${id}`,
+            },
+        ],
+        [
+            53,
+            {
+                id: GUID,
+                read: (id) => `automation/v1/filetransfers/${id}`,
+                app: 'Automation Studio',
+                href: (id) => `${STUDIO}ActivityDetails/53/${id}`,
+            },
+        ],
+        [
+            617,
+            {
+                id: GUID,
+                read: (id) => `automation/v1/automations/${id}`,
+                app: 'Automation Studio',
+                href: (id) => `${STUDIO}Instance/${automationRoute(id)}`,
+            },
+        ],
+        [310, DATA_EXTENSION],
+        [78, DATA_EXTENSION],
+        [
+            800,
+            {
+                id: DIGITS,
+                read: (id) => `asset/v1/content/assets/${id}?$fields=id,name,customerKey`,
+                app: 'Content Builder',
+                href: (id, unit) => `/cloud/#app/Content%20Builder/ux-tools/${unit}/asset/${id}`,
+            },
+        ],
+    ]);
     const NOT_SWITCHED_ON =
         'Marketing Cloud records events only once Enable Audit Trail Data Collection is ticked (Setup > Security > Security Settings), and keeps them 30 days, 60 with Advanced Audit Trail.';
 
@@ -136,6 +195,13 @@
     let list;
     // the rows of the table on show, by their event
     let lines = new Map();
+    // the event whose details are on show
+    let detailed;
+    // the objects of changes, read once for the page, by their type and id
+    const objects = new Map();
+    // while the panel is closed, the reading waits for it to be opened again
+    let closed;
+    let reopen = () => {};
 
     /**
      * Creates an element.
@@ -174,15 +240,18 @@
     }
 
     /**
-     * Reads from the Audit Trail through the page.
+     * Reads from the Audit Trail, or another REST API, through the page.
      *
      * @param {string} path address below the Audit Trail of the API
+     * @param {object} [other] for another API
+     * @param {string} [other.base] where its addresses start
+     * @param {string} [other.forbidden] what to say when the user may not read it
      * @returns {Promise.<object>} the answer; an error with its status when it is none
      */
-    async function ask(path) {
+    async function ask(path, { base = API, forbidden = ROLE_MISSING } = {}) {
         let response;
         try {
-            response = await fetch(API + path, {
+            response = await fetch(base + path, {
                 cache: 'no-store',
                 credentials: 'same-origin',
                 headers: { Accept: 'application/json' },
@@ -202,7 +271,7 @@
         if (!isObject || !response.ok) {
             const error = new Error(
                 response.status === 403
-                    ? ROLE_MISSING
+                    ? forbidden
                     : response.status === 401
                       ? 'Marketing Cloud did not answer. Are you still logged in?'
                       : answer?.message || `Marketing Cloud answered with ${response.status}.`,
@@ -250,6 +319,27 @@
      */
     function day(date) {
         return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+
+    /**
+     * The first of a number of days that ends today, as the value of a date field.
+     *
+     * @param {number} count how many days, today included
+     * @returns {string} YYYY-MM-DD
+     */
+    function daysBack(count) {
+        const today = new Date();
+        return day(new Date(today.getFullYear(), today.getMonth(), today.getDate() - count + 1));
+    }
+
+    /**
+     * Lets the date fields offer only the days Marketing Cloud can still hand out, up to today.
+     */
+    function limitDays() {
+        for (const field of [from, to]) {
+            field.min = daysBack(DAYS_KEPT);
+            field.max = daysBack(1);
+        }
     }
 
     /**
@@ -364,6 +454,10 @@
      */
     async function readPages(target, into, range, onPage) {
         for (let number = 1; ; number++) {
+            await closed;
+            if (stores.get(target.id) !== into) {
+                return false;
+            }
             const answer = await ask(`${target.path}?$page=${number}&${NEWEST_FIRST}&${range}`);
             if (stores.get(target.id) !== into) {
                 return false;
@@ -620,7 +714,7 @@
         }
         const search = make('input', 'search');
         search.type = 'search';
-        search.placeholder = 'Search';
+        search.placeholder = 'Search all fields';
         search.setAttribute('aria-label', 'Search the events');
         search.value = text;
         search.addEventListener('input', () => {
@@ -814,6 +908,7 @@
      */
     function showDetails(event) {
         view = 'details';
+        detailed = event;
         const back = make('button', 'back', '← Back to the list');
         back.type = 'button';
         back.addEventListener('click', () => {
@@ -829,8 +924,121 @@
         for (const [path, value] of fields(event)) {
             list.append(make('dt', undefined, path), make('dd', undefined, value));
         }
-        body.replaceChildren(back, list);
+        const object = describeObject(event);
+        body.replaceChildren(...[back, object, list].filter(Boolean));
         back.focus();
+    }
+
+    /**
+     * The address Automation Studio's overview links an automation with: the bytes of its id in
+     * the order .NET keeps them, in base64url, with ":25:0", all in base64 once more (seen live;
+     * every link of the overview ends that way).
+     *
+     * @param {string} id id of the automation, a GUID
+     * @returns {string} its part of the address
+     */
+    function automationRoute(id) {
+        const bytes = id
+            .replaceAll('-', '')
+            .match(/../g)
+            .map((pair) => Number.parseInt(pair, 16));
+        const ordered = [
+            ...bytes.slice(0, 4).toReversed(),
+            ...bytes.slice(4, 6).toReversed(),
+            ...bytes.slice(6, 8).toReversed(),
+            ...bytes.slice(8),
+        ];
+        const inner = btoa(String.fromCodePoint(...ordered))
+            .replaceAll('+', '-')
+            .replaceAll('/', '_')
+            .replace(/=+$/, '');
+        return btoa(`${inner}:25:0`);
+    }
+
+    /**
+     * Reads the object of a change once for the page. What could not be read for another
+     * reason than that it is gone is asked for again the next time.
+     *
+     * @param {object} type what OBJECTS knows of its type
+     * @param {string} id its id
+     * @returns {Promise.<{name: string, key: string}|undefined>} its name and key; nothing when it is not found
+     */
+    function readObject(type, id) {
+        const name = type.read(id);
+        const kept = objects.get(name);
+        if (kept) {
+            return kept;
+        }
+        const read = (async () => {
+            try {
+                const answer = await ask(type.read(id), {
+                    base: FUEL,
+                    forbidden: `Your user may not read this in ${type.app}.`,
+                });
+                return {
+                    name: String(answer.name ?? ''),
+                    key: String(answer.key ?? answer.customerKey ?? ''),
+                };
+            } catch (ex) {
+                if (ex.status === 404) {
+                    return;
+                }
+                objects.delete(name);
+                throw ex;
+            }
+        })();
+        objects.set(name, read);
+        return read;
+    }
+
+    /**
+     * Names the object of a change and links to it, for the types OBJECTS knows; it is read
+     * only now that its details are opened, so that the list itself asks for nothing.
+     *
+     * @param {object} event the change
+     * @returns {HTMLElement|undefined} the part above the fields, filled once the object is read; nothing for other types
+     */
+    function describeObject(event) {
+        const type = OBJECTS.get(event.objectType?.id);
+        const id = String(event.object?.id ?? '');
+        const unit = String(event.memberId ?? '');
+        if (!type || !type.id.test(id) || !DIGITS.test(unit)) {
+            return;
+        }
+        const part = make('div', 'object', 'Reading the object…');
+        const fill = (...content) => {
+            // the details of another event, or none, are on show meanwhile
+            if (detailed === event && part.isConnected) {
+                part.replaceChildren(...content);
+            }
+        };
+        const show = async () => {
+            let found;
+            try {
+                found = await readObject(type, id);
+            } catch (ex) {
+                fill(ex.message);
+                return;
+            }
+            if (!found) {
+                fill('Not found in this business unit; it may have been deleted.');
+                return;
+            }
+            const named = make('dl', 'details');
+            named.append(
+                make('dt', undefined, 'Name'),
+                make('dd', undefined, found.name),
+                make('dt', undefined, 'Key'),
+                make('dd', undefined, found.key),
+            );
+            const link = make('a', 'open', `Open in ${type.app}`);
+            link.href = new URL(type.href(id, unit), location.origin).href;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            fill(named, link);
+        };
+        show();
+        return part;
     }
 
     /**
@@ -897,18 +1105,16 @@
         from.type = 'date';
         to = make('input', 'day');
         to.type = 'date';
-        const today = new Date();
-        to.value = day(today);
-        from.value = day(
-            new Date(today.getFullYear(), today.getMonth(), today.getDate() - DAYS_KEPT + 1),
-        );
+        limitDays();
+        to.value = to.max;
+        from.value = daysBack(DAYS_SHOWN);
         const fromLabel = make('label', undefined, 'From ');
         fromLabel.append(from);
         const toLabel = make('label', undefined, 'to ');
         toLabel.append(to);
         const show = make('button', 'show', 'Show');
         show.type = 'submit';
-        range.append(fromLabel, toLabel, show);
+        range.append(fromLabel, toLabel, show, make('span', 'kept', KEPT_NOTE));
         range.addEventListener('submit', (submitted) => {
             submitted.preventDefault();
             read();
@@ -918,13 +1124,14 @@
         note.setAttribute('role', 'status');
         body = make('div', 'body');
         dialog.append(head, tabs, range, note, body);
-        // a late answer must not fill a panel that was closed, and what was read goes with it
+        // what was read stays until the page is left, and the reading goes on, so that opening
+        // the panel again shows it at once; the panel itself is drawn anew then
         dialog.addEventListener('close', () => {
-            stores.clear();
+            // nothing is drawn into the closed panel; opening it again shows the tab's events
             store = undefined;
             view = '';
-            lines = new Map();
             body.replaceChildren();
+            ({ promise: closed, resolve: reopen } = Promise.withResolvers());
         });
         document.body.append(dialog);
     }
@@ -937,8 +1144,12 @@
             build();
         }
         if (!dialog.open) {
+            // the page may have stayed open since another day
+            limitDays();
             dialog.showModal();
         }
+        closed = undefined;
+        reopen();
         openList(KINDS[0]);
     }
 

@@ -17,6 +17,8 @@ const settle = async () => {
     }
 };
 const PREFIX = '/cloud/fuelapi/data/v1/audit/';
+// where the other REST APIs are read; their routes start with "fuel:" in the tests
+const FUEL = '/cloud/fuelapi/';
 // the user menu of the Marketing Cloud page, as far as the script looks at it
 const MENU = `<ul class="mc-user-info-menu-item-list mc-user-info-menu-apps">
     <li class="mc-user-info-menu-item-header">Settings</li>
@@ -67,13 +69,27 @@ function page(answer) {
             this.dispatchEvent(new Event('close'));
         };
     `);
+    // the clock stands at noon on 31 March 2026, so that the days of the tests can still be read
+    window.eval(`
+        globalThis.Date = class extends Date {
+            constructor(...parts) {
+                super(...(parts.length === 0 ? [2026, 2, 31, 12] : parts));
+            }
+            static now() {
+                return new Date().getTime();
+            }
+        };
+    `);
     window.chrome = { runtime: { getURL: (path) => `chrome-extension://id/${path}` } };
     const asked = [];
     const held = [];
     window.fetch = async (url, options) => {
-        assert.ok(url.startsWith(PREFIX), url);
+        assert.ok(url.startsWith(FUEL), url);
         assert.equal(options.method, 'GET');
-        const [route, query = ''] = url.slice(PREFIX.length).split('?', 2);
+        const [path, query = ''] = url.split('?', 2);
+        const route = path.startsWith(PREFIX)
+            ? path.slice(PREFIX.length)
+            : `fuel:${path.slice(FUEL.length)}`;
         const parameters = new URLSearchParams(query);
         asked.push({ route, parameters });
         const reply = answer(route, parameters);
@@ -160,7 +176,7 @@ test('adds the entry again when the menu is drawn anew', async () => {
     assert.ok(tab.entry());
 });
 
-test('reads the changes of the last 30 days, today included, newest first, from the start of the first day to the end of the last', async () => {
+test('reads the changes of the last 3 days, today included, newest first, from the start of the first day to the end of the last', async () => {
     const tab = page(pages([CHANGE(1)]));
     await tab.open();
     assert.ok(tab.panel().open);
@@ -171,14 +187,14 @@ test('reads the changes of the last 30 days, today included, newest first, from 
     const today = new tab.window.Date();
     const end = new Date(parameters.get('enddate'));
     const start = new Date(parameters.get('startdate'));
-    // the last moment of today and the first one of the day 29 days before, in the browser's time
+    // the last moment of today and the first one of the day 2 days before, in the browser's time
     assert.equal(
         end.getTime(),
         new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime() - 1,
     );
     assert.equal(
         start.getTime(),
-        new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29).getTime(),
+        new Date(today.getFullYear(), today.getMonth(), today.getDate() - 2).getTime(),
     );
     assert.deepEqual(tab.headers(), [
         'Time',
@@ -254,6 +270,7 @@ test('the filters and the search narrow the list', async () => {
         .querySelector('select[aria-label="Action"]')
         .dispatchEvent(new tab.window.Event('change'));
     const search = tab.panel().querySelector('input[type="search"]');
+    assert.equal(search.placeholder, 'Search all fields');
     search.value = 'another';
     search.dispatchEvent(new tab.window.Event('input'));
     assert.equal(tab.rows().length, 1);
@@ -325,6 +342,39 @@ test('says so when Marketing Cloud does not answer, and shows the message of a r
     assert.equal(refused.note().textContent, "Unable to parse date: 'x'.");
 });
 
+test('the days reach back 60 days at most and end today, with a note on what Marketing Cloud keeps', async () => {
+    const tab = page(pages([CHANGE(1)]));
+    await tab.open();
+    const [from, to] = tab.panel().querySelectorAll('input[type="date"]');
+    // the clock of the tests stands on 31 March 2026
+    assert.equal(from.value, '2026-03-29');
+    assert.equal(to.value, '2026-03-31');
+    for (const field of [from, to]) {
+        assert.equal(field.min, '2026-01-31');
+        assert.equal(field.max, '2026-03-31');
+    }
+    assert.match(
+        tab.panel().querySelector('.sfmc-ux-tools-audit-kept').textContent,
+        /30 days.*60 with Advanced Audit Trail/,
+    );
+    // a day typed past the limits is refused by the browser's check of the form, without a request
+    from.value = '2026-01-30';
+    assert.ok(from.validity.rangeUnderflow);
+    tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
+    await tab.settle();
+    assert.equal(tab.asked.length, 1);
+    from.value = '2026-01-31';
+    to.value = '2026-04-01';
+    assert.ok(to.validity.rangeOverflow);
+    tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
+    await tab.settle();
+    assert.equal(tab.asked.length, 1);
+    to.value = '2026-03-31';
+    tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
+    await tab.settle();
+    assert.equal(tab.asked.length, 2);
+});
+
 test('a first day after the last one is refused without a request', async () => {
     const tab = page(pages([CHANGE(1)]));
     await tab.open();
@@ -343,7 +393,7 @@ test('a first day after the last one is refused without a request', async () => 
     assert.equal(new Date(parameters.get('enddate')).getTime(), new Date(2026, 2, 6).getTime() - 1);
 });
 
-test('stops reading once the panel is closed', async () => {
+test('pauses reading while the panel is closed and goes on, without starting over, once it is opened again', async () => {
     const answer = pages([CHANGE(1), CHANGE(2), CHANGE(3)], 1);
     const tab = page((route, query) => ({ ...answer(route, query), isHeld: true }));
     tab.entry().click();
@@ -353,6 +403,19 @@ test('stops reading once the panel is closed', async () => {
     await tab.settle();
     assert.equal(tab.asked.length, 1);
     assert.equal(tab.panel().querySelector('table'), null);
+    tab.entry().click();
+    await tab.settle();
+    // the first page shows at once, and the reading goes on from the second page
+    assert.equal(tab.rows().length, 1);
+    tab.release();
+    await tab.settle();
+    tab.release();
+    await tab.settle();
+    assert.deepEqual(
+        tab.asked.map(({ parameters }) => parameters.get('$page')),
+        ['1', '2', '3'],
+    );
+    assert.equal(countOf(tab), '3 events');
 });
 
 test('the manifest runs the script and its stylesheet on the Marketing Cloud page, in its top frame', () => {
@@ -398,7 +461,7 @@ test('a filter whose value the events of other days do not hold is dropped once 
     assert.equal(tab.rows().length, 1);
     events = [CHANGE(3), CHANGE(4)];
     const [first] = tab.panel().querySelectorAll('input[type="date"]');
-    first.value = '2026-01-01';
+    first.value = '2026-02-01';
     tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
     await settle();
     assert.equal(tab.rows().length, 2);
@@ -676,4 +739,186 @@ test('a tab whose days cannot be read shows nothing of the other tab', async () 
     await tab.settle();
     assert.equal(tab.panel().querySelector('table'), null);
     assert.match(tab.note().textContent, /Choose the first and the last day/u);
+});
+
+const QUERY_ID = '24eded6d-3114-4e2a-b23b-fc73ad2a5f2f';
+const AUTOMATION_ID = 'd63f5cfd-76c7-4c84-ac54-bda3090a45b4';
+/**
+ * Answers the list with the given events and the reads of objects from the given answers.
+ *
+ * @param {object[]} events all events
+ * @param {object} objects answers by route
+ * @returns {(route: string, query: URLSearchParams) => object} the answer
+ */
+const withObjects = (events, objects) => (route, query) =>
+    route.startsWith('fuel:')
+        ? (objects[route] ?? { status: 404, body: {} })
+        : pages(events)(route, query);
+const objectOf = (tab) => tab.panel().querySelector('.sfmc-ux-tools-audit-object');
+const linkOf = (tab) => objectOf(tab)?.querySelector('a');
+
+test('the details of a changed query name it and link to it in Automation Studio, read once and only when opened', async () => {
+    const event = CHANGE(1, {
+        objectType: { id: 300, name: 'QueryDefinition' },
+        object: { id: QUERY_ID, name: 'TargetName: Made_up_target' },
+    });
+    const tab = page(
+        withObjects([event], {
+            [`fuel:automation/v1/queries/${QUERY_ID}`]: {
+                body: { queryDefinitionId: QUERY_ID, name: 'Made-up query', key: 'Made_up_query' },
+            },
+        }),
+    );
+    await tab.open();
+    // the list itself reads no object
+    assert.deepEqual(
+        tab.asked.map(({ route }) => route),
+        ['auditEvents'],
+    );
+    tab.rows()[0].click();
+    await tab.settle();
+    const terms = [...objectOf(tab).querySelectorAll('dt, dd')].map((item) => item.textContent);
+    assert.deepEqual(terms, ['Name', 'Made-up query', 'Key', 'Made_up_query']);
+    assert.equal(linkOf(tab).textContent, 'Open in Automation Studio');
+    assert.equal(
+        linkOf(tab).href,
+        `https://mc.s7.exacttarget.com/cloud/#app/Automation%20Studio/AutomationStudioFuel3/%23ActivityDetails/300/${QUERY_ID}`,
+    );
+    assert.equal(linkOf(tab).target, '_blank');
+    // opened again: nothing is read twice
+    tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    tab.rows()[0].click();
+    await tab.settle();
+    assert.equal(tab.asked.length, 2);
+    assert.equal(linkOf(tab).textContent, 'Open in Automation Studio');
+});
+
+test('an automation is linked by the address Automation Studio gives it', async () => {
+    const event = CHANGE(1, {
+        objectType: { id: 617, name: 'Automation' },
+        object: { id: AUTOMATION_ID, name: 'Made-up automation' },
+    });
+    const tab = page(
+        withObjects([event], {
+            [`fuel:automation/v1/automations/${AUTOMATION_ID}`]: {
+                body: { id: AUTOMATION_ID, name: 'Made-up automation', key: 'made-up-key' },
+            },
+        }),
+    );
+    await tab.open();
+    tab.rows()[0].click();
+    await tab.settle();
+    // seen live: this address opens that very automation
+    assert.equal(
+        linkOf(tab).href,
+        'https://mc.s7.exacttarget.com/cloud/#app/Automation%20Studio/AutomationStudioFuel3/%23Instance/X1Z3XzFzZDJoRXlzVkwyakNRcEZ0QToyNTow',
+    );
+});
+
+test('a data extension and an asset are linked like the other links of the extension, in the business unit of the event', async () => {
+    const extension = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const events = [
+        CHANGE(1, { objectType: { id: 310, name: 'DataExtension' }, object: { id: extension } }),
+        CHANGE(2, { objectType: { id: 800, name: 'Assets' }, object: { id: '20460' } }),
+    ];
+    const tab = page(
+        withObjects(events, {
+            [`fuel:data/v1/customobjects/${extension}`]: {
+                body: { id: extension, name: 'Made-up DE', key: 'MADE-UP-DE' },
+            },
+            'fuel:asset/v1/content/assets/20460': {
+                body: { id: 20460, name: 'Made-up email', customerKey: 'made-up-email' },
+            },
+        }),
+    );
+    await tab.open();
+    tab.rows()[0].click();
+    await tab.settle();
+    assert.equal(
+        linkOf(tab).href,
+        `https://mc.s7.exacttarget.com/cloud/#app/Contact%20Builder/contactsmeta/admin.html?ux-tools=1001%23admin/data-extension/${extension}`,
+    );
+    tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    tab.rows()[1].click();
+    await tab.settle();
+    assert.equal(
+        linkOf(tab).href,
+        'https://mc.s7.exacttarget.com/cloud/#app/Content%20Builder/ux-tools/1001/asset/20460',
+    );
+    assert.match(objectOf(tab).textContent, /made-up-email/);
+    assert.deepEqual(
+        tab.asked.map(({ parameters }) => parameters.get('$fields')),
+        [null, null, 'id,name,customerKey'],
+    );
+});
+
+test('an object that is gone, or that the user may not read, says so', async () => {
+    const events = [
+        CHANGE(1, { objectType: { id: 300, name: 'QueryDefinition' }, object: { id: QUERY_ID } }),
+        CHANGE(2, { objectType: { id: 617, name: 'Automation' }, object: { id: AUTOMATION_ID } }),
+    ];
+    const tab = page(
+        withObjects(events, {
+            [`fuel:automation/v1/automations/${AUTOMATION_ID}`]: { status: 403, body: {} },
+        }),
+    );
+    await tab.open();
+    tab.rows()[0].click();
+    await tab.settle();
+    assert.match(objectOf(tab).textContent, /Not found in this business unit/);
+    assert.equal(linkOf(tab), null);
+    tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    tab.rows()[1].click();
+    await tab.settle();
+    assert.equal(objectOf(tab).textContent, 'Your user may not read this in Automation Studio.');
+    // a refusal is asked for again the next time, a missing object is not
+    tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    tab.rows()[0].click();
+    tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    tab.rows()[1].click();
+    await tab.settle();
+    assert.equal(tab.asked.filter(({ route }) => route.startsWith('fuel:')).length, 3);
+});
+
+test('other types, and ids of another shape, read nothing', async () => {
+    const events = [
+        CHANGE(1),
+        CHANGE(2, { objectType: { id: 324, name: 'ImportActivity' }, object: { id: QUERY_ID } }),
+        CHANGE(3, { objectType: { id: 300, name: 'QueryDefinition' }, object: { id: '300' } }),
+    ];
+    const tab = page(withObjects(events, {}));
+    await tab.open();
+    for (const index of [0, 1, 2]) {
+        tab.rows()[index].click();
+        await tab.settle();
+        assert.equal(objectOf(tab), null);
+        tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    }
+    assert.equal(tab.asked.length, 1);
+});
+
+test('an object read late does not fill the details of another event', async () => {
+    const events = [
+        CHANGE(1, { objectType: { id: 300, name: 'QueryDefinition' }, object: { id: QUERY_ID } }),
+        CHANGE(2, { objectType: { id: 617, name: 'Automation' }, object: { id: AUTOMATION_ID } }),
+    ];
+    const answer = withObjects(events, {
+        [`fuel:automation/v1/queries/${QUERY_ID}`]: { body: { name: 'Late query', key: 'late' } },
+        [`fuel:automation/v1/automations/${AUTOMATION_ID}`]: {
+            body: { name: 'Made-up automation', key: 'made-up' },
+        },
+    });
+    const tab = page((route, query) => ({
+        ...answer(route, query),
+        isHeld: route.includes('queries'),
+    }));
+    await tab.open();
+    tab.rows()[0].click();
+    tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    tab.rows()[1].click();
+    await tab.settle();
+    tab.release();
+    await tab.settle();
+    assert.doesNotMatch(tab.panel().textContent, /Late query/);
+    assert.match(objectOf(tab).textContent, /Made-up automation/);
 });

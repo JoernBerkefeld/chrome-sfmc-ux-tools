@@ -6,10 +6,11 @@
 
 - **The Audit Trail on screen**: Marketing Cloud records what is changed in an account and who signs in, but shows it nowhere. A new entry **Audit Trail** in the user menu, below **Setup**, opens a panel that lists these events.
     - **Two tabs:** **Changes** and **Sign-ins**, each with its own columns.
-    - **Days to show:** the last 30 days at first; pick others with **From** and **to**.
+    - **Days to show:** the last 3 days at first; pick others with **From** and **to**, up to 60 days back and no later than today, with a note on how long Marketing Cloud keeps the events.
     - **Filters and search** on user, action, object type, event, result, source and any text.
     - **Pages** and **the details of one event** with every field.
-    - **No waiting for many events:** the first page shows at once and the rest is read in the background. Each tab keeps what it read, and **Show** for the same days only reads what is new.
+    - **No waiting for many events:** the first page shows at once and the rest is read in the background. Each tab keeps what it read until the page is reloaded, also when the panel is closed and opened again, and **Show** for the same days only reads what is new.
+    - **What was changed, with a link:** the details of a change to a query, file transfer, automation, data extension or Content Builder asset show its name and key, and open it in Automation Studio, Contact Builder or Content Builder. It is read only when you open those details.
     - **Download CSV** saves the events that the filters let through as a file, with the time in UTC.
     - **Basic and Advanced Audit Trail** both work: Advanced only brings more events and fields.
     - **A clear message** when your user lacks the role Marketing Cloud Security Administrator, or when there are no events, with where Audit Trail is switched on.

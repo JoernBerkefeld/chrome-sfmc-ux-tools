@@ -603,16 +603,19 @@ Marketing Cloud keeps a record of what is changed in an account and of who signs
 - **Two tabs:**
     - **Changes:** time, user, action (such as Create or ManageRoles), object type (such as Role or AccountUser), the object's name and the business unit.
     - **Sign-ins:** time, user, event, result, source and IP address.
-- **Choose the days:** **From** and **to** pick the first and the last day, the last 30 days at first. Click **Show** to read them. Every day counts whole, from its first to its last second.
+- **Choose the days:** **From** and **to** pick the first and the last day, the last 3 days at first, so that opening the panel reads little. They go back 60 days at most and end today. A note next to them says that Marketing Cloud keeps the events of 30 days, or of 60 with Advanced Audit Trail. Click **Show** to read them. Every day counts whole, from its first to its last second.
 - **The first events show at once:** the table appears as soon as the first page is read. The rest is read in the background, newest first, and added while you look, filter or open an event. The panel says how far it is, such as "Read 120 of 480 events…", and the count says "so far" until all are read. Many events take a while: about 7,000 sign-ins took around half a minute.
-- **Switching tabs keeps what was read:** each tab holds its events while the panel is open, and goes on reading when you look at the other one.
-- **Show again only reads what is new:** a click on **Show** for the same days asks only for the events that came in after the newest one shown. Other days are read from the start. Closing the panel drops everything it read.
-- **Filters and search:** lists above the table show only one user, action, object type, event, result or source. The search box finds text in every column. It says how many events are left, such as "3 of 10 events".
+- **Switching tabs or closing the panel keeps what was read:** each tab holds its events until the Marketing Cloud page is reloaded or left. It goes on reading when you look at the other tab, and pauses while the panel is closed until you open it again.
+- **Show again only reads what is new:** a click on **Show** for the same days asks only for the events that came in after the newest one shown. Other days are read from the start.
+- **Filters and search:** lists above the table show only one user, action, object type, event, result or source. The search box, **Search all fields**, finds text in every column of the table. It says how many events are left, such as "3 of 10 events".
 - **Pages:** as many events per page as Marketing Cloud hands out at a time, with **Previous** and **Next**.
 - **Download CSV:** saves the events that the filters and the search let through as a CSV file, once all events of the days are read, with the columns of the table, to keep them somewhere or open them in a spreadsheet. The time is in UTC there, such as 2026-03-04T05:06:07Z, so that it sorts well. The file name says the tab and the days, such as `audit-trail-changes-2026-11-07-to-2026-12-06.csv`.
 - **The details of one event:** click a row to see every field Marketing Cloud stores for it, ids included. **← Back to the list** keeps your filters.
+- **What was changed, with a link:** for a change to a query, a file transfer, an automation, a data extension or a Content Builder asset, the details also show its current name and key, and a link that opens it in Automation Studio, Contact Builder or Content Builder, in a new tab.
+    - It is read only when you open the details of that event, once per page, so that the list itself makes no extra requests.
+    - When it was deleted meanwhile, the details say so. Imports and data extracts are not linked: Marketing Cloud records the id of that one run there, not of the activity.
 - **Times** are shown in your local date and time.
-- **Nothing is kept:** the events stay only in the open panel and are gone when you close it. Only a CSV file that you download stays, on your computer.
+- **Nothing is stored:** the events stay only in the memory of the Marketing Cloud page and are gone when it is reloaded or closed. Only a CSV file that you download stays, on your computer.
 - **A clear message instead of an empty table:**
     - **Without the right role**, the panel says which one is needed: **Marketing Cloud Security Administrator**, or the permission **Audit Logging > Administer Audit Logging and API Access**. After the role was added, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.
     - **Without any events**, it says that Marketing Cloud records them only once **Enable Audit Trail Data Collection** is ticked under **Setup → Security → Security Settings**, and keeps them 30 days, or 60 with Advanced Audit Trail.

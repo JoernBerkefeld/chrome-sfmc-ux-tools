@@ -653,6 +653,11 @@
 .sfmc-ux-tools-transactional-fields dt {
     color: #5c5c5c;
 }
+/* the id of a definition, which nobody needs to read: as grey as the key behind a name */
+.sfmc-ux-tools-transactional-fields dd.sfmc-ux-tools-transactional-id {
+    color: #5c5c5c;
+    font-size: 12px;
+}
 .sfmc-ux-tools-transactional-fields dd {
     margin: 0;
     overflow-wrap: anywhere;

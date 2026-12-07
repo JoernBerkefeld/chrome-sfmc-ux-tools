@@ -391,6 +391,7 @@ test('a click opens the panel on the SMS list and does not reach the page', asyn
         ['SMS', 'true'],
         ['Push', 'false'],
         ['OTT', 'false'],
+        ['Email', 'false'],
     ]);
 });
 
@@ -1533,7 +1534,7 @@ async function form(kind, answer, stored) {
     return at;
 }
 
-test('every list offers a new message of its kind, also when it is empty', async () => {
+test('every list of SMS, push and OTT offers a new message of its kind, also when it is empty', async () => {
     const at = page(MENU, (path) => ({
         body: path.startsWith('push/')
             ? { definitions: [ROW('receipt')], count: 1 }
@@ -8256,4 +8257,326 @@ test('closing the panel after a delete tells the apps of Mobile Studio, once per
     refused.panel().close();
     await tick();
     assert.deepEqual(refused.sent, []);
+});
+
+// a transactional email in the shape Marketing Cloud answered with live (2026-12-07); one names
+// a list to send to, the other a data extension, as the documentation has it
+const EMAIL_ROW = {
+    name: 'Order confirmation',
+    definitionKey: 'order-confirmation',
+    status: 'Active',
+    createdDate: '2026-01-02T03:04:00',
+    modifiedDate: '2026-01-03T03:04:00',
+};
+const EMAIL = {
+    requestId: 'r-2',
+    ...EMAIL_ROW,
+    definitionId: '9ca42cac-de45-ee11-b85a-48df37d1de8a',
+    description: 'Created via REST',
+    classification: 'Default Transactional',
+    content: { customerKey: 'order-confirmation-email' },
+    subscriptions: {
+        list: 'All Subscribers - 100',
+        autoAddSubscriber: true,
+        updateSubscriber: true,
+    },
+    options: {
+        trackLinks: true,
+        bcc: ['bcc@example.com'],
+        cc: ['cc@example.com'],
+        isReconcilable: false,
+        isSendLogging: false,
+    },
+    journey: { interactionKey: 'order-journey' },
+    extendedAttributes: {},
+};
+/**
+ * Opens the panel on the Email tab, with one transactional email.
+ *
+ * @param {(path: string, method: string) => object} [answer] what the API answers
+ * @returns {Promise.<object>} the page
+ */
+async function emailTab(
+    answer = (path) => ({
+        body: path.startsWith('email/definitions?')
+            ? { definitions: [EMAIL_ROW], count: 1 }
+            : path.startsWith('email/definitions/')
+              ? EMAIL
+              : { definitions: [], count: 0 },
+    }),
+) {
+    const at = page(MENU, answer);
+    await at.open();
+    await tab(at, 'email');
+    return at;
+}
+
+test('the Email tab lists the transactional emails and shows one, from what Marketing Cloud reads out', async () => {
+    const at = await emailTab();
+    assert.ok(at.asked.includes('email/definitions?$page=1&$pageSize=100'));
+    assert.equal(
+        at.panel().querySelector('[role="tab"][aria-selected="true"]').textContent,
+        'Email',
+    );
+    const titles = [...at.panel().querySelectorAll('th')].map((cell) => cell.textContent);
+    assert.deepEqual(titles, [
+        'Name',
+        'Key',
+        'Status',
+        'Content key',
+        'List',
+        'Data extension',
+        'Created',
+        'Modified',
+    ]);
+    await tick();
+    const cells = [...rows(at)[0].cells].map((cell) => cell.textContent);
+    assert.deepEqual(cells.slice(0, 6), [
+        'Order confirmation',
+        'order-confirmation',
+        'Active',
+        'order-confirmation-email',
+        'All Subscribers - 100',
+        '',
+    ]);
+    rows(at)[0].click();
+    await tick();
+    assert.equal(at.asked.at(-1), 'email/definitions/order-confirmation');
+    const names = [...at.panel().querySelectorAll('dt')].map((item) => item.textContent);
+    for (const name of [
+        'Send classification',
+        'List',
+        'Track links',
+        'Send logging',
+        'Journey key',
+    ]) {
+        assert.ok(names.includes(name), name);
+    }
+    assert.match(at.text(), /order-journey/);
+    assert.deepEqual(at.written, []);
+});
+
+test('the Email tab is read only: no button creates, edits or deletes, and nothing but reads goes out', async () => {
+    const at = await emailTab();
+    const buttons = () =>
+        [...at.panel().querySelectorAll('button')].map((item) => item.textContent);
+    assert.equal(at.panel().querySelector('.sfmc-ux-tools-transactional-new'), null);
+    assert.ok(buttons().every((text) => !text.startsWith('New ')));
+    rows(at)[0].click();
+    await tick();
+    assert.match(at.text(), /Order confirmation/);
+    for (const text of ['Edit', 'Delete', 'Delete it', 'Save', 'Create']) {
+        assert.ok(!buttons().includes(text), text);
+    }
+    assert.equal(at.panel().querySelector('.sfmc-ux-tools-transactional-does'), null);
+    // every button that is there is pressed, and still nothing is written
+    for (const button of at
+        .panel()
+        .querySelectorAll(':scope .sfmc-ux-tools-transactional-body button')) {
+        button.click();
+        await tick();
+    }
+    assert.deepEqual(at.written, []);
+    assert.ok(at.calls.every((call) => call.method === 'GET'));
+});
+
+test('no request but a read can ever go out for transactional emails, whatever way it is written', async () => {
+    const at = page(MENU);
+    const isAllowed = at.window.sfmcUxToolsIsAllowed;
+    const paths = [
+        'messaging/v1/email/definitions',
+        'messaging/v1/email/definitions/order-confirmation',
+        'messaging/v1/email/messages/order-confirmation',
+        'messaging/v1/EMAIL/definitions/order-confirmation',
+        'messaging/v1//email/definitions/order-confirmation',
+        'messaging/v1/email/definitions/order-confirmation/queue',
+    ];
+    for (const path of paths) {
+        assert.equal(isAllowed(path, 'GET'), true, path);
+        for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
+            assert.equal(isAllowed(path, method), false, `${method} ${path}`);
+        }
+    }
+    // the other channels stay as they are
+    for (const kind of ['sms', 'push', 'ott']) {
+        assert.equal(isAllowed(`messaging/v1/${kind}/definitions/a`, 'DELETE'), true, kind);
+    }
+});
+
+test('a refused transactional email list says that the user may not read them, and whom to ask', async () => {
+    const at = await emailTab((path) =>
+        path.startsWith('email/')
+            ? { status: 403, body: { message: 'Insufficient Privileges', errorcode: 20_002 } }
+            : { body: { definitions: [], count: 0 } },
+    );
+    assert.match(at.text(), /may not read transactional email messages/);
+    assert.match(at.text(), /Email Studio and Journey Builder roles/);
+    assert.doesNotMatch(at.text(), /MobileConnect|MobilePush|Chat Messaging/);
+});
+
+test('the Email tab says that transactional emails are managed in Journey Builder', async () => {
+    const at = await emailTab();
+    const note = at.panel().querySelector('.sfmc-ux-tools-transactional-note');
+    assert.equal(note.hidden, false);
+    assert.match(note.textContent, /Read only/);
+    assert.match(note.textContent, /managed in Journey Builder, as a transactional send journey/);
+    await tab(at, 'sms');
+    assert.equal(note.hidden, true);
+});
+
+// the business unit, and what the details of a transactional email look up, in the shape seen live
+const EMAIL_UNIT = 510_007_949;
+const DE_GUID = 'c8f14cd3-9298-f111-a5bd-5cba2c7ae570';
+const LINKED_EMAIL = {
+    ...EMAIL,
+    subscriptions: {
+        dataExtension: 'OTP_Payload',
+        list: 'All Subscribers - 4674',
+        autoAddSubscriber: true,
+        updateSubscriber: true,
+    },
+    options: {
+        ...EMAIL.options,
+        cc: ['%%=ContentBlockByKey("CCEmailAddress")=%%'],
+        bcc: ['first@example.com', 'second@example.com'],
+    },
+};
+
+/**
+ * Answers what the details of a transactional email read.
+ *
+ * @param {string} path what was asked for, below the API
+ * @returns {{status?: number, body: unknown}} the answer
+ */
+function linkedAnswer(path) {
+    if (path.startsWith('email/definitions?')) {
+        return { body: { definitions: [EMAIL_ROW], count: 1 } };
+    }
+    if (path.startsWith('email/definitions/')) {
+        return { body: LINKED_EMAIL };
+    }
+    if (path.startsWith('asset/v1/content/assets?')) {
+        return {
+            body: {
+                items: [
+                    { id: 77, name: 'other', customerKey: 'other' },
+                    { id: 4711, name: 'Order email', customerKey: 'order-confirmation-email' },
+                ],
+            },
+        };
+    }
+    if (path.startsWith('data/v1/customobjects?')) {
+        // the search finds more than the one key
+        return {
+            body: {
+                items: [
+                    { id: 'aaaaaaaa-0000-0000-0000-000000000000', key: 'OTP_Payload_Old' },
+                    { id: DE_GUID, key: 'OTP_Payload' },
+                ],
+            },
+        };
+    }
+    if (path === 'platform-internal/v1/accounts/@current') {
+        return { body: { accountId: EMAIL_UNIT } };
+    }
+    return { body: { definitions: [], count: 0 } };
+}
+
+/**
+ * Finds the cell of the details that shows a field.
+ *
+ * @param {{panel: () => Element}} at the page with the details
+ * @param {string} path the field
+ * @returns {Element} the cell
+ */
+function cellAt(at, path) {
+    return [...at.panel().querySelectorAll('dt')].find((item) => item.title === path)
+        .nextElementSibling;
+}
+
+test('the ID of a definition is shown greyed out in the details, for every kind of message', async () => {
+    const at = await emailTab();
+    rows(at)[0].click();
+    await tick();
+    assert.equal(cellAt(at, 'definitionId').className, 'sfmc-ux-tools-transactional-id');
+    assert.equal(cellAt(at, 'name').className, '');
+    const sms = await details(() => ({ body: { ...DEFINITION, definitionId: 'id-1' } }), {
+        ...DEFINITION,
+        definitionId: 'id-1',
+    });
+    assert.equal(cellAt(sms, 'definitionId').className, 'sfmc-ux-tools-transactional-id');
+});
+
+test('the details of a transactional email name its content and link to it, its data extension and the folder of its list', async () => {
+    const at = await emailTab(linkedAnswer);
+    rows(at)[0].click();
+    for (let waited = 0; waited < 4; waited++) {
+        await tick();
+    }
+    const content = cellAt(at, 'content.customerKey');
+    // the name first, and the key after it, as for push
+    assert.equal(content.firstChild.className, 'sfmc-ux-tools-transactional-resolved');
+    assert.equal(content.firstChild.textContent, 'Order email');
+    const origin = 'https://mc.s7.exacttarget.com';
+    assert.equal(
+        content.querySelector('a').href,
+        `${origin}/cloud/#app/Content%20Builder/ux-tools/${EMAIL_UNIT}/asset/4711`,
+    );
+    assert.ok(
+        at.looked.includes(
+            `asset/v1/content/assets?$filter=${encodeURIComponent("customerKey eq 'order-confirmation-email'")}&$fields=id,name,customerKey`,
+        ),
+    );
+    const de = cellAt(at, 'subscriptions.dataExtension').querySelector('a');
+    assert.equal(
+        de.href,
+        `${origin}/cloud/#app/Contact%20Builder/contactsmeta/admin.html?ux-tools=${EMAIL_UNIT}%23admin/data-extension/${DE_GUID}`,
+    );
+    assert.equal(de.target, '_blank');
+    const list = cellAt(at, 'subscriptions.list').querySelector('a');
+    assert.equal(list.textContent, 'Open its folder in Email Studio');
+    assert.equal(
+        list.href,
+        `${origin}/cloud/#app/Email/C12/Default.aspx?entityType=none&entityID=0&ks=ks&ux-tools=${EMAIL_UNIT}.r.Subscribers.lists.4674%23Subscribers`,
+    );
+    assert.deepEqual(at.written, []);
+});
+
+test('the details of a transactional email go without a link that cannot be had', async () => {
+    const at = await emailTab((path) =>
+        path.startsWith('email/definitions/')
+            ? {
+                  body: {
+                      ...LINKED_EMAIL,
+                      subscriptions: { dataExtension: 'missing', list: 'A list without folder' },
+                  },
+              }
+            : linkedAnswer(path),
+    );
+    rows(at)[0].click();
+    for (let waited = 0; waited < 4; waited++) {
+        await tick();
+    }
+    assert.equal(cellAt(at, 'subscriptions.dataExtension').querySelector('a'), null);
+    assert.equal(cellAt(at, 'subscriptions.list').querySelector('a'), null);
+});
+
+test('the copies of a transactional email are shown in the code editor, one address per line', async () => {
+    const at = await withEditor(async () => {
+        const opened = await emailTab(linkedAnswer);
+        rows(opened)[0].click();
+        await tick();
+        return opened;
+    });
+    const editors = [...at.panel().querySelectorAll('.CodeMirror')].map((item) => item.CodeMirror);
+    const values = editors.map((editor) => editor.getValue());
+    assert.ok(values.includes(LINKED_EMAIL.options.cc[0]));
+    assert.ok(values.includes('first@example.com\nsecond@example.com'));
+    assert.equal(cellAt(at, 'options.cc').querySelector(CODE_VIEW) === null, false);
+    // the index of the list is not shown any more
+    assert.equal(cellAt(at, 'options.cc').querySelector('dt'), null);
+    assert.equal(
+        cellAt(at, 'options.bcc').querySelector('textarea').getAttribute('aria-label'),
+        'BCC',
+    );
 });

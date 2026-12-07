@@ -14,6 +14,9 @@
  * and kept until the message changes. A new or changed message goes there
  * when its form is sent, and a delete only after a question that names the message. Before a
  * change or a delete, the message is read again and left alone if it is no longer the one shown.
+ * Transactional emails are listed and shown too, but only read: they belong to a transactional
+ * send journey of Journey Builder, which a change made over the API can break, so nothing of
+ * them is ever created, changed or deleted here.
  */
 (() => {
     'use strict';
@@ -103,6 +106,13 @@
         const text = typeof value === 'number' || typeof value === 'string' ? String(value) : '';
         return ID.test(text) ? text : undefined;
     };
+    // the search of the data extensions, which finds the one a transactional email sends to, and
+    // the id it has for one
+    const DATA_EXTENSIONS = 'data/v1/customobjects';
+    const DE_ID = /^[\dA-Fa-f]{8}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{12}$/;
+    // the key Marketing Cloud gives a list: its name and the id of its folder (seen live:
+    // "All Subscribers - 734911" in the folder 734911)
+    const LIST_KEY = new RegExp(String.raw` - (\d{1,${MOST_DIGITS}})$`);
     // the name Marketing Cloud's editors have for their mode, by which those scripts know an editor
     const EDITOR_MODE = 'ampScriptHtmlMixed';
     // said of a stored code or keyword that the lists of the business unit do not hold
@@ -144,6 +154,7 @@
         },
         push: { name: 'push', ask: 'to check your MobilePush roles' },
         ott: { name: 'OTT', ask: 'to check your access to the Chat Messaging package' },
+        email: { name: 'email', ask: 'to check your Email Studio and Journey Builder roles' },
     };
     // what each way of asking does to a message
     const DOING = { GET: 'read', POST: 'create', PATCH: 'change', DELETE: 'delete' };
@@ -520,7 +531,55 @@
                 '.',
             ],
         },
+        {
+            id: 'email',
+            title: 'Email',
+            // shown only: a transactional email belongs to a transactional send journey, which a
+            // change made over the API can break. Nothing here creates, changes or deletes one,
+            // and ask() refuses any request that would (isAllowed)
+            isReadOnly: true,
+            fields: [],
+            // what the details do with a field beyond showing its value: name the asset of the
+            // content and link to it, link to the data extension and to the folder of the list,
+            // and show the addresses of a copy, which may be AMPscript, in the code editor
+            shows: [
+                { path: 'content.customerKey', isAsset: true },
+                { path: 'subscriptions.dataExtension', isDataExtension: true },
+                { path: 'subscriptions.list', isList: true },
+                { path: 'options.cc', isCode: true },
+                { path: 'options.bcc', isCode: true },
+            ],
+            columns: [
+                { title: 'Content key', field: 'content.customerKey', isDetail: true },
+                // seen live: a definition names either a list or a data extension to send to
+                { title: 'List', field: 'subscriptions.list', isDetail: true },
+                { title: 'Data extension', field: 'subscriptions.dataExtension', isDetail: true },
+            ],
+            note: [
+                'Read only. Transactional emails are managed in Journey Builder, as a transactional send journey: create, change, pause or delete them there. This tab only shows them, because a change made here could break the journey that sends them.',
+            ],
+        },
     ];
+    /**
+     * Says whether a request may go out: one that is not a read may not touch a kind of message
+     * that is read only, whatever path it is sent to below that kind.
+     *
+     * @param {string} path address below the API
+     * @param {string} method GET, POST, PATCH or DELETE
+     * @returns {boolean} false for a request that would change a message of a read-only kind
+     */
+    const isAllowed = (path, method) =>
+        method === 'GET' ||
+        KINDS.every(
+            (kind) =>
+                !kind.isReadOnly ||
+                !path
+                    .toLowerCase()
+                    .replaceAll(/\/{2,}/g, '/')
+                    .startsWith(`${MESSAGES}${kind.id}/`),
+        );
+    // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the tests check every kind of request against it, which nothing else of this script lets them
+    globalThis.sfmcUxToolsIsAllowed = isAllowed;
     const COLUMNS = [
         { title: 'Name', field: 'name' },
         { title: 'Key', field: 'definitionKey' },
@@ -576,6 +635,17 @@
         ['options.urlShortenerOptions.isLinkShorteningEnabled', 'Shorten links'],
         ['options.urlShortenerOptions.isSubscriberTrackingEnabled', 'Track by subscriber'],
         ['options.urlShortenerOptions.shortenerType', 'Shortener type'],
+        ['classification', 'Send classification'],
+        ['subscriptions.dataExtension', 'Data extension'],
+        ['subscriptions.list', 'List'],
+        ['options.trackLinks', 'Track links'],
+        ['options.cc', 'CC'],
+        ['options.bcc', 'BCC'],
+        ['options.createJourney', 'Journey created with it'],
+        ['options.isSendLogging', 'Send logging'],
+        ['extendedAttributes', 'Extended attributes'],
+        ['journey', 'Journey'],
+        ['journey.interactionKey', 'Journey key'],
     ]);
     // the lists as they were read, by their kind: {rows, readAt}. A kind that is not in here is
     // read when its list is shown next
@@ -622,6 +692,9 @@
     // what the mobile messages of Content Builder say, by their customer key, as it was read
     // for the details of a push message; kept until the lists are read again
     const texts = new Map();
+    // what the details of a transactional email looked up by a key: the asset of its content and
+    // its data extension; kept until the lists are read again
+    const lookups = new Map();
     // what looks again at whether a field may hold what it holds, by the field; called before a
     // form is sent, because the lists it was held against may be gone since
     const checks = new WeakMap();
@@ -717,6 +790,12 @@
      * @returns {Promise.<object>} the answer; an error with isUnanswered when none came
      */
     async function ask(path, method = 'GET', content, isFresh = false) {
+        if (!isAllowed(path, method)) {
+            // never sent: what is read only here stays as it is
+            throw new Error(
+                'These messages are read only here. Change them in Journey Builder, in their transactional send journey.',
+            );
+        }
         let response;
         try {
             response = await fetch(API + path, {
@@ -802,6 +881,7 @@
         offers.clear();
         cleared++;
         texts.clear();
+        lookups.clear();
         for (const kept of details.values()) {
             kept.clear();
         }
@@ -1135,6 +1215,151 @@
     }
 
     /**
+     * Looks something up for the details of a transactional email, once for the page; what
+     * cannot be read is done without (nothing comes of it), and asked for again the next time.
+     *
+     * @param {string} name what is looked up, with what it is looked up by
+     * @param {() => Promise.<object|undefined>} read reads it
+     * @returns {Promise.<object|undefined>} what was found; nothing when nothing was
+     */
+    function lookUp(name, read) {
+        const kept = lookups.get(name);
+        if (kept) {
+            return kept;
+        }
+        const isRead = async () => {
+            try {
+                return await read();
+            } catch {
+                // asked for again the next time
+                return;
+            }
+        };
+        const found = isRead();
+        lookups.set(name, found);
+        const forgetUnread = async () => {
+            if (!(await found) && lookups.get(name) === found) {
+                lookups.delete(name);
+            }
+        };
+        forgetUnread();
+        return found;
+    }
+
+    /**
+     * Builds a link to a screen of Marketing Cloud by its whole address below the page, in
+     * another tab.
+     *
+     * @param {string} text what the link says
+     * @param {string} hash the address from the #
+     * @returns {HTMLAnchorElement} the link
+     */
+    function hashLink(text, hash) {
+        const link = make('a', 'setup', text);
+        link.href = new URL(`/cloud/${hash}`, location.origin).href;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        return link;
+    }
+
+    /**
+     * Names the asset of Content Builder that a transactional email sends, and links to it, as
+     * the details of a push message do for its content. Any kind of asset, read by its key.
+     *
+     * @param {unknown} key customer key of the asset
+     * @param {() => boolean} isWanted false once nobody waits for it any more
+     * @returns {Promise.<{name: string, link?: HTMLAnchorElement}|undefined>} its name, and the link once the business unit is known; nothing when the asset is not found
+     */
+    async function emailAsset(key, isWanted) {
+        if (typeof key !== 'string' || !key) {
+            return;
+        }
+        const filter = encodeURIComponent(`customerKey eq '${key.replaceAll("'", "''")}'`);
+        const asset = await lookUp(`asset ${key}`, async () => {
+            const answer = await ask(
+                `${SUGGESTIONS.contents.path}?$filter=${filter}&$fields=id,name,customerKey`,
+            );
+            const found = (Array.isArray(answer.items) ? answer.items : []).find(
+                (item) => item?.customerKey === key,
+            );
+            return found && { id: idOf(found.id), name: String(found.name ?? '') };
+        });
+        if (!asset) {
+            return;
+        }
+        const [unit] = (await readOffers('unit', isWanted)) ?? [];
+        return {
+            name: asset.name,
+            link:
+                unit && asset.id
+                    ? screenLink(
+                          'Open in Content Builder',
+                          `Content%20Builder/ux-tools/${unit.value}/asset`,
+                          asset.id,
+                      )
+                    : undefined,
+        };
+    }
+
+    /**
+     * Links to the data extension a transactional email sends to, in Contact Builder. The
+     * definition names its key; the search of the data extensions finds them by more than that,
+     * so only the one with that very key counts.
+     *
+     * @param {unknown} key customer key of the data extension
+     * @param {() => boolean} isWanted false once nobody waits for it any more
+     * @returns {Promise.<HTMLAnchorElement|undefined>} the link; nothing when the data extension is not found or the business unit is not known
+     */
+    async function dataExtensionLink(key, isWanted) {
+        if (typeof key !== 'string' || !key) {
+            return;
+        }
+        const found = await lookUp(`data extension ${key}`, async () => {
+            const answer = await ask(
+                `${DATA_EXTENSIONS}?$search=${encodeURIComponent(key)}&$pageSize=${LARGEST_PAGE}`,
+            );
+            const item = (Array.isArray(answer.items) ? answer.items : []).find(
+                (entry) => entry?.key === key,
+            );
+            return typeof item?.id === 'string' && DE_ID.test(item.id)
+                ? { id: item.id }
+                : undefined;
+        });
+        const [unit] = (await readOffers('unit', isWanted)) ?? [];
+        if (!found || !unit) {
+            return;
+        }
+        return hashLink(
+            'Open in Contact Builder',
+            `#app/Contact%20Builder/contactsmeta/admin.html?ux-tools=${unit.value}%23admin/data-extension/${found.id}`,
+        );
+    }
+
+    /**
+     * Links to the folder of the list a transactional email sends to, in Email Studio. The
+     * definition names the key of the list, which Marketing Cloud makes of its name and the id of
+     * its folder ("All Subscribers - 89332"); the id of the list itself no REST call hands out.
+     *
+     * @param {unknown} key customer key of the list
+     * @param {() => boolean} isWanted false once nobody waits for it any more
+     * @returns {Promise.<HTMLAnchorElement|undefined>} the link; nothing for a key of another form, or when the business unit is not known
+     */
+    async function listFolderLink(key, isWanted) {
+        const folder = typeof key === 'string' ? LIST_KEY.exec(key)?.[1] : undefined;
+        if (!folder) {
+            return;
+        }
+        const [unit] = (await readOffers('unit', isWanted)) ?? [];
+        if (!unit) {
+            return;
+        }
+        return hashLink(
+            'Open its folder in Email Studio',
+            `#app/Email/C12/Default.aspx?entityType=none&entityID=0&ks=ks&ux-tools=${unit.value}.r.Subscribers.lists.${folder}%23Subscribers`,
+        );
+    }
+
+    /**
      * Keeps a link to the content that a field of a form holds below that field, for as long as
      * the content is one of the list; another content gets another link, and none gets none.
      *
@@ -1266,6 +1491,9 @@
      * @returns {Promise.<object>} the answer
      */
     async function write(kind, key, method, content) {
+        if (kind.isReadOnly) {
+            throw new Error(`Transactional ${kind.title} messages are read only here.`);
+        }
         // a new one is sent to the definitions themselves, with its key in what is sent
         const path = method === 'POST' ? '' : `/${encodeURIComponent(key)}`;
         const stale = () => {
@@ -1379,7 +1607,8 @@
             const at = path ? `${path}.${key}` : key;
             const title = make('dt', undefined, LABELS.get(at) ?? key);
             title.title = at;
-            const cell = make('dd');
+            // the id of a definition is for the API only: shown greyed out, as the keys behind a name are
+            const cell = make('dd', at === 'definitionId' ? 'id' : undefined);
             // the name first, when the list has one, and the id or key it stands for after it
             if (typeof part === 'string' && named.has(at)) {
                 cell.append(resolved(named.get(at), () => part).element);
@@ -1591,6 +1820,9 @@
      * @param {HTMLElement} button the button that was clicked
      */
     function confirmDelete(kind, shown, button) {
+        if (kind.isReadOnly) {
+            return;
+        }
         const box = make('div', 'confirm');
         const yes = make('button', 'delete', 'Delete it');
         const no = make('button', 'keep', 'Keep it');
@@ -2487,8 +2719,9 @@
      *
      * @param {Element|undefined} cell where the details show the message
      * @param {unknown} text the message
+     * @param {string} [label] what the field is called, for a screen reader
      */
-    async function codeView(cell, text) {
+    async function codeView(cell, text, label = LABELS.get('content.message')) {
         if (!cell || typeof text !== 'string' || !text) {
             return;
         }
@@ -2523,7 +2756,7 @@
             // the text through the editor's API, which is refused here
             editor.on('beforeChange', (_editor, change) => change.cancel());
             const typing = editor.getInputField();
-            typing.setAttribute('aria-label', LABELS.get('content.message'));
+            typing.setAttribute('aria-label', label);
             typing.setAttribute('aria-readonly', 'true');
             guardEscape(mount, editor);
             for (const item of plain) {
@@ -3244,6 +3477,9 @@
      * @param {object} [loaded] the definition to change; none for a new one
      */
     async function openForm(kind, loaded) {
+        if (kind.isReadOnly) {
+            return;
+        }
         const mine = ++asked;
         const isFollowing = !loaded && (await isKeyFromName());
         if (mine !== asked) {
@@ -3394,16 +3630,20 @@
         const back = make('button', 'back', `← All ${kind.title} messages`);
         back.type = 'button';
         back.addEventListener('click', () => openList(kind));
-        const edit = make('button', 'keep', 'Edit');
-        edit.type = 'button';
-        edit.addEventListener('click', () => openForm(kind, definition));
-        const erase = make('button', 'delete', 'Delete');
-        erase.type = 'button';
-        erase.addEventListener('click', () => confirmDelete(kind, definition, erase));
-        const does = make('div', 'does');
-        does.append(edit, erase);
         const actions = make('div', 'actions');
-        actions.append(back, does);
+        actions.append(back);
+        // a message that is read only here has nothing to edit or delete it with
+        if (!kind.isReadOnly) {
+            const edit = make('button', 'keep', 'Edit');
+            edit.type = 'button';
+            edit.addEventListener('click', () => openForm(kind, definition));
+            const erase = make('button', 'delete', 'Delete');
+            erase.type = 'button';
+            erase.addEventListener('click', () => confirmDelete(kind, definition, erase));
+            const does = make('div', 'does');
+            does.append(edit, erase);
+            actions.append(does);
+        }
         const named = new Map(
             kind.fields.filter((spec) => spec.isNamed).map((spec) => [spec.path, spec.suggest]),
         );
@@ -3489,6 +3729,46 @@
             if (input === 'textarea') {
                 codeView(cellOf(path), valueAt(definition, path));
             }
+        }
+        const isWanted = () => shown.isConnected;
+        // a link goes after the value, once it can be had
+        const after = async (path, link) => {
+            const found = await link;
+            if (found && shown.isConnected) {
+                cellOf(path)?.append(found);
+            }
+        };
+        const shows = kind.shows || [];
+        for (const { path, isAsset, isDataExtension, isList, isCode } of shows) {
+            const value = valueAt(definition, path);
+            if (isAsset) {
+                // its name first and its key after it, as the content of a push message
+                (async () => {
+                    const asset = await emailAsset(value, isWanted);
+                    const cell = cellOf(path);
+                    if (!asset || !cell || !shown.isConnected) {
+                        return;
+                    }
+                    if (asset.name) {
+                        cell.prepend(make('span', 'resolved', asset.name));
+                    }
+                    if (asset.link) {
+                        cell.append(asset.link);
+                    }
+                })();
+            }
+            if (isDataExtension) {
+                after(path, dataExtensionLink(value, isWanted));
+            }
+            if (isList) {
+                after(path, listFolderLink(value, isWanted));
+            }
+            if (!isCode || !Array.isArray(value)) {
+                continue;
+            }
+            // one address per line; seen live: they may be AMPscript
+            const lines = value.filter((item) => typeof item === 'string' && item);
+            codeView(cellOf(path), lines.join('\n'), LABELS.get(path));
         }
     }
 
@@ -3961,9 +4241,6 @@
      * @param {HTMLElement[]} said what just happened, to stay above the list
      */
     function showList(kind, { rows, readAt }, said) {
-        const create = make('button', 'new', `New ${kind.title} message`);
-        create.type = 'button';
-        create.addEventListener('click', () => openForm(kind));
         const refresh = make('button', 'refresh');
         refresh.type = 'button';
         refresh.title = REFRESH;
@@ -3975,6 +4252,7 @@
             offers.clear();
             cleared++;
             texts.clear();
+            lookups.clear();
             openList(kind);
         });
         const read = make(
@@ -3985,7 +4263,14 @@
         // the time alone does not tell a list that was read on another day
         read.title = readAt.toLocaleString();
         const bar = make('div', 'bar');
-        bar.append(create, refresh, read);
+        // a message that is read only here cannot be created here either
+        if (!kind.isReadOnly) {
+            const create = make('button', 'new', `New ${kind.title} message`);
+            create.type = 'button';
+            create.addEventListener('click', () => openForm(kind));
+            bar.append(create);
+        }
+        bar.append(refresh, read);
         if (rows.length === 0) {
             fill(
                 ...said,
@@ -4266,7 +4551,8 @@
             return false;
         }
         if (message?.type === PANEL_OPEN) {
-            const kind = KINDS.find((item) => item.id === message.kind);
+            // the frames of Mobile Studio ask for their own channels only, and email is none of them
+            const kind = KINDS.find((item) => item.id === message.kind && !item.isReadOnly);
             if (kind && typeof message.key === 'string') {
                 openOn(kind, message.key);
             }

@@ -151,6 +151,7 @@ export default [
             'src/email-studio-left-nav.js',
             'src/email-studio-de-switcher.js',
             'src/email-studio-de-switcher-shell.js',
+            'src/de-info.js',
             'src/user-autofill.js',
             'src/background.js',
             'src/options.js',

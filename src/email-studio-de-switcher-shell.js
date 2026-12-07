@@ -5,13 +5,19 @@
  * Asked by the background script for the folder of one data extension, it reads that data
  * extension and the data extensions of its folder from Marketing Cloud's documented REST API
  * (data/v1/customobjects), through this page, and answers with the folder and the id and name of
- * each data extension that Email Studio lists, nothing else. It reads nothing until it is asked,
- * and it changes nothing.
+ * each data extension that Email Studio lists, nothing else.
+ *
+ * Asked for the facts of one data extension that de-info.js shows in Email Studio, it reads the
+ * same API and answers with what its retention policy does and the type of the data extension
+ * (read by de-info-rule.js), nothing else. It reads nothing until it is asked, and it changes
+ * nothing.
  */
 (() => {
     'use strict';
 
     const LIST_MESSAGE = 'sfmc-ux-tools:de-switcher:list';
+    const INFO_MESSAGE = 'sfmc-ux-tools:de-info:read';
+    const rule = globalThis.sfmcUxToolsDeInfo;
     const API = '/cloud/fuelapi/data/v1/customobjects/';
     // what Email Studio lists in a folder: data extensions (310), filtered data extensions (743)
     // and synchronized ones (911, ManagedDataExtension). The channels' own data extensions (481,
@@ -146,9 +152,19 @@
         sendResponse(await list(id));
     }
 
+    /**
+     * Answers the background script with the facts of a data extension.
+     *
+     * @param {string} id id of the data extension
+     * @param {(answer: object) => void} sendResponse answers the background script
+     */
+    async function answerInfo(id, sendResponse) {
+        sendResponse(rule ? await rule.read(ask, id) : { isFailed: true });
+    }
+
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (
-            message?.type !== LIST_MESSAGE ||
+            (message?.type !== LIST_MESSAGE && message?.type !== INFO_MESSAGE) ||
             sender.id !== chrome.runtime.id ||
             sender.tab !== undefined ||
             typeof message.id !== 'string' ||
@@ -156,7 +172,11 @@
         ) {
             return false;
         }
-        answer(message.id, sendResponse);
+        if (message.type === INFO_MESSAGE) {
+            answerInfo(message.id, sendResponse);
+        } else {
+            answer(message.id, sendResponse);
+        }
         return true;
     });
 })();

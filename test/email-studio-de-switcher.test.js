@@ -601,7 +601,7 @@ test('the manifest runs the frame’s script in Email Studio and the other one o
         {
             matches: ['https://*.exacttarget.com/cloud/*'],
             include_globs: ['https://mc.*'],
-            js: ['email-studio-de-switcher-shell.js'],
+            js: ['de-info-rule.js', 'email-studio-de-switcher-shell.js'],
             run_at: 'document_idle',
         },
     ]);

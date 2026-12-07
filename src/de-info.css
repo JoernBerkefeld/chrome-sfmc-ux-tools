@@ -1,0 +1,67 @@
+/*
+ * SFMC UX Tools — the retention badge, the box about a synchronized data extension and the line
+ * in the dialog that clears its rows, in Contact Builder and Email Studio. Every rule starts with a
+ * class of the script, so that nothing of Marketing Cloud is restyled.
+ */
+.sfmc-ux-tools-de-info-icon {
+    display: inline-block;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+    vertical-align: middle;
+    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon16.png') center / contain
+        no-repeat;
+}
+.sfmc-ux-tools-de-info-holder {
+    clear: both;
+    margin: 8px 0;
+}
+.sfmc-ux-tools-de-info-badge {
+    display: inline-flex;
+    align-items: center;
+    margin: 8px 0;
+    padding: 3px 8px;
+    border: 1px solid #c9c9c9;
+    border-radius: 12px;
+    background: #fff;
+    color: #181818;
+    font-size: 12px;
+    line-height: 1.4;
+    cursor: help;
+}
+.sfmc-ux-tools-de-info-badge[data-kind='rows'],
+.sfmc-ux-tools-de-info-badge[data-kind='all'],
+.sfmc-ux-tools-de-info-badge[data-kind='whole'] {
+    border-color: #dd7a01;
+    background: #fef1e8;
+}
+.sfmc-ux-tools-de-info-badge:focus-visible {
+    outline: 2px solid #0176d3;
+    outline-offset: 1px;
+}
+.sfmc-ux-tools-de-info-box {
+    margin: 8px 0;
+    padding: 8px 12px;
+    border: 1px solid #0176d3;
+    border-radius: 4px;
+    background: #eef4ff;
+    color: #181818;
+    font-size: 13px;
+    line-height: 1.4;
+}
+.sfmc-ux-tools-de-info-box strong {
+    display: flex;
+    align-items: center;
+}
+.sfmc-ux-tools-de-info-box ul {
+    margin: 6px 0 0 20px;
+    padding: 0;
+    list-style: disc;
+}
+.sfmc-ux-tools-de-info-cleared {
+    display: flex;
+    align-items: flex-start;
+    margin: 8px 0 0;
+    font-weight: normal;
+}

@@ -219,7 +219,17 @@
         {
             "matches": ["https://*.exacttarget.com/cloud/*"],
             "include_globs": ["https://mc.*"],
-            "js": ["email-studio-de-switcher-shell.js"],
+            "js": ["de-info-rule.js", "email-studio-de-switcher-shell.js"],
+            "run_at": "document_idle"
+        },
+        {
+            "matches": [
+                "https://*.exacttarget.com/C12/Default.aspx*",
+                "https://*.marketingcloudapps.com/contactsmeta/*"
+            ],
+            "js": ["de-info-rule.js", "de-info.js"],
+            "css": ["de-info.css"],
+            "all_frames": true,
             "run_at": "document_idle"
         },
         {

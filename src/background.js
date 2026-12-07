@@ -95,6 +95,11 @@
     // email-studio-de-switcher-shell.js; the id of a data extension, and how many of them, with
     // how long a name, are passed back at most
     const SWITCHER_LIST = 'sfmc-ux-tools:de-switcher:list';
+    // and for the facts of an open data extension, see de-info.js: what its retention policy
+    // does and its type, passed back in the form de-info-rule.js gives them
+    const DE_INFO = 'sfmc-ux-tools:de-info:read';
+    const RETENTION_KINDS = new Set(['none', 'rows', 'all', 'whole']);
+    const RETENTION_DAY = /^\d{4}-\d{2}-\d{2}$/;
     const DE_ID = /^[\dA-Fa-f]{8}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{12}$/;
     const MOST_ENTRIES = 1000;
     const MOST_NAME = 200;
@@ -451,6 +456,65 @@
         sendResponse(listed(answer));
     }
 
+    /**
+     * Keeps of the facts of a data extension only what is of their form.
+     *
+     * @param {unknown} answer what the Marketing Cloud page answered
+     * @returns {{retention?: object, type?: number}|{isFailed: true}} the facts; isFailed when there are none
+     */
+    function informed(answer) {
+        if (typeof answer !== 'object' || answer === null || answer.isFailed === true) {
+            return { isFailed: true };
+        }
+        const info = {};
+        if (Number.isSafeInteger(answer.type)) {
+            info.type = answer.type;
+        }
+        const retention = answer.retention;
+        if (
+            typeof retention === 'object' &&
+            retention !== null &&
+            RETENTION_KINDS.has(retention.kind)
+        ) {
+            const kept = { kind: retention.kind };
+            for (const name of ['length', 'unit']) {
+                if (Number.isSafeInteger(retention[name]) && retention[name] > 0) {
+                    kept[name] = retention[name];
+                }
+            }
+            if (typeof retention.until === 'string' && RETENTION_DAY.test(retention.until)) {
+                kept.until = retention.until;
+            }
+            if (retention.isReset === true) {
+                kept.isReset = true;
+            }
+            info.retention = kept;
+        }
+        return info;
+    }
+
+    /**
+     * Asks the Marketing Cloud page of a tab for the facts of a data extension, and answers the
+     * frame that asked. It never throws.
+     *
+     * @param {string} id id of the data extension
+     * @param {number} tabId the tab of that frame
+     * @param {(answer: object) => void} sendResponse answers the frame
+     */
+    async function askForInfo(id, tabId, sendResponse) {
+        let answer;
+        try {
+            answer = await chrome.tabs.sendMessage(
+                tabId,
+                { type: DE_INFO, id },
+                { frameId: TOP_FRAME },
+            );
+        } catch {
+            // the page is gone or does not listen: told as a failure
+        }
+        sendResponse(informed(answer));
+    }
+
     // what the Marketing Cloud page asks before the panel "Business Rules" switches through the
     // business units, which reloads every tab of Marketing Cloud: which other tabs show it, and to
     // bring one of them to the front. Each tab is asked itself (TABS_PING), and only a Marketing
@@ -692,7 +756,7 @@
             answerTabs(message, sender.tab.id, sendResponse);
             return true;
         }
-        if (message?.type === SWITCHER_LIST) {
+        if (message?.type === SWITCHER_LIST || message?.type === DE_INFO) {
             // taken from Email Studio's frame only, and only for an id of the form
             if (
                 sender.id !== chrome.runtime.id ||
@@ -702,7 +766,8 @@
             ) {
                 return false;
             }
-            askForList(message.id, sender.tab.id, sendResponse);
+            const ask = message.type === DE_INFO ? askForInfo : askForList;
+            ask(message.id, sender.tab.id, sendResponse);
             return true;
         }
         const down = downward(message);

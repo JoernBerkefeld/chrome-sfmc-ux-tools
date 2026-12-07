@@ -8,7 +8,7 @@
     - **Two tabs:** **Changes** and **Sign-ins**, each with its own columns.
     - **Days to show:** the last 3 days at first; pick others with **From** and **to**, up to 60 days back and no later than today, with a note on how long Marketing Cloud keeps the events.
     - **Filters and search** on user, object type, event, result, source and any text, and a box to tick for each action. The actions you untick are remembered for the next time.
-    - **Started by automation** in place of "Unavailable" where an automation started an import.
+    - **Started by automation** in place of "Unavailable" where an automation started an import or a data extract.
     - **Each business unit on its own:** after a switch, the panel reads the events of the new business unit; switching back shows what was read there. A note says that the parent lists the events of all business units and a child only its own.
     - **Business unit names** in the table and the details, with a filter of them on the parent; the CSV file has the name and the MID in two columns. The details of another business unit's change say it cannot be read there.
     - **Pages** and **the details of one event** with every field.

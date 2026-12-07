@@ -91,6 +91,8 @@
         ],
     ]);
     const STARTED_BY_AUTOMATION = 'Started by automation';
+    // the user ids a start by an automation carries in place of a user
+    const AUTOMATION_IDS = new Set([-1000, 0]);
     const NOT_SWITCHED_ON =
         'Marketing Cloud records events only once Enable Audit Trail Data Collection is ticked (Setup > Security > Security Settings), and keeps them 30 days, 60 with Advanced Audit Trail.';
 
@@ -112,13 +114,15 @@
 
     /**
      * Whether an automation started what the event records: Marketing Cloud names no user then,
-     * only the id -1000 and "Unavailable" (as the user found).
+     * only the id -1000 or 0 and "Unavailable" (as the user found).
      *
      * @param {object} event an event
      * @returns {boolean} true for a start by an automation
      */
     function isStartedByAutomation(event) {
-        return Number(event?.employee?.id) === -1000 && Number(event?.operation?.id) === 8;
+        return (
+            AUTOMATION_IDS.has(Number(event?.employee?.id)) && Number(event?.operation?.id) === 8
+        );
     }
 
     /**

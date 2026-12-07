@@ -972,16 +972,27 @@ test('a start by an automation says so in the list, the user filter and the deta
         operation: { id: 8, name: 'Start' },
         objectType: { id: 324, name: 'ImportActivity' },
     });
+    // a data extract started by an automation carries the id 0
+    const extracted = CHANGE(4, {
+        employee: { id: 0, employeeName: 'Unavailable', userName: 'Unavailable' },
+        operation: { id: 8, name: 'Start' },
+        objectType: { id: 73, name: 'DataExtractActivity' },
+    });
     // the same id with another action is left as Marketing Cloud hands it out
     const viewed = CHANGE(2, {
         employee: { id: -1000, employeeName: 'Unavailable', userName: 'Unavailable' },
         operation: { id: 1, name: 'View' },
     });
-    const tab = page(pages([started, viewed, CHANGE(3)]));
+    const tab = page(pages([started, viewed, CHANGE(3), extracted]));
     await tab.open();
     assert.deepEqual(
         tab.rows().map((row) => tab.cells(row)[1]),
-        ['Started by automation', 'Unavailable', 'Alex Example (alex.example)'],
+        [
+            'Started by automation',
+            'Unavailable',
+            'Alex Example (alex.example)',
+            'Started by automation',
+        ],
     );
     const who = tab.panel().querySelector('select[aria-label="User"]');
     assert.ok([...who.options].some((option) => option.value === 'Started by automation'));

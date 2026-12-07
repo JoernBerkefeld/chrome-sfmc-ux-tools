@@ -626,7 +626,7 @@ test('Download CSV saves the events the filters let through, with the UTC time a
     assert.equal(download.textContent, 'Download CSV');
     download.click();
     const [{ blob, name }] = saved;
-    assert.match(name, /^audit-trail-changes-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.csv$/u);
+    assert.match(name, /^audit-trail-changes-1001-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.csv$/u);
     assert.equal(blob.type, 'text/csv;charset=utf-8');
     const bytes = Buffer.from(await blob.arrayBuffer());
     // the mark that tells spreadsheets the file is UTF-8
@@ -1182,6 +1182,34 @@ test('a switch while Show reads the new events keeps the list read in full', asy
     assert.equal(tab.asked.length, asked);
     assert.equal(tab.rows().length, 1);
     assert.equal(countOf(tab), '1 events');
+});
+
+test('the file of the parent says all business units, or the one the filter keeps', async () => {
+    const tab = page(pages([CHANGE(1, { memberId: 2002 }), CHANGE(2, { memberId: 1000 })]));
+    tab.unit.mid = 1000;
+    await tab.open();
+    const names = [];
+    tab.window.URL.createObjectURL = () => 'blob:made-up';
+    tab.window.URL.revokeObjectURL = () => {};
+    const create = tab.document.createElement.bind(tab.document);
+    tab.document.createElement = (tag) => {
+        const element = create(tag);
+        if (tag === 'a') {
+            element.addEventListener('click', (clicked) => {
+                clicked.preventDefault();
+                names.push(element.download);
+            });
+        }
+        return element;
+    };
+    const download = tab.panel().querySelector('.sfmc-ux-tools-audit-download');
+    download.click();
+    const units = tab.panel().querySelector('select[aria-label="Business unit"]');
+    units.value = '2002';
+    units.dispatchEvent(new tab.window.Event('change'));
+    download.click();
+    assert.match(names[0], /^audit-trail-changes-all-bus-1000-\d{4}-\d{2}-\d{2}-to-/u);
+    assert.match(names[1], /^audit-trail-changes-2002-\d{4}-\d{2}-\d{2}-to-/u);
 });
 
 test('the note on the business units follows a switch that Show finds', async () => {

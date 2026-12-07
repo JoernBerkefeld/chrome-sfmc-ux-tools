@@ -934,11 +934,30 @@
      * (csv.js).
      */
     function save() {
+        const shown = filtered();
         globalThis.sfmcUxToolsCsv.save(
-            `audit-trail-${kind.id}-${store.span}.csv`,
+            `audit-trail-${kind.id}-${unitOfFile(shown)}${store.span}.csv`,
             kind.columns.flatMap((column) => column.file ?? column),
-            filtered(),
+            shown,
         );
+    }
+
+    /**
+     * The business unit part of the file name, named like the files of the business rules: the
+     * MID, for Salesforce Support, which knows units by it. The parent lists the events of all
+     * business units, so its files say "all-bus" before its MID, unless the filter keeps one.
+     *
+     * @param {object[]} shown the events that go into the file
+     * @returns {string} such as "123-" or "all-bus-123-"; empty when the MID is unknown
+     */
+    function unitOfFile(shown) {
+        if (isParent && chosen.get('Business unit') && shown.length > 0) {
+            return `${shown[0].memberId}-`;
+        }
+        if (!mid) {
+            return '';
+        }
+        return isParent ? `all-bus-${mid}-` : `${mid}-`;
     }
 
     /**

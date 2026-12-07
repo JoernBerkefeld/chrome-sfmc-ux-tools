@@ -14,10 +14,10 @@
     - **Pages** and **the details of one event** with every field.
     - **No waiting for many events:** the first page shows at once and the rest is read in the background. Each tab keeps what it read until the page is reloaded, also when the panel is closed and opened again, and **Show** for the same days only reads what is new.
     - **What was changed, with a link:** the details of a change to a query, file transfer, automation, data extension or Content Builder asset show its name and key, and open it in Automation Studio, Contact Builder or Content Builder. It is read only when you open those details.
-    - **Download CSV** saves the events that the filters let through as a file, with the time in UTC.
+    - **Download CSV** saves the events that the filters let through as a file, with the time in UTC. The file name has the MID of the business unit, or `all-bus` and the MID of the parent, like the files of the business rules.
     - **Basic and Advanced Audit Trail** both work: Advanced only brings more events and fields.
     - **A clear message** when your user lacks the role Marketing Cloud Security Administrator, or when there are no events, with where Audit Trail is switched on.
-    - **Nothing is kept:** the events are read when you click **Show** and are gone when you close the panel; only a CSV file you download stays on your computer.
+    - **Nothing is stored:** the events are read when you click **Show** and stay only in the open page, until it is reloaded; only a CSV file you download stays on your computer.
     - **Tried on a real account:** both tabs, filters, search and details, including about 7,000 sign-ins of a top business unit, and the download in Chrome. The case where Audit Trail is switched off could not be tried: once on, Setup does not let it be switched off.
     - The extension runs one more script and stylesheet on the Marketing Cloud page (`https://mc.<stack>.exacttarget.com/cloud/`), where it ran already. It needs no new permission.
 - **Business rules on screen**: Marketing Cloud's business rules are the switches and limits of an account, such as which features are on and how many users or business units it may have. Only Salesforce Support can change them, and Marketing Cloud shows them nowhere. A new entry **Business Rules** in the user menu, below **Setup** and **Audit Trail**, opens a panel that lists them.

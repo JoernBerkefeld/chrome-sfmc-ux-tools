@@ -176,6 +176,13 @@
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the panel's script asks the page's fetch
     globalThis.fetch = async (url, options = {}) => {
         const address = String(url);
+        // the business unit the demo is in: the top one, which lists the events of all
+        if (address.endsWith('/cloud/fuelapi/platform/v1/tokenContext')) {
+            return Response.json({
+                organization: { id: 100000001 },
+                enterprise: { id: 100000001 },
+            });
+        }
         if (!address.startsWith(API)) {
             return passOn(url, options);
         }

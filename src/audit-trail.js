@@ -90,6 +90,7 @@
             },
         ],
     ]);
+    const STARTED_BY_AUTOMATION = 'Started by automation';
     const NOT_SWITCHED_ON =
         'Marketing Cloud records events only once Enable Audit Trail Data Collection is ticked (Setup > Security > Security Settings), and keeps them 30 days, 60 with Advanced Audit Trail.';
 
@@ -100,10 +101,24 @@
      * @returns {string} name and user name
      */
     function user(event) {
+        if (isStartedByAutomation(event)) {
+            return STARTED_BY_AUTOMATION;
+        }
         const { employeeName, userName } = event?.employee ?? {};
         return [employeeName, userName && employeeName !== userName ? `(${userName})` : '']
             .filter(Boolean)
             .join(' ');
+    }
+
+    /**
+     * Whether an automation started what the event records: Marketing Cloud names no user then,
+     * only the id -1000 and "Unavailable" (as the user found).
+     *
+     * @param {object} event an event
+     * @returns {boolean} true for a start by an automation
+     */
+    function isStartedByAutomation(event) {
+        return Number(event?.employee?.id) === -1000 && Number(event?.operation?.id) === 8;
     }
 
     /**
@@ -130,6 +145,39 @@
 
     // the column of the time: the browser's time in the table, the API's own UTC time in a
     // downloaded file, where it sorts and converts well
+    // the names of the business units, kept by deep-link-shell.js, which reads them on each load
+    // of the page: {[id of the enterprise]: {name, units: {[id]: name}}}
+    const UNITS_KEY = 'deepLinkBusinessUnits';
+    let unitNames = {};
+
+    /**
+     * The name of a business unit of the account of an event.
+     *
+     * @param {object} event an event
+     * @param {unknown} id id of the business unit
+     * @returns {string} its name; empty when it is not known
+     */
+    function unitName(event, id) {
+        const units = unitNames[String(event?.enterpriseId)]?.units;
+        const name =
+            units && typeof units === 'object' && Object.hasOwn(units, String(id))
+                ? units[String(id)]
+                : undefined;
+        return typeof name === 'string' ? name : '';
+    }
+
+    /**
+     * A business unit by its name and id, or by its id alone when its name is not known.
+     *
+     * @param {object} event an event
+     * @param {unknown} id id of the business unit
+     * @returns {string} the business unit
+     */
+    function unitNamed(event, id) {
+        const name = unitName(event, id);
+        return name ? `${name} (${id})` : String(id ?? '');
+    }
+
     const TIME = {
         title: 'Time',
         value: time,
@@ -147,14 +195,34 @@
             columns: [
                 TIME,
                 { title: 'User', value: user, isFilter: true },
-                { title: 'Action', value: (event) => named(event.operation), isFilter: true },
+                {
+                    title: 'Action',
+                    value: (event) => named(event.operation),
+                    isFilter: true,
+                    isChecks: true,
+                },
                 {
                     title: 'Object type',
                     value: (event) => named(event.objectType),
                     isFilter: true,
                 },
                 { title: 'Object', value: (event) => named(event.object) },
-                { title: 'Business unit', value: (event) => String(event.memberId ?? '') },
+                {
+                    title: 'Business unit',
+                    value: (event) =>
+                        unitName(event, event.memberId) || String(event.memberId ?? ''),
+                    // only the parent business unit lists the events of others
+                    isFilter: true,
+                    isParentOnly: true,
+                    // in the file, the name and the id each in a column of its own
+                    file: [
+                        {
+                            title: 'Business unit',
+                            value: (event) => unitName(event, event.memberId),
+                        },
+                        { title: 'MID', value: (event) => String(event.memberId ?? '') },
+                    ],
+                },
             ],
         },
         {
@@ -178,16 +246,31 @@
     let from;
     let to;
     let note;
+    // says which business units the list holds
+    let scope;
     let body;
     let kind = KINDS[0];
     // what each tab holds, by its id, and the one on show; kept while the panel is open
     const stores = new Map();
+    // the MID of the business unit the page is in; the page stays when the business unit is
+    // switched, so what was read is kept by it
+    let mid = '';
+    // true on the parent business unit, which lists the events of all business units
+    let isParent = false;
+    // true while the panel is opened and the business unit is read
+    let isOpening = false;
+    const keyOf = (target) => `${mid} ${target.id}`;
     let store;
     // how many rows the API hands out per page, and the page of the list on show
     let pageSize = 0;
     let page = 0;
     // what is chosen in the filters, by the title of the column; text is the free text
     const chosen = new Map();
+    // the actions the user unticked, kept in the extension's storage for the next time; it only
+    // hides events the user can read anyway
+    const UNTICKED_KEY = 'auditTrailUntickedActions';
+    let unticked = new Set();
+    const storage = globalThis.chrome?.storage?.local;
     let text = '';
     // what the panel shows: '' for nothing yet, 'list' or 'details'
     let view = '';
@@ -455,11 +538,11 @@
     async function readPages(target, into, range, onPage) {
         for (let number = 1; ; number++) {
             await closed;
-            if (stores.get(target.id) !== into) {
+            if (stores.get(keyOf(target)) !== into) {
                 return false;
             }
             const answer = await ask(`${target.path}?$page=${number}&${NEWEST_FIRST}&${range}`);
-            if (stores.get(target.id) !== into) {
+            if (stores.get(keyOf(target)) !== into) {
                 return false;
             }
             const found = Array.isArray(answer.items) ? answer.items : [];
@@ -483,6 +566,7 @@
      *
      */
     async function read() {
+        await checkUnit();
         const target = kind;
         const start = moment(from.value, false);
         const end = moment(to.value, true);
@@ -495,7 +579,7 @@
             return;
         }
         const span = chosenSpan();
-        const kept = stores.get(target.id);
+        const kept = stores.get(keyOf(target));
         // the same days again, read in full: only what came in since is asked for
         if (kept?.span === span && !kept.isDone) {
             // still read: it goes on, nothing is asked twice
@@ -506,7 +590,7 @@
             return;
         }
         const mine = newStore(span);
-        stores.set(target.id, mine);
+        stores.set(keyOf(target), mine);
         if (target === kind) {
             store = mine;
             page = 0;
@@ -535,7 +619,7 @@
                 return;
             }
         } catch (ex) {
-            if (stores.get(target.id) !== mine) {
+            if (stores.get(keyOf(target)) !== mine) {
                 return;
             }
             mine.failed = ex.message;
@@ -566,6 +650,12 @@
         const range = `startdate=${encodeURIComponent(since)}&enddate=${encodeURIComponent(end.toISOString())}`;
         const fresh = [];
         held.isDone = false;
+        // what was read in full stays when the business unit is switched meanwhile
+        held.isRefreshing = true;
+        const stop = () => {
+            held.isDone = true;
+            held.isRefreshing = false;
+        };
         if (store === held) {
             say('Reading new events…');
             if (view === 'list') {
@@ -577,10 +667,12 @@
                 fresh.push(...added);
             });
             if (!isKept) {
+                stop();
                 return;
             }
         } catch (ex) {
-            if (stores.get(target.id) !== held) {
+            if (stores.get(keyOf(target)) !== held) {
+                stop();
                 return;
             }
             held.failed = ex.message;
@@ -589,7 +681,7 @@
         if (held.total !== undefined) {
             held.total += fresh.length;
         }
-        held.isDone = true;
+        stop();
         if (store !== held) {
             return;
         }
@@ -605,7 +697,7 @@
             return;
         }
         for (const [column, select] of list.filters) {
-            fillFilter(select, column);
+            fillAny(select, column);
         }
         showTable();
     }
@@ -619,6 +711,12 @@
      */
     function isShown(event, words) {
         for (const column of kind.columns) {
+            if (column.isChecks) {
+                if (unticked.has(column.value(event))) {
+                    return false;
+                }
+                continue;
+            }
             const value = chosen.get(column.title);
             if (value && column.isFilter && column.value(event) !== value) {
                 return false;
@@ -680,6 +778,54 @@
     }
 
     /**
+     * Fills a filter of boxes to tick with its values: all ticked but those the user unticked.
+     *
+     * @param {HTMLFieldSetElement} box the filter
+     * @param {object} column its column
+     */
+    function fillChecks(box, column) {
+        const legend = make('legend', undefined, column.title);
+        const values = valuesOf(column.title);
+        box.replaceChildren(
+            legend,
+            ...values.map((value) => {
+                const label = make('label');
+                const tick = make('input');
+                tick.type = 'checkbox';
+                tick.value = value;
+                tick.checked = !unticked.has(value);
+                tick.addEventListener('change', () => {
+                    if (tick.checked) {
+                        unticked.delete(value);
+                    } else {
+                        unticked.add(value);
+                    }
+                    storage?.set({ [UNTICKED_KEY]: [...unticked] });
+                    page = 0;
+                    showTable();
+                });
+                label.append(tick, ` ${value}`);
+                return label;
+            }),
+        );
+        box.dataset.filled = String(store.values.get(column.title)?.size ?? 0);
+    }
+
+    /**
+     * Fills a filter of either kind.
+     *
+     * @param {HTMLElement} filter the filter
+     * @param {object} column its column
+     */
+    function fillAny(filter, column) {
+        if (column.isChecks) {
+            fillChecks(filter, column);
+        } else {
+            fillFilter(filter, column);
+        }
+    }
+
+    /**
      * Shows the filters, one page of the events that they let through and the buttons to page.
      */
     function showList() {
@@ -697,7 +843,14 @@
             shown: [],
         };
         for (const column of kind.columns) {
-            if (!column.isFilter) {
+            if (!column.isFilter || (!isParent && column.isParentOnly)) {
+                continue;
+            }
+            if (column.isChecks) {
+                const box = make('fieldset', 'checks');
+                fillChecks(box, column);
+                list.filters.set(column, box);
+                list.checks = box;
                 continue;
             }
             const select = make('select', 'filter');
@@ -737,7 +890,9 @@
             drawRows();
         });
         list.pager.append(list.previous, list.where, list.next);
-        body.replaceChildren(bar, list.count, list.table, list.pager);
+        body.replaceChildren(
+            ...[bar, list.checks, list.count, list.table, list.pager].filter(Boolean),
+        );
         showDownload();
         showTable();
     }
@@ -749,7 +904,7 @@
     function finishList() {
         const before = chosen.values().filter(Boolean).toArray().length;
         for (const [column, select] of list.filters) {
-            fillFilter(select, column);
+            fillAny(select, column);
         }
         showDownload();
         if (chosen.values().filter(Boolean).toArray().length === before) {
@@ -777,7 +932,7 @@
     function save() {
         globalThis.sfmcUxToolsCsv.save(
             `audit-trail-${kind.id}-${store.span}.csv`,
-            kind.columns.map((column) => column.file ?? column),
+            kind.columns.flatMap((column) => column.file ?? column),
             filtered(),
         );
     }
@@ -835,7 +990,7 @@
             // only when a value came that the filter does not offer yet, so that an open list
             // stays as it is
             if (Number(select.dataset.filled) < (store.values.get(column.title)?.size ?? 0)) {
-                fillFilter(select, column);
+                fillAny(select, column);
             }
         }
         const size = rowsPerPage();
@@ -921,8 +1076,16 @@
             make('dt', undefined, 'time in your browser'),
             make('dd', undefined, time(event)),
         );
+        const isAutomated = isStartedByAutomation(event);
         for (const [path, value] of fields(event)) {
-            list.append(make('dt', undefined, path), make('dd', undefined, value));
+            // the user Marketing Cloud leaves "Unavailable" is said
+            let said = value;
+            if (isAutomated && (path === 'employee.employeeName' || path === 'employee.userName')) {
+                said = `${value} (${STARTED_BY_AUTOMATION.toLowerCase()})`;
+            } else if (path === 'memberId' || path === 'enterpriseId') {
+                said = unitNamed(event, value);
+            }
+            list.append(make('dt', undefined, path), make('dd', undefined, said));
         }
         const object = describeObject(event);
         body.replaceChildren(...[back, object, list].filter(Boolean));
@@ -964,7 +1127,7 @@
      * @returns {Promise.<{name: string, key: string}|undefined>} its name and key; nothing when it is not found
      */
     function readObject(type, id) {
-        const name = type.read(id);
+        const name = `${mid} ${type.read(id)}`;
         const kept = objects.get(name);
         if (kept) {
             return kept;
@@ -1004,6 +1167,23 @@
         const unit = String(event.memberId ?? '');
         if (!type || !type.id.test(id) || !DIGITS.test(unit)) {
             return;
+        }
+        // on a parent business unit, the events of its children are listed too; their objects
+        // can only be read in the business unit itself
+        if (mid && unit !== mid) {
+            const part = make('div', 'object');
+            const where = `This belongs to another business unit, ${unitNamed(event, unit)}, so it cannot be read here.`;
+            if (type.app === 'Automation Studio') {
+                part.textContent = `${where} Switch to that business unit to open it in ${type.app}.`;
+            } else {
+                // the extension's own links into these apps ask to switch the business unit
+                const link = make('a', 'open', `Switch to it and open in ${type.app}`);
+                link.href = new URL(type.href(id, unit), location.origin).href;
+                link.target = '_blank';
+                link.rel = 'noopener';
+                part.append(`${where} `, link);
+            }
+            return part;
         }
         const part = make('div', 'object', 'Reading the object…');
         const fill = (...content) => {
@@ -1051,10 +1231,8 @@
         chosen.clear();
         text = '';
         page = 0;
-        for (const tab of tabs.children) {
-            tab.setAttribute('aria-selected', String(tab.dataset.kind === kind.id));
-        }
-        store = stores.get(kind.id);
+        markTab();
+        store = stores.get(keyOf(kind));
         // what the tab read for the same days is shown again, also while it is still read
         if (store?.span === chosenSpan()) {
             view = '';
@@ -1097,7 +1275,14 @@
             tab.type = 'button';
             tab.dataset.kind = item.id;
             tab.setAttribute('role', 'tab');
-            tab.addEventListener('click', () => openList(item));
+            tab.addEventListener('click', () => {
+                if (isOpening) {
+                    kind = item;
+                    markTab();
+                    return;
+                }
+                openList(item);
+            });
             tabs.append(tab);
         }
         const range = make('form', 'range');
@@ -1123,7 +1308,8 @@
         // read out by a screen reader when it changes: how far the reading is, or why nothing shows
         note.setAttribute('role', 'status');
         body = make('div', 'body');
-        dialog.append(head, tabs, range, note, body);
+        scope = make('p', 'scope');
+        dialog.append(head, tabs, scope, range, note, body);
         // what was read stays until the page is left, and the reading goes on, so that opening
         // the panel again shows it at once; the panel itself is drawn anew then
         dialog.addEventListener('close', () => {
@@ -1139,7 +1325,7 @@
     /**
      * Opens the panel on its first tab.
      */
-    function open() {
+    async function open() {
         if (!dialog) {
             build();
         }
@@ -1150,7 +1336,69 @@
         }
         closed = undefined;
         reopen();
-        openList(KINDS[0]);
+        // a tab chosen while the business unit is read is the one shown then
+        kind = KINDS[0];
+        markTab();
+        isOpening = true;
+        await Promise.all([checkUnit(), readUnitNames()]);
+        isOpening = false;
+        openList(kind);
+    }
+
+    /**
+     * Says which business units the list holds, for the business unit the page is in.
+     */
+    function showScope() {
+        scope.textContent = isParent
+            ? 'This is the parent business unit: Marketing Cloud lists the events of all business units of the account here. To read those of one business unit faster, switch to it: there it lists only its own.'
+            : 'Marketing Cloud lists only the events of this business unit here; the parent business unit lists those of all.';
+    }
+
+    /**
+     * Marks the tab on show as chosen.
+     */
+    function markTab() {
+        for (const tab of tabs.children) {
+            tab.setAttribute('aria-selected', String(tab.dataset.kind === kind.id));
+        }
+    }
+
+    /**
+     * Takes the names of the business units the extension keeps.
+     */
+    async function readUnitNames() {
+        try {
+            const kept = (await storage?.get(UNITS_KEY))?.[UNITS_KEY];
+            unitNames = kept && typeof kept === 'object' ? kept : {};
+        } catch {
+            // the extension was updated or switched off under this page: ids only
+        }
+    }
+
+    /**
+     * Reads which business unit the page is in. After a switch, the reading of the one before
+     * stops, and what it had not read in full is dropped; what it read in full stays, for when
+     * the user switches back. When it cannot be read, the one read last counts.
+     */
+    async function checkUnit() {
+        let found;
+        try {
+            const answer = await ask('platform/v1/tokenContext', { base: FUEL });
+            found = answer.organization?.id;
+            isParent = Number.isSafeInteger(found) && found === answer.enterprise?.id;
+        } catch {
+            return;
+        }
+        showScope();
+        if (!Number.isSafeInteger(found) || String(found) === mid) {
+            return;
+        }
+        for (const [key, held] of stores) {
+            if (key.startsWith(`${mid} `) && !held.isDone && !held.isRefreshing) {
+                stores.delete(key);
+            }
+        }
+        mid = String(found);
     }
 
     /**
@@ -1184,6 +1432,20 @@
         item.append(link);
         setup.after(item);
     }
+
+    // the actions unticked last time; a list drawn meanwhile is drawn again with them
+    const readUnticked = async () => {
+        const kept = (await storage?.get(UNTICKED_KEY))?.[UNTICKED_KEY];
+        if (!Array.isArray(kept)) {
+            return;
+        }
+
+        unticked = new Set(kept.filter((value) => typeof value === 'string'));
+        if (view === 'list' && store) {
+            showList();
+        }
+    };
+    readUnticked();
 
     // the menu is drawn after the page has loaded, and drawn again when the business unit changes
     const menu = new MutationObserver(addEntry);

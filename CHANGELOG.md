@@ -7,7 +7,10 @@
 - **The Audit Trail on screen**: Marketing Cloud records what is changed in an account and who signs in, but shows it nowhere. A new entry **Audit Trail** in the user menu, below **Setup**, opens a panel that lists these events.
     - **Two tabs:** **Changes** and **Sign-ins**, each with its own columns.
     - **Days to show:** the last 3 days at first; pick others with **From** and **to**, up to 60 days back and no later than today, with a note on how long Marketing Cloud keeps the events.
-    - **Filters and search** on user, action, object type, event, result, source and any text.
+    - **Filters and search** on user, object type, event, result, source and any text, and a box to tick for each action. The actions you untick are remembered for the next time.
+    - **Started by automation** in place of "Unavailable" where an automation started an import.
+    - **Each business unit on its own:** after a switch, the panel reads the events of the new business unit; switching back shows what was read there. A note says that the parent lists the events of all business units and a child only its own.
+    - **Business unit names** in the table and the details, with a filter of them on the parent; the CSV file has the name and the MID in two columns. The details of another business unit's change say it cannot be read there.
     - **Pages** and **the details of one event** with every field.
     - **No waiting for many events:** the first page shows at once and the rest is read in the background. Each tab keeps what it read until the page is reloaded, also when the panel is closed and opened again, and **Show** for the same days only reads what is new.
     - **What was changed, with a link:** the details of a change to a query, file transfer, automation, data extension or Content Builder asset show its name and key, and open it in Automation Studio, Contact Builder or Content Builder. It is read only when you open those details.

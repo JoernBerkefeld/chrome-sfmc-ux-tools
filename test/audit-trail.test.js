@@ -55,9 +55,10 @@ const SIGN_IN = {
  * Runs the script in a page with the user menu.
  *
  * @param {(route: string, query: URLSearchParams) => {status?: number, body?: unknown, isDown?: boolean, isHeld?: boolean}} answer what the API answers; isDown lets the request fail, isHeld keeps it waiting until release() is called
- * @returns {object} the page, what was asked, and helpers
+ * @param {object} [kept] what the extension's storage holds
+ * @returns {object} the page, what was asked, what was stored, and helpers
  */
-function page(answer) {
+function page(answer, kept = {}) {
     const { window } = new JSDOM(`<!doctype html><body>${MENU}</body>`, {
         runScripts: 'outside-only',
         url: 'https://mc.s7.exacttarget.com/cloud/',
@@ -80,13 +81,36 @@ function page(answer) {
             }
         };
     `);
-    window.chrome = { runtime: { getURL: (path) => `chrome-extension://id/${path}` } };
+    const stored = [];
+    // the business unit the page is in; its reads are answered here and not listed in asked
+    const unit = { mid: 1001, enterprise: 1000 };
+    window.chrome = {
+        runtime: { getURL: (path) => `chrome-extension://id/${path}` },
+        storage: {
+            local: {
+                get: async (key) => (Object.hasOwn(kept, key) ? { [key]: kept[key] } : {}),
+                set: async (items) => {
+                    stored.push(items);
+                },
+            },
+        },
+    };
     const asked = [];
     const held = [];
     window.fetch = async (url, options) => {
         assert.ok(url.startsWith(FUEL), url);
         assert.equal(options.method, 'GET');
         const [path, query = ''] = url.split('?', 2);
+        if (path === `${FUEL}platform/v1/tokenContext`) {
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    organization: { id: unit.mid },
+                    enterprise: { id: unit.enterprise },
+                }),
+            };
+        }
         const route = path.startsWith(PREFIX)
             ? path.slice(PREFIX.length)
             : `fuel:${path.slice(FUEL.length)}`;
@@ -117,6 +141,8 @@ function page(answer) {
         window,
         document,
         asked,
+        stored,
+        unit,
         entry,
         panel,
         settle,
@@ -152,6 +178,28 @@ const pages =
             },
         };
     };
+
+/**
+ * The boxes of the filter Action.
+ *
+ * @param {object} tab the page
+ * @returns {HTMLInputElement[]} the boxes
+ */
+const actionBoxes = (tab) => [
+    ...tab.panel().querySelectorAll(':scope .sfmc-ux-tools-audit-checks input[type="checkbox"]'),
+];
+/**
+ * Ticks or unticks one action.
+ *
+ * @param {object} tab the page
+ * @param {string} value the action
+ * @param {boolean} isTicked whether it is ticked afterwards
+ */
+const tickAction = (tab, value, isTicked) => {
+    const box = actionBoxes(tab).find((item) => item.value === value);
+    box.checked = isTicked;
+    box.dispatchEvent(new tab.window.Event('change'));
+};
 
 test('adds the entry below Setup in the user menu, once, with an icon that says what it is', async () => {
     const tab = page(pages([]));
@@ -253,22 +301,20 @@ test('the filters and the search narrow the list', async () => {
         ]),
     );
     await tab.open();
-    const action = tab.panel().querySelector('select[aria-label="Action"]');
     assert.deepEqual(
-        [...action.options].map((option) => option.value),
-        ['', 'Create', 'Delete'],
+        actionBoxes(tab).map((box) => [box.value, box.checked]),
+        [
+            ['Create', true],
+            ['Delete', true],
+        ],
     );
-    action.value = 'Delete';
-    action.dispatchEvent(new tab.window.Event('change'));
+    tickAction(tab, 'Create', false);
     assert.equal(tab.rows().length, 1);
     assert.equal(
         tab.panel().querySelector('.sfmc-ux-tools-audit-count').textContent,
         '1 of 3 events',
     );
-    tab.panel().querySelector('select[aria-label="Action"]').value = '';
-    tab.panel()
-        .querySelector('select[aria-label="Action"]')
-        .dispatchEvent(new tab.window.Event('change'));
+    tickAction(tab, 'Create', true);
     const search = tab.panel().querySelector('input[type="search"]');
     assert.equal(search.placeholder, 'Search all fields');
     search.value = 'another';
@@ -471,12 +517,11 @@ test('a filter whose value the events of other days do not hold is dropped once 
 test('a filter changed with the keys keeps the focus on its list', async () => {
     const tab = page(pages([CHANGE(1), CHANGE(2, { operation: { id: 3, name: 'Delete' } })]));
     await tab.open();
-    const action = tab.panel().querySelector('select[aria-label="Action"]');
-    action.focus();
-    action.value = 'Delete';
-    action.dispatchEvent(new tab.window.Event('change'));
-    assert.ok(action.isConnected);
-    assert.equal(tab.document.activeElement, action);
+    const box = actionBoxes(tab).find((item) => item.value === 'Create');
+    box.focus();
+    tickAction(tab, 'Create', false);
+    assert.ok(box.isConnected);
+    assert.equal(tab.document.activeElement, box);
     assert.equal(tab.rows().length, 1);
 });
 
@@ -492,12 +537,13 @@ test('Back returns the focus to the row of the event, and keeps the filters', as
     tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
     assert.equal(tab.document.activeElement, tab.rows()[0]);
     assert.match(tab.panel().querySelector('.sfmc-ux-tools-audit-where').textContent, /Page 2/);
-    const action = tab.panel().querySelector('select[aria-label="Action"]');
-    action.value = 'Delete';
-    action.dispatchEvent(new tab.window.Event('change'));
+    tickAction(tab, 'Create', false);
     tab.rows()[0].click();
     tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
-    assert.equal(tab.panel().querySelector('select[aria-label="Action"]').value, 'Delete');
+    assert.deepEqual(
+        actionBoxes(tab).map((box) => box.checked),
+        [false, true],
+    );
     assert.equal(tab.rows().length, 1);
 });
 
@@ -575,9 +621,7 @@ test('Download CSV saves the events the filters let through, with the UTC time a
         }
         return element;
     };
-    const action = tab.panel().querySelector('select[aria-label="Action"]');
-    action.value = 'Delete';
-    action.dispatchEvent(new tab.window.Event('change'));
+    tickAction(tab, 'Create', false);
     const download = tab.panel().querySelector('.sfmc-ux-tools-audit-download');
     assert.equal(download.textContent, 'Download CSV');
     download.click();
@@ -590,8 +634,8 @@ test('Download CSV saves the events the filters let through, with the UTC time a
     const content = bytes.subarray(3).toString('utf8');
     assert.equal(
         content,
-        '"Time (UTC)","User","Action","Object type","Object","Business unit"\r\n' +
-            '"2026-03-04T05:06:07Z","Alex Example (alex.example)","Delete","Role","\'=Made-up ""quoted"", name","1001"\r\n',
+        '"Time (UTC)","User","Action","Object type","Object","Business unit","MID"\r\n' +
+            '"2026-03-04T05:06:07Z","Alex Example (alex.example)","Delete","Role","\'=Made-up ""quoted"", name","","1001"\r\n',
     );
 });
 
@@ -724,10 +768,9 @@ test('Show for the same days offers the values of the new events in the filters'
     events = [CHANGE(2, { operation: { id: 3, name: 'Delete' } }), CHANGE(1)];
     tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
     await tab.settle();
-    const action = tab.panel().querySelector('select[aria-label="Action"]');
     assert.deepEqual(
-        [...action.options].map((option) => option.value),
-        ['', 'Create', 'Delete'],
+        actionBoxes(tab).map((box) => box.value),
+        ['Create', 'Delete'],
     );
 });
 
@@ -921,4 +964,222 @@ test('an object read late does not fill the details of another event', async () 
     await tab.settle();
     assert.doesNotMatch(tab.panel().textContent, /Late query/);
     assert.match(objectOf(tab).textContent, /Made-up automation/);
+});
+
+test('a start by an automation says so in the list, the user filter and the details', async () => {
+    const started = CHANGE(1, {
+        employee: { id: -1000, employeeName: 'Unavailable', userName: 'Unavailable' },
+        operation: { id: 8, name: 'Start' },
+        objectType: { id: 324, name: 'ImportActivity' },
+    });
+    // the same id with another action is left as Marketing Cloud hands it out
+    const viewed = CHANGE(2, {
+        employee: { id: -1000, employeeName: 'Unavailable', userName: 'Unavailable' },
+        operation: { id: 1, name: 'View' },
+    });
+    const tab = page(pages([started, viewed, CHANGE(3)]));
+    await tab.open();
+    assert.deepEqual(
+        tab.rows().map((row) => tab.cells(row)[1]),
+        ['Started by automation', 'Unavailable', 'Alex Example (alex.example)'],
+    );
+    const who = tab.panel().querySelector('select[aria-label="User"]');
+    assert.ok([...who.options].some((option) => option.value === 'Started by automation'));
+    tab.rows()[0].click();
+    const values = [...tab.panel().querySelectorAll('dd')].map((item) => item.textContent);
+    assert.ok(values.includes('Unavailable (started by automation)'));
+});
+
+test('the unticked actions are kept for the next time and only hide events', async () => {
+    const events = [CHANGE(1), CHANGE(2, { operation: { id: 3, name: 'Delete' } })];
+    const tab = page(pages(events));
+    await tab.open();
+    tickAction(tab, 'Delete', false);
+    assert.deepEqual([...tab.stored.at(-1).auditTrailUntickedActions], ['Delete']);
+    // the next page load starts with Delete unticked; what was read is the same
+    const next = page(pages(events), { auditTrailUntickedActions: ['Delete', 42] });
+    await next.open();
+    assert.deepEqual(
+        actionBoxes(next).map((box) => [box.value, box.checked]),
+        [
+            ['Create', true],
+            ['Delete', false],
+        ],
+    );
+    assert.equal(next.rows().length, 1);
+    assert.equal(countOf(next), '1 of 2 events');
+    tickAction(next, 'Delete', true);
+    assert.equal(next.rows().length, 2);
+    assert.deepEqual([...next.stored.at(-1).auditTrailUntickedActions], []);
+});
+
+test('the events are kept by business unit: a switch reads the other one, and switching back shows what was read', async () => {
+    const tab = page((route, query) =>
+        pages([CHANGE(tab.unit.mid, { memberId: tab.unit.mid })])(route, query),
+    );
+    await tab.open();
+    assert.equal(tab.cells(tab.rows()[0])[5], '1001');
+    tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
+    tab.unit.mid = 1002;
+    await tab.open();
+    assert.equal(tab.asked.length, 2);
+    assert.equal(tab.cells(tab.rows()[0])[5], '1002');
+    tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
+    tab.unit.mid = 1001;
+    await tab.open();
+    assert.equal(tab.asked.length, 2);
+    assert.equal(tab.cells(tab.rows()[0])[5], '1001');
+});
+
+test('a switch while reading stops the reading of the business unit before and drops it', async () => {
+    const answer = pages([CHANGE(1), CHANGE(2)], 1);
+    const tab = page((route, query) => ({ ...answer(route, query), isHeld: true }));
+    tab.entry().click();
+    await tab.settle();
+    tab.release();
+    await tab.settle();
+    tab.unit.mid = 1002;
+    tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
+    tab.entry().click();
+    await tab.settle();
+    // page 2 of business unit 1001 was asked for before the switch; then page 1 of 1002
+    assert.deepEqual(
+        tab.asked.map(({ parameters }) => parameters.get('$page')),
+        ['1', '2', '1'],
+    );
+    tab.release();
+    await tab.settle();
+    tab.release();
+    await tab.settle();
+    tab.unit.mid = 1001;
+    tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
+    tab.entry().click();
+    await tab.settle();
+    // nothing half read is shown: business unit 1001 is read anew
+    assert.equal(tab.asked.at(-1).parameters.get('$page'), '1');
+});
+
+test('on a parent business unit, the object of an event of a child is not read; it says where it happened', async () => {
+    const extension = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const events = [
+        CHANGE(1, {
+            memberId: 2002,
+            objectType: { id: 300, name: 'QueryDefinition' },
+            object: { id: QUERY_ID },
+        }),
+        CHANGE(2, {
+            memberId: 2002,
+            objectType: { id: 310, name: 'DataExtension' },
+            object: { id: extension },
+        }),
+    ];
+    const tab = page(withObjects(events, {}));
+    await tab.open();
+    tab.rows()[0].click();
+    await tab.settle();
+    assert.equal(
+        objectOf(tab).textContent,
+        'This belongs to another business unit, 2002, so it cannot be read here. Switch to that business unit to open it in Automation Studio.',
+    );
+    tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    tab.rows()[1].click();
+    await tab.settle();
+    // the link of Contact Builder asks to switch the business unit itself
+    assert.match(linkOf(tab).href, /ux-tools=2002%23admin\/data-extension\//);
+    assert.equal(tab.asked.length, 1);
+});
+
+test('the business units are named, and the parent offers a filter of them with a note to switch for speed', async () => {
+    const names = {
+        deepLinkBusinessUnits: {
+            1000: {
+                name: 'Made-up parent',
+                units: { 1000: 'Made-up parent', 2002: 'Made-up child' },
+            },
+        },
+    };
+    const events = [
+        CHANGE(1, { memberId: 2002 }),
+        CHANGE(2, { memberId: 1000 }),
+        CHANGE(3, { memberId: 3003 }),
+    ];
+    const tab = page(pages(events), names);
+    tab.unit.mid = 1000;
+    await tab.open();
+    assert.match(
+        tab.panel().querySelector('.sfmc-ux-tools-audit-scope').textContent,
+        /parent business unit.*switch to it/,
+    );
+    assert.deepEqual(
+        tab.rows().map((row) => tab.cells(row)[5]),
+        ['Made-up child', 'Made-up parent', '3003'],
+    );
+    const units = tab.panel().querySelector('select[aria-label="Business unit"]');
+    assert.deepEqual(
+        [...units.options].map((option) => option.value),
+        ['', '3003', 'Made-up child', 'Made-up parent'],
+    );
+    units.value = 'Made-up child';
+    units.dispatchEvent(new tab.window.Event('change'));
+    assert.equal(tab.rows().length, 1);
+    tab.rows()[0].click();
+    const values = [...tab.panel().querySelectorAll('dd')].map((item) => item.textContent);
+    assert.ok(values.includes('Made-up child (2002)'));
+    assert.ok(values.includes('Made-up parent (1000)'));
+    // a child business unit lists only its own events: no such filter there
+    const child = page(pages([CHANGE(1)]), names);
+    await child.open();
+    assert.equal(child.panel().querySelector('select[aria-label="Business unit"]'), null);
+    assert.match(
+        child.panel().querySelector('.sfmc-ux-tools-audit-scope').textContent,
+        /only the events of this business unit/,
+    );
+});
+
+test('a tab clicked while the panel is opened is the one shown', async () => {
+    const tab = page((route, query) =>
+        route === 'auditEvents' ? pages([CHANGE(1)])(route, query) : pages([SIGN_IN])(route, query),
+    );
+    tab.entry().click();
+    tab.panel().querySelector('[data-kind="sign-ins"]').click();
+    await tab.settle();
+    assert.equal(tab.panel().querySelector('[aria-selected="true"]').textContent, 'Sign-ins');
+    assert.deepEqual(
+        tab.asked.map(({ route }) => route),
+        ['securityEvents'],
+    );
+});
+
+test('a switch while Show reads the new events keeps the list read in full', async () => {
+    let isHeld = false;
+    const tab = page((route, query) => ({ ...pages([CHANGE(1)])(route, query), isHeld }));
+    await tab.open();
+    isHeld = true;
+    tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
+    await tab.settle();
+    isHeld = false;
+    tab.unit.mid = 1002;
+    tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
+    await tab.open();
+    // the answer for 1001 comes after the switch and is dropped
+    tab.release();
+    await tab.settle();
+    const asked = tab.asked.length;
+    tab.unit.mid = 1001;
+    tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
+    await tab.open();
+    assert.equal(tab.asked.length, asked);
+    assert.equal(tab.rows().length, 1);
+    assert.equal(countOf(tab), '1 events');
+});
+
+test('the note on the business units follows a switch that Show finds', async () => {
+    const tab = page(pages([CHANGE(1)]));
+    await tab.open();
+    const scope = tab.panel().querySelector('.sfmc-ux-tools-audit-scope');
+    assert.match(scope.textContent, /only the events of this business unit/);
+    tab.unit.mid = 1000;
+    tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
+    await tab.settle();
+    assert.match(scope.textContent, /This is the parent business unit/);
 });

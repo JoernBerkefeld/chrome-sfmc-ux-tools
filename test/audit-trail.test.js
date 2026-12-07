@@ -388,7 +388,7 @@ test('every rule of the stylesheet is limited to the panel', () => {
     }
 });
 
-test('a filter whose value the events read now do not hold is dropped on Show', async () => {
+test('a filter whose value the events of other days do not hold is dropped once they are read', async () => {
     let events = [CHANGE(1), CHANGE(2, { employee: { id: 8, employeeName: 'Kim Placeholder' } })];
     const tab = page((route, query) => pages(events)(route, query));
     await tab.open();
@@ -397,6 +397,8 @@ test('a filter whose value the events read now do not hold is dropped on Show', 
     who.dispatchEvent(new tab.window.Event('change'));
     assert.equal(tab.rows().length, 1);
     events = [CHANGE(3), CHANGE(4)];
+    const [first] = tab.panel().querySelectorAll('input[type="date"]');
+    first.value = '2026-01-01';
     tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
     await settle();
     assert.equal(tab.rows().length, 2);
@@ -528,4 +530,150 @@ test('Download CSV saves the events the filters let through, with the UTC time a
         '"Time (UTC)","User","Action","Object type","Object","Business unit"\r\n' +
             '"2026-03-04T05:06:07Z","Alex Example (alex.example)","Delete","Role","\'=Made-up ""quoted"", name","1001"\r\n',
     );
+});
+
+// the count line, the CSV button and the tabs of the panel
+const countOf = (tab) => tab.panel().querySelector('.sfmc-ux-tools-audit-count').textContent;
+const downloadOf = (tab) => tab.panel().querySelector('.sfmc-ux-tools-audit-download');
+const tabOf = (tab, title) =>
+    [...tab.panel().querySelectorAll('.sfmc-ux-tools-audit-tab')].find(
+        (item) => item.textContent === title,
+    );
+
+test('shows the first page at once and adds the rest while it is read', async () => {
+    const answer = pages([CHANGE(1), CHANGE(2), CHANGE(3)], 2);
+    // the second page waits until it is released
+    const tab = page((route, query) =>
+        query.get('$page') === '2'
+            ? { ...answer(route, query), isHeld: true }
+            : answer(route, query),
+    );
+    await tab.open();
+    assert.equal(tab.rows().length, 2);
+    assert.equal(countOf(tab), '2 events so far');
+    assert.match(tab.note().textContent, /Read 2 of 3 events/u);
+    assert.ok(downloadOf(tab).disabled);
+    tab.release();
+    await tab.settle();
+    assert.equal(countOf(tab), '3 events');
+    assert.ok(tab.note().hidden);
+    assert.ok(!downloadOf(tab).disabled);
+    // the first page was full, so it stays as it was; the new event is on the next page
+    assert.equal(tab.rows().length, 2);
+});
+
+test('a filter offers what later pages bring, and keeps its choice while they are read', async () => {
+    const kim = { id: 8, employeeName: 'Kim Placeholder', userName: 'kim.placeholder' };
+    const answer = pages([CHANGE(1), CHANGE(2, { employee: kim })], 1);
+    const tab = page((route, query) =>
+        query.get('$page') === '2'
+            ? { ...answer(route, query), isHeld: true }
+            : answer(route, query),
+    );
+    await tab.open();
+    const who = tab.panel().querySelector('select[aria-label="User"]');
+    const offered = () => [...who.options].map((option) => option.value);
+    assert.deepEqual(offered(), ['', 'Alex Example (alex.example)']);
+    tab.release();
+    await tab.settle();
+    assert.deepEqual(offered(), [
+        '',
+        'Alex Example (alex.example)',
+        'Kim Placeholder (kim.placeholder)',
+    ]);
+    assert.equal(tab.panel().querySelector('select[aria-label="User"]'), who);
+});
+
+test('the details of an event stay open while more events are read', async () => {
+    const answer = pages([CHANGE(1), CHANGE(2)], 1);
+    const tab = page((route, query) =>
+        query.get('$page') === '2'
+            ? { ...answer(route, query), isHeld: true }
+            : answer(route, query),
+    );
+    await tab.open();
+    tab.rows()[0].click();
+    tab.release();
+    await tab.settle();
+    assert.ok(tab.panel().querySelector('dl'));
+    tab.panel().querySelector('.sfmc-ux-tools-audit-back').click();
+    assert.equal(countOf(tab), '2 events');
+});
+
+test('an error after the first pages keeps what was read and says where it stopped', async () => {
+    const answer = pages([CHANGE(1), CHANGE(2)], 1);
+    const tab = page((route, query) =>
+        query.get('$page') === '2' ? { isDown: true } : answer(route, query),
+    );
+    await tab.open();
+    assert.equal(tab.rows().length, 1);
+    assert.match(tab.note().textContent, /^Stopped after reading 1 of 2 events: /u);
+    assert.ok(!downloadOf(tab).disabled);
+});
+
+test('switching tabs keeps what each tab read, and a tab goes on reading while it is hidden', async () => {
+    const changes = pages([CHANGE(1), CHANGE(2), CHANGE(3)], 1);
+    const tab = page((route, query) =>
+        route === 'auditEvents'
+            ? { ...changes(route, query), isHeld: query.get('$page') === '2' }
+            : pages([SIGN_IN])(route, query),
+    );
+    await tab.open();
+    assert.equal(countOf(tab), '1 events so far');
+    tabOf(tab, 'Sign-ins').click();
+    await tab.settle();
+    assert.equal(countOf(tab), '1 events');
+    tab.release();
+    await tab.settle();
+    tabOf(tab, 'Changes').click();
+    await tab.settle();
+    assert.equal(countOf(tab), '3 events');
+    tabOf(tab, 'Sign-ins').click();
+    await tab.settle();
+    const read = (route) => tab.asked.filter((item) => item.route === route).length;
+    // three pages of changes and one of sign-ins, each asked for once
+    assert.equal(read('auditEvents'), 3);
+    assert.equal(read('securityEvents'), 1);
+});
+
+test('Show for the same days reads only what came in after the newest event held', async () => {
+    let events = [CHANGE(2, { createdDate: '2026-03-04T05:06:07Z' }), CHANGE(1)];
+    const tab = page((route, query) => pages(events)(route, query));
+    await tab.open();
+    assert.equal(countOf(tab), '2 events');
+    // a new event, and the newest held one again, as the API hands out that second too
+    events = [CHANGE(3, { createdDate: '2026-03-04T06:00:00Z' }), events[0]];
+    tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
+    await tab.settle();
+    const last = tab.asked.at(-1).parameters;
+    assert.equal(last.get('startdate'), '2026-03-04T05:06:07Z');
+    assert.equal(tab.asked.length, 2);
+    assert.equal(countOf(tab), '3 events');
+    // the new event comes first: 06:00 UTC is 07:00 in Berlin
+    const newest = new Date('2026-03-04T06:00:00Z').toLocaleString();
+    assert.equal(tab.cells(tab.rows()[0])[0], newest);
+});
+
+test('Show for the same days offers the values of the new events in the filters', async () => {
+    let events = [CHANGE(1)];
+    const tab = page((route, query) => pages(events)(route, query));
+    await tab.open();
+    events = [CHANGE(2, { operation: { id: 3, name: 'Delete' } }), CHANGE(1)];
+    tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
+    await tab.settle();
+    const action = tab.panel().querySelector('select[aria-label="Action"]');
+    assert.deepEqual(
+        [...action.options].map((option) => option.value),
+        ['', 'Create', 'Delete'],
+    );
+});
+
+test('a tab whose days cannot be read shows nothing of the other tab', async () => {
+    const tab = page(pages([CHANGE(1)]));
+    await tab.open();
+    tab.panel().querySelector('input[type="date"]').value = '';
+    tabOf(tab, 'Sign-ins').click();
+    await tab.settle();
+    assert.equal(tab.panel().querySelector('table'), null);
+    assert.match(tab.note().textContent, /Choose the first and the last day/u);
 });

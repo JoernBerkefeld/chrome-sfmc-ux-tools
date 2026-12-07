@@ -9,6 +9,7 @@
     - **Days to show:** the last 30 days at first; pick others with **From** and **to**.
     - **Filters and search** on user, action, object type, event, result, source and any text.
     - **Pages** and **the details of one event** with every field.
+    - **No waiting for many events:** the first page shows at once and the rest is read in the background. Each tab keeps what it read, and **Show** for the same days only reads what is new.
     - **Download CSV** saves the events that the filters let through as a file, with the time in UTC.
     - **Basic and Advanced Audit Trail** both work: Advanced only brings more events and fields.
     - **A clear message** when your user lacks the role Marketing Cloud Security Administrator, or when there are no events, with where Audit Trail is switched on.

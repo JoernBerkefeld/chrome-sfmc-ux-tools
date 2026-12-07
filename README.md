@@ -604,10 +604,12 @@ Marketing Cloud keeps a record of what is changed in an account and of who signs
     - **Changes:** time, user, action (such as Create or ManageRoles), object type (such as Role or AccountUser), the object's name and the business unit.
     - **Sign-ins:** time, user, event, result, source and IP address.
 - **Choose the days:** **From** and **to** pick the first and the last day, the last 30 days at first. Click **Show** to read them. Every day counts whole, from its first to its last second.
-- **All events of those days are read**, page by page, newest first. The panel says how far it is, such as "Read 120 of 480 events…". Many events take a while: about 7,000 sign-ins took around half a minute.
+- **The first events show at once:** the table appears as soon as the first page is read. The rest is read in the background, newest first, and added while you look, filter or open an event. The panel says how far it is, such as "Read 120 of 480 events…", and the count says "so far" until all are read. Many events take a while: about 7,000 sign-ins took around half a minute.
+- **Switching tabs keeps what was read:** each tab holds its events while the panel is open, and goes on reading when you look at the other one.
+- **Show again only reads what is new:** a click on **Show** for the same days asks only for the events that came in after the newest one shown. Other days are read from the start. Closing the panel drops everything it read.
 - **Filters and search:** lists above the table show only one user, action, object type, event, result or source. The search box finds text in every column. It says how many events are left, such as "3 of 10 events".
 - **Pages:** as many events per page as Marketing Cloud hands out at a time, with **Previous** and **Next**.
-- **Download CSV:** saves the events that the filters and the search let through as a CSV file, with the columns of the table, to keep them somewhere or open them in a spreadsheet. The time is in UTC there, such as 2026-03-04T05:06:07Z, so that it sorts well. The file name says the tab and the days, such as `audit-trail-changes-2026-11-07-to-2026-12-06.csv`.
+- **Download CSV:** saves the events that the filters and the search let through as a CSV file, once all events of the days are read, with the columns of the table, to keep them somewhere or open them in a spreadsheet. The time is in UTC there, such as 2026-03-04T05:06:07Z, so that it sorts well. The file name says the tab and the days, such as `audit-trail-changes-2026-11-07-to-2026-12-06.csv`.
 - **The details of one event:** click a row to see every field Marketing Cloud stores for it, ids included. **← Back to the list** keeps your filters.
 - **Times** are shown in your local date and time.
 - **Nothing is kept:** the events are read again on each **Show** and are gone when you close the panel. Only a CSV file that you download stays, on your computer.

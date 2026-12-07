@@ -121,17 +121,19 @@
     let note;
     let body;
     let kind = KINDS[0];
-    // what was read for the tab on show, the days it was read for, and how many rows the API
-    // hands out per page
-    let events = [];
-    let days = '';
+    // what each tab holds, by its id, and the one on show; kept while the panel is open
+    const stores = new Map();
+    let store;
+    // how many rows the API hands out per page, and the page of the list on show
     let pageSize = 0;
     let page = 0;
     // what is chosen in the filters, by the title of the column; text is the free text
     const chosen = new Map();
     let text = '';
-    // counts what was asked for, so that a late answer for something else is dropped
-    let asked = 0;
+    // what the panel shows: '' for nothing yet, 'list' or 'details'
+    let view = '';
+    // the parts of the list on show
+    let list;
     // the rows of the table on show, by their event
     let lines = new Map();
 
@@ -263,14 +265,131 @@
     }
 
     /**
-     * Reads the events of the tab on show for the chosen days, page by page, and shows them.
+     * The days chosen in the date fields, as they are kept with what was read for them.
+     *
+     * @returns {string} first and last day
+     */
+    function chosenSpan() {
+        return `${from.value}-to-${to.value}`;
+    }
+
+    /**
+     * What a tab holds: its events, the days they were read for, how many the API counts, and
+     * how the reading went.
+     *
+     * @param {string} span the days
+     * @returns {object} an empty store
+     */
+    function newStore(span) {
+        return {
+            span,
+            events: [],
+            seen: new Set(),
+            total: undefined,
+            isDone: false,
+            failed: '',
+            // the values of each filter column, by its title
+            values: new Map(),
+        };
+    }
+
+    /**
+     * Takes the events of an answer that the store does not hold yet, and notes their values for
+     * the filters.
+     *
+     * @param {object} into where they go
+     * @param {object} target the tab they belong to
+     * @param {object[]} found the events of the answer
+     * @returns {object[]} the new ones, in the order of the answer
+     */
+    function take(into, target, found) {
+        const added = [];
+        for (const event of found) {
+            // a page asked for while a new event came in starts with one already read
+            const id = event?.id ?? JSON.stringify(event);
+            if (into.seen.has(id)) {
+                continue;
+            }
+
+            into.seen.add(id);
+            added.push(event);
+            for (const column of target.columns) {
+                if (!column.isFilter) {
+                    continue;
+                }
+                const value = column.value(event);
+                if (!value) {
+                    continue;
+                }
+                if (!into.values.has(column.title)) {
+                    into.values.set(column.title, new Set());
+                }
+                into.values.get(column.title).add(value);
+            }
+        }
+        return added;
+    }
+
+    /**
+     * Says how the reading of the tab on show goes, or why nothing is shown.
+     */
+    function status() {
+        const read = store.events.length;
+        const of = store.total === undefined ? '' : ` of ${store.total}`;
+        if (store.failed) {
+            say(
+                read > 0
+                    ? `Stopped after reading ${read}${of} events: ${store.failed}`
+                    : store.failed,
+                true,
+            );
+        } else if (!store.isDone) {
+            say(read > 0 || store.total !== undefined ? `Read ${read}${of} events…` : 'Reading…');
+        } else if (read === 0) {
+            say(`${kind.none} ${NOT_SWITCHED_ON}`);
+        } else {
+            say();
+        }
+    }
+
+    /**
+     * Asks for the events of a tab, page by page, newest first.
+     *
+     * @param {object} target the tab
+     * @param {object} into where the events go
+     * @param {string} range the days, as the API takes them
+     * @param {(added: object[], answer: object) => void} onPage called with the new events of
+     * each page
+     * @returns {Promise.<boolean>} false when the store was dropped meanwhile
+     */
+    async function readPages(target, into, range, onPage) {
+        for (let number = 1; ; number++) {
+            const answer = await ask(`${target.path}?$page=${number}&${NEWEST_FIRST}&${range}`);
+            if (stores.get(target.id) !== into) {
+                return false;
+            }
+            const found = Array.isArray(answer.items) ? answer.items : [];
+            if (Number.isSafeInteger(answer.pageSize) && answer.pageSize > 0) {
+                pageSize = answer.pageSize;
+            }
+            const added = take(into, target, found);
+            onPage(added, answer);
+            const isShort = found.length < (pageSize || found.length);
+            const total = Number.isSafeInteger(answer.count) ? answer.count : undefined;
+            const isAll = total !== undefined && number * (pageSize || found.length) >= total;
+            if (isShort || isAll || added.length === 0) {
+                return true;
+            }
+        }
+    }
+
+    /**
+     * Reads the events of the tab on show for the chosen days. The list is shown with the first page and
+     * grows while the rest is read; the tab keeps them when another one is shown.
+     *
      */
     async function read() {
-        const mine = ++asked;
-        events = [];
-        pageSize = 0;
-        page = 0;
-        body.replaceChildren();
+        const target = kind;
         const start = moment(from.value, false);
         const end = moment(to.value, true);
         if (!start || !end) {
@@ -281,54 +400,140 @@
             say('The first day must not come after the last one.', true);
             return;
         }
+        const span = chosenSpan();
+        const kept = stores.get(target.id);
+        // the same days again, read in full: only what came in since is asked for
+        if (kept?.span === span && !kept.isDone) {
+            // still read: it goes on, nothing is asked twice
+            return;
+        }
+        if (kept?.span === span && !kept.failed && kept.events.length > 0) {
+            await refresh(target, kept, end);
+            return;
+        }
+        const mine = newStore(span);
+        stores.set(target.id, mine);
+        if (target === kind) {
+            store = mine;
+            page = 0;
+            view = '';
+            body.replaceChildren();
+            status();
+        }
         const range = `startdate=${encodeURIComponent(start.toISOString())}&enddate=${encodeURIComponent(end.toISOString())}`;
-        const collected = [];
-        const seen = new Set();
-        const span = `${from.value}-to-${to.value}`;
-        say('Reading…');
         try {
-            for (let number = 1; ; number++) {
-                const answer = await ask(`${kind.path}?$page=${number}&${NEWEST_FIRST}&${range}`);
-                if (mine !== asked) {
+            const isKept = await readPages(target, mine, range, (added, answer) => {
+                if (Number.isSafeInteger(answer.count)) {
+                    mine.total = answer.count;
+                }
+                mine.events.push(...added);
+                if (store !== mine) {
                     return;
                 }
-                const found = Array.isArray(answer.items) ? answer.items : [];
-                const total = Number.isSafeInteger(answer.count) ? answer.count : undefined;
-                if (Number.isSafeInteger(answer.pageSize) && answer.pageSize > 0) {
-                    pageSize = answer.pageSize;
+                status();
+                if (view === 'list') {
+                    grow(added);
+                } else if (view === '' && mine.events.length > 0) {
+                    showList();
                 }
-                let added = 0;
-                for (const event of found) {
-                    // a page asked for while a new event came in starts with one already read
-                    const id = event?.id ?? JSON.stringify(event);
-                    if (seen.has(id)) {
-                        continue;
-                    }
-
-                    seen.add(id);
-                    collected.push(event);
-                    added++;
-                }
-                say(`Read ${collected.length}${total === undefined ? '' : ` of ${total}`} events…`);
-                const isShort = found.length < (pageSize || found.length);
-                if (added === 0 || isShort || (total !== undefined && collected.length >= total)) {
-                    break;
-                }
+            });
+            if (!isKept) {
+                return;
             }
         } catch (ex) {
-            if (mine === asked) {
-                say(ex.message, true);
+            if (stores.get(target.id) !== mine) {
+                return;
             }
+            mine.failed = ex.message;
+        }
+        mine.isDone = true;
+        if (store !== mine) {
             return;
         }
-        events = collected;
-        days = span;
-        if (events.length === 0) {
-            say(`${kind.none} ${NOT_SWITCHED_ON}`);
+
+        status();
+        if (view === 'list') {
+            finishList();
+        } else if (view === '' && store.events.length > 0) {
+            showList();
+        }
+    }
+
+    /**
+     * Reads only the events that came in after the newest one a tab holds, and puts them first.
+     *
+     * @param {object} target the tab
+     * @param {object} held what it holds
+     * @param {Date} end the last moment of the chosen days
+     */
+    async function refresh(target, held, end) {
+        // the newest event's second; the events of that second that are held already are left out
+        const since = held.events[0].createdDate;
+        const range = `startdate=${encodeURIComponent(since)}&enddate=${encodeURIComponent(end.toISOString())}`;
+        const fresh = [];
+        held.isDone = false;
+        if (store === held) {
+            say('Reading new events…');
+            if (view === 'list') {
+                showDownload();
+            }
+        }
+        try {
+            const isKept = await readPages(target, held, range, (added) => {
+                fresh.push(...added);
+            });
+            if (!isKept) {
+                return;
+            }
+        } catch (ex) {
+            if (stores.get(target.id) !== held) {
+                return;
+            }
+            held.failed = ex.message;
+        }
+        held.events.unshift(...fresh);
+        if (held.total !== undefined) {
+            held.total += fresh.length;
+        }
+        held.isDone = true;
+        if (store !== held) {
             return;
         }
-        say();
-        showList();
+
+        status();
+        if (view !== 'list') {
+            return;
+        }
+
+        showDownload();
+        if (fresh.length === 0) {
+            showCount();
+            return;
+        }
+        for (const [column, select] of list.filters) {
+            fillFilter(select, column);
+        }
+        showTable();
+    }
+
+    /**
+     * Whether the filters and the search let an event through.
+     *
+     * @param {object} event the event
+     * @param {string} words the search, in lower case
+     * @returns {boolean} true when it is shown
+     */
+    function isShown(event, words) {
+        for (const column of kind.columns) {
+            const value = chosen.get(column.title);
+            if (value && column.isFilter && column.value(event) !== value) {
+                return false;
+            }
+        }
+        return (
+            !words ||
+            kind.columns.some((column) => column.value(event).toLowerCase().includes(words))
+        );
     }
 
     /**
@@ -338,49 +543,79 @@
      */
     function filtered() {
         const words = text.trim().toLowerCase();
-        return events.filter((event) => {
-            for (const [title, value] of chosen) {
-                const column = kind.columns.find((item) => item.title === title);
-                if (value && column && column.value(event) !== value) {
-                    return false;
-                }
+        return store.events.filter((event) => isShown(event, words));
+    }
+
+    /**
+     * The values a filter offers, sorted.
+     *
+     * @param {string} title title of its column
+     * @returns {string[]} the values
+     */
+    function valuesOf(title) {
+        return [...(store.values.get(title) ?? [])].toSorted((first, second) =>
+            first.localeCompare(second),
+        );
+    }
+
+    /**
+     * Fills a filter with its values, keeping what is chosen in it.
+     *
+     * @param {HTMLSelectElement} select the filter
+     * @param {object} column its column
+     */
+    function fillFilter(select, column) {
+        const kept = chosen.get(column.title) ?? '';
+        const values = valuesOf(column.title);
+        // a choice that the events do not hold, once all are read, no longer filters them; while
+        // they are read, it stays, as a later page may hold it
+        if (kept && !values.includes(kept)) {
+            if (store.isDone) {
+                chosen.delete(column.title);
+            } else {
+                values.push(kept);
             }
-            return (
-                !words ||
-                kind.columns.some((column) => column.value(event).toLowerCase().includes(words))
-            );
-        });
+        }
+        select.replaceChildren(
+            new Option(`All: ${column.title}`, ''),
+            ...values.map((value) => new Option(value, value)),
+        );
+        select.value = chosen.get(column.title) ?? '';
+        // how many values of the events it offers, to tell when a new one came
+        select.dataset.filled = String(store.values.get(column.title)?.size ?? 0);
     }
 
     /**
      * Shows the filters, one page of the events that they let through and the buttons to page.
      */
     function showList() {
+        view = 'list';
         const bar = make('div', 'bar');
+        list = {
+            filters: new Map(),
+            count: make('p', 'count'),
+            table: make('table', 'list'),
+            pager: make('div', 'pager'),
+            previous: make('button', 'page', 'Previous'),
+            where: make('span', 'where'),
+            next: make('button', 'page', 'Next'),
+            download: make('button', 'download', 'Download CSV'),
+            shown: [],
+        };
         for (const column of kind.columns) {
             if (!column.isFilter) {
                 continue;
             }
             const select = make('select', 'filter');
             select.setAttribute('aria-label', column.title);
-            select.append(new Option(`All: ${column.title}`, ''));
-            const values = [...new Set(events.map((event) => column.value(event)))]
-                .filter(Boolean)
-                .toSorted((first, second) => first.localeCompare(second));
-            for (const value of values) {
-                select.append(new Option(value, value));
-            }
-            // a choice that the events read now do not hold no longer filters them
-            if (!values.includes(chosen.get(column.title))) {
-                chosen.delete(column.title);
-            }
-            select.value = chosen.get(column.title) ?? '';
+            fillFilter(select, column);
             // only the table changes, so that the list keeps the focus while it is changed by keys
             select.addEventListener('change', () => {
                 chosen.set(column.title, select.value);
                 page = 0;
-                showTable(table, pager, count);
+                showTable();
             });
+            list.filters.set(column, select);
             bar.append(select);
         }
         const search = make('input', 'search');
@@ -391,18 +626,54 @@
         search.addEventListener('input', () => {
             text = search.value;
             page = 0;
-            showTable(table, pager, count);
+            showTable();
         });
-        const download = make('button', 'download', 'Download CSV');
-        download.type = 'button';
-        download.title = 'Saves the events that the filters let through as a CSV file';
-        download.addEventListener('click', save);
-        bar.append(search, download);
-        const count = make('p', 'count');
-        const table = make('table', 'list');
-        const pager = make('div', 'pager');
-        body.replaceChildren(bar, count, table, pager);
-        showTable(table, pager, count);
+        list.download.type = 'button';
+        list.download.addEventListener('click', save);
+        bar.append(search, list.download);
+        for (const button of [list.previous, list.next]) {
+            button.type = 'button';
+        }
+        list.previous.addEventListener('click', () => {
+            page--;
+            drawRows();
+        });
+        list.next.addEventListener('click', () => {
+            page++;
+            drawRows();
+        });
+        list.pager.append(list.previous, list.where, list.next);
+        body.replaceChildren(bar, list.count, list.table, list.pager);
+        showDownload();
+        showTable();
+    }
+
+    /**
+     * Brings the list on show up to date once all events are read: a choice in a filter that no
+     * event holds is dropped, the count loses its "so far", and the CSV can be downloaded.
+     */
+    function finishList() {
+        const before = chosen.values().filter(Boolean).toArray().length;
+        for (const [column, select] of list.filters) {
+            fillFilter(select, column);
+        }
+        showDownload();
+        if (chosen.values().filter(Boolean).toArray().length === before) {
+            showCount();
+        } else {
+            showTable();
+        }
+    }
+
+    /**
+     * Lets the CSV be downloaded once all events of the days are read.
+     */
+    function showDownload() {
+        const isReading = !store.isDone;
+        list.download.disabled = isReading;
+        list.download.title = isReading
+            ? 'Available once all events are read'
+            : 'Saves the events that the filters let through as a CSV file';
     }
 
     /**
@@ -411,28 +682,84 @@
      */
     function save() {
         globalThis.sfmcUxToolsCsv.save(
-            `audit-trail-${kind.id}-${days}.csv`,
+            `audit-trail-${kind.id}-${store.span}.csv`,
             kind.columns.map((column) => column.file ?? column),
             filtered(),
         );
     }
 
     /**
-     * Fills the table with one page of the events that the filters let through.
+     * The number of rows per page.
      *
-     * @param {HTMLTableElement} table the table
-     * @param {HTMLElement} pager where the buttons to page go
-     * @param {HTMLElement} count where it says how many events are let through
+     * @returns {number} the rows
      */
-    function showTable(table, pager, count) {
-        const shown = filtered();
-        const size = pageSize || shown.length || 1;
+    function rowsPerPage() {
+        return pageSize || list.shown.length || 1;
+    }
+
+    /**
+     * Says how many events are shown, and sets the buttons to page.
+     */
+    function showCount() {
+        const { shown } = list;
+        const read = store.events.length;
+        const soFar = store.isDone ? '' : ' so far';
+        list.count.textContent =
+            shown.length === read
+                ? `${read} events${soFar}`
+                : `${shown.length} of ${read} events${soFar}`;
+        const pages = Math.max(1, Math.ceil(shown.length / rowsPerPage()));
+        list.pager.hidden = pages === 1;
+        list.previous.disabled = page === 0;
+        list.next.disabled = page >= pages - 1;
+        list.where.textContent = `Page ${page + 1} of ${pages}`;
+    }
+
+    /**
+     * Fills the table with all events the filters let through, from the start.
+     */
+    function showTable() {
+        list.shown = filtered();
+        drawRows();
+    }
+
+    /**
+     * Adds newly read events to the list on show: to the count, the filters, and to the table
+     * when the page on show is not full yet.
+     *
+     * @param {object[]} added the new events, older than those shown
+     */
+    function grow(added) {
+        const words = text.trim().toLowerCase();
+        const before = list.shown.length;
+        for (const event of added) {
+            if (isShown(event, words)) {
+                list.shown.push(event);
+            }
+        }
+        for (const [column, select] of list.filters) {
+            // only when a value came that the filter does not offer yet, so that an open list
+            // stays as it is
+            if (Number(select.dataset.filled) < (store.values.get(column.title)?.size ?? 0)) {
+                fillFilter(select, column);
+            }
+        }
+        const size = rowsPerPage();
+        if (list.shown.length > before && before < (page + 1) * size) {
+            drawRows();
+        } else {
+            showCount();
+        }
+    }
+
+    /**
+     * Draws the page on show of the events in the list.
+     */
+    function drawRows() {
+        const { shown, table } = list;
+        const size = rowsPerPage();
         const pages = Math.max(1, Math.ceil(shown.length / size));
         page = Math.min(page, pages - 1);
-        count.textContent =
-            shown.length === events.length
-                ? `${events.length} events`
-                : `${shown.length} of ${events.length} events`;
         const head = make('thead');
         const row = make('tr');
         for (const column of kind.columns) {
@@ -462,25 +789,7 @@
         }
         table.replaceChildren(head, rows);
         lines = new Map(onPage.map((event, index) => [event, rows.children[index]]));
-        pager.replaceChildren();
-        if (pages === 1) {
-            return;
-        }
-        const previous = make('button', 'page', 'Previous');
-        previous.type = 'button';
-        previous.disabled = page === 0;
-        previous.addEventListener('click', () => {
-            page--;
-            showTable(table, pager, count);
-        });
-        const next = make('button', 'page', 'Next');
-        next.type = 'button';
-        next.disabled = page === pages - 1;
-        next.addEventListener('click', () => {
-            page++;
-            showTable(table, pager, count);
-        });
-        pager.append(previous, make('span', 'where', `Page ${page + 1} of ${pages}`), next);
+        showCount();
     }
 
     /**
@@ -504,6 +813,7 @@
      * @param {object} event the event
      */
     function showDetails(event) {
+        view = 'details';
         const back = make('button', 'back', '← Back to the list');
         back.type = 'button';
         back.addEventListener('click', () => {
@@ -532,9 +842,25 @@
         kind = next;
         chosen.clear();
         text = '';
+        page = 0;
         for (const tab of tabs.children) {
             tab.setAttribute('aria-selected', String(tab.dataset.kind === kind.id));
         }
+        store = stores.get(kind.id);
+        // what the tab read for the same days is shown again, also while it is still read
+        if (store?.span === chosenSpan()) {
+            view = '';
+            body.replaceChildren();
+            status();
+            if (store.events.length > 0) {
+                showList();
+            }
+            return;
+        }
+        // nothing of the other tab stays on show, also when the days cannot be read
+        store = undefined;
+        view = '';
+        body.replaceChildren();
         read();
     }
 
@@ -594,8 +920,9 @@
         dialog.append(head, tabs, range, note, body);
         // a late answer must not fill a panel that was closed, and what was read goes with it
         dialog.addEventListener('close', () => {
-            asked++;
-            events = [];
+            stores.clear();
+            store = undefined;
+            view = '';
             lines = new Map();
             body.replaceChildren();
         });

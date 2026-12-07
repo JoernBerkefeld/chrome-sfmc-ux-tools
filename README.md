@@ -612,7 +612,7 @@ Marketing Cloud keeps a record of what is changed in an account and of who signs
 - **Download CSV:** saves the events that the filters and the search let through as a CSV file, once all events of the days are read, with the columns of the table, to keep them somewhere or open them in a spreadsheet. The time is in UTC there, such as 2026-03-04T05:06:07Z, so that it sorts well. The file name says the tab and the days, such as `audit-trail-changes-2026-11-07-to-2026-12-06.csv`.
 - **The details of one event:** click a row to see every field Marketing Cloud stores for it, ids included. **← Back to the list** keeps your filters.
 - **Times** are shown in your local date and time.
-- **Nothing is kept:** the events are read again on each **Show** and are gone when you close the panel. Only a CSV file that you download stays, on your computer.
+- **Nothing is kept:** the events stay only in the open panel and are gone when you close it. Only a CSV file that you download stays, on your computer.
 - **A clear message instead of an empty table:**
     - **Without the right role**, the panel says which one is needed: **Marketing Cloud Security Administrator**, or the permission **Audit Logging > Administer Audit Logging and API Access**. After the role was added, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.
     - **Without any events**, it says that Marketing Cloud records them only once **Enable Audit Trail Data Collection** is ticked under **Setup → Security → Security Settings**, and keeps them 30 days, or 60 with Advanced Audit Trail.

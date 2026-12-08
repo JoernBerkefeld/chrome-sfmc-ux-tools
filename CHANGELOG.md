@@ -53,12 +53,13 @@
     - **Read only:** no **New**, no change and no delete on this tab. Transactional emails belong to a transactional send journey in Journey Builder; a change made outside it could break that journey. A note on the tab says so and points there.
     - **Rights:** a user who may not read them gets the same clear message as on the other tabs.
     - **Tried on a real account:** the list, the details and the three links.
-- **Retention on an open data extension**: Marketing Cloud shows a data extension's retention only deep in its properties. A badge on the open data extension, in Contact Builder and in Email Studio, now says it in plain words.
-    - **What it says:** for example "Retention: rows older than 30 days are deleted for good", "all rows are deleted for good" on a date, "this data extension is deleted with all rows", or "No retention: rows stay until someone deletes them".
-    - **Point at it** for the reason: what a retention policy deletes cannot be restored, not from the Recycle Bin and not by Salesforce Support.
-    - **Where:** in Contact Builder in the data extension's retention section, and in Email Studio inside its grey properties card, above **External Key**.
+- **Retention in Email Studio**: Email Studio shows nothing of a data extension's retention on the data extension itself; it is only set behind **Manage Policies**. The open data extension now has a **Data Retention** box, below **Used for Sending**, in Email Studio's own style.
+    - **What it shows:** the same fields as Contact Builder, such as **Delete Data** ("Individual Records", "All Records", or the data extension with all its rows) and **Retention Period** ("30 days"), or the date of the next deletion, and whether an import starts the period again. Without retention it says so.
+    - **Edit** opens Email Studio's own **Manage Policies**, where the retention is changed.
+    - **Point at the icon** for what it means: what a retention policy deletes cannot be restored, not from the Recycle Bin and not by Salesforce Support.
     - **Not on synchronized data extensions:** they have no retention policy; the synchronization decides what stays.
-    - **Tried on a real account:** in Email Studio, with and without retention. Not tried yet in Contact Builder, which did not load on the test account.
+    - **Contact Builder** shows the retention itself, so nothing is added there.
+    - **Tried on a real account:** with retention, including **Edit**, which was closed without saving.
 - **Synchronized data extensions explained**: on a data extension synchronized from Salesforce through Marketing Cloud Connect, a box tells three facts Marketing Cloud does not show there.
     - Contact, Lead and User records count as contacts from their first synchronization on.
     - One object cannot be unsynchronized by itself: only disconnecting Marketing Cloud Connect removes synchronized data extensions, and then all of them.

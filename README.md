@@ -28,7 +28,7 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **A wider menu in Email Studio:** drag the right edge of the folder menu to make it wider or narrower. The width is remembered, and hiding the menu got a clearer button.
 - **Jump between the data extensions of a folder:** in Email Studio, click the name of an open data extension in the path above it to list the others of its folder. Pick one and it opens.
 - **The right folder when you copy a data extension:** in Email Studio, the **Copy** dialog of an open data extension or list starts with the folder of the original selected.
-- **Retention and synchronization explained:** an open data extension says in plain words what its retention deletes for good, and a synchronized one what Marketing Cloud Connect means for it.
+- **Retention and synchronization explained:** in Email Studio, an open data extension shows its retention, which Email Studio hides; in Email Studio and Contact Builder, a synchronized one says what Marketing Cloud Connect means for it.
 - **Search data extension records on every field:** in Contact Builder, the search above the records of a data extension works on any field, also when the data extension has no primary key.
 - **Small fixes for everyday annoyances:** select all scopes of an installed package, and a pasted name or key that Marketing Cloud would ignore is used.
 - **Marketing Cloud Next:** the same help for AMPscript and for Handlebars in the content editor.
@@ -1050,23 +1050,23 @@ In Email Studio, the **Copy** dialog of an open data extension asks for a locati
 
 Marketing Cloud hides two things about a data extension that matter before you rely on its rows: what its retention policy deletes, and what it means that a data extension is synchronized from Salesforce. The extension says both on the open data extension.
 
-- **Where:** open a data extension in Contact Builder or in Email Studio.
-    - **Contact Builder:** the retention badge is in the data extension's retention section, the box for synchronized data extensions right below its type.
-    - **Email Studio:** both are inside the grey card of its properties, above **External Key**.
-- **The retention badge** says in plain words what happens to the rows, for example:
-    - "Retention: rows older than 30 days are deleted for good"
-    - "Retention: all rows are deleted for good" on a date
-    - "Retention: this data extension is deleted with all rows" on a date
-    - "No retention: rows stay until someone deletes them"
-    - **Point at it** for the reason: what a retention policy deletes cannot be restored, not from the Recycle Bin and not by Salesforce Support.
+- **Where:** open a data extension in Email Studio or Contact Builder.
+    - **Email Studio:** a **Data Retention** box below **Used for Sending**, in Email Studio's own style. The box for synchronized data extensions is inside the grey card of its properties, above **External Key**.
+    - **Contact Builder:** the box for synchronized data extensions is right below its type. Contact Builder gets no retention box, because its own **Data Retention** section shows the retention already.
+- **The Data Retention box in Email Studio** shows what Email Studio otherwise hides behind **Manage Policies**:
+    - **Delete Data:** individual records, all records, or the data extension with all its rows.
+    - **Retention Period**, or the date of the next deletion, and whether an import starts the period again.
+    - Without retention, it says that Marketing Cloud deletes no rows by itself.
+    - **Edit** opens Email Studio's own **Manage Policies**, where the retention is changed.
+    - **Point at the icon** for what it means: what a retention policy deletes cannot be restored, not from the Recycle Bin and not by Salesforce Support.
 - **The box on a synchronized data extension** (Marketing Cloud Connect) tells three facts:
     - Contact, Lead and User records count as contacts from their first synchronization on.
     - One object cannot be unsynchronized by itself. Only disconnecting Marketing Cloud Connect removes synchronized data extensions, and then it removes all of them.
     - Date/time values arrive in US Central time; date-only values arrive unchanged.
-    - A synchronized data extension gets no retention badge: it has no retention policy, the synchronization decides what stays.
+    - A synchronized data extension gets no retention box: it has no retention policy, the synchronization decides what stays.
 - **Read only:** the data extension is read once when you open it, through Marketing Cloud's own page. Nothing is changed.
 - **Thanks to** Nobuyuki Watanabe, whose [SFMC Tips](https://medium.com/@marketingcloudtips) describe how retention and synchronized data extensions behave.
-- **Tried on a real account:** the box in Contact Builder and in Email Studio, and the badge in Email Studio. The badge in Contact Builder is not tried yet.
+- **Tried on a real account:** the box in Contact Builder and in Email Studio, and the retention box in Email Studio, including **Edit**.
 - **Always on:** there is no option for it.
 
 ### Options

@@ -45,8 +45,28 @@
         - None of your account's values go along.
     - **Read only, nothing kept:** the rules are read when the panel opens and are gone when it closes.
     - **What it relies on:** an address of Marketing Cloud's own server that its apps use but Salesforce has not documented. It may change without notice.
-    - **Tried on a real account:** the entry, all 375 rules of a business unit, search, filters and details. Not tried yet: whether rules differ between business units, and what a user without administrator roles sees.
+    - **Tried on a real account:** the entry, all 375 rules of a business unit, search, filters and details, and the comparison of all business units. Not tried yet: what a user without administrator roles sees.
     - The extension runs two more scripts and one more stylesheet on the Marketing Cloud page (`https://mc.<stack>.exacttarget.com/cloud/`), where it ran already. It needs no new permission.
+- **Transactional emails in the panel, to look at only**: the panel **Transactional Messages** has a fourth tab, **Email**, next to SMS, Push and OTT.
+    - **The list and the details** of every transactional email of the business unit, like on the other tabs: name, key, status, dates, and every field of one message.
+    - **Links:** the details open the email's content in Content Builder, its data extension in Contact Builder and the folder of its list in Email Studio.
+    - **Read only:** no **New**, no change and no delete on this tab. Transactional emails belong to a transactional send journey in Journey Builder; a change made outside it could break that journey. A note on the tab says so and points there.
+    - **Rights:** a user who may not read them gets the same clear message as on the other tabs.
+    - **Tried on a real account:** the list, the details and the three links.
+- **Retention on an open data extension**: Marketing Cloud shows a data extension's retention only deep in its properties. A badge on the open data extension, in Contact Builder and in Email Studio, now says it in plain words.
+    - **What it says:** for example "Retention: rows older than 30 days are deleted for good", "all rows are deleted for good" on a date, "this data extension is deleted with all rows", or "No retention: rows stay until someone deletes them".
+    - **Point at it** for the reason: what a retention policy deletes cannot be restored, not from the Recycle Bin and not by Salesforce Support.
+    - **Where:** in Contact Builder in the data extension's retention section, and in Email Studio inside its grey properties card, above **External Key**.
+    - **Not on synchronized data extensions:** they have no retention policy; the synchronization decides what stays.
+    - **Tried on a real account:** in Email Studio, with and without retention. Not tried yet in Contact Builder, which did not load on the test account.
+- **Synchronized data extensions explained**: on a data extension synchronized from Salesforce through Marketing Cloud Connect, a box tells three facts Marketing Cloud does not show there.
+    - Contact, Lead and User records count as contacts from their first synchronization on.
+    - One object cannot be unsynchronized by itself: only disconnecting Marketing Cloud Connect removes synchronized data extensions, and then all of them.
+    - Date/time values arrive in US Central time; date-only values arrive unchanged.
+    - **Where:** in Contact Builder right below the data extension's type, and in Email Studio inside its grey properties card, above **External Key**.
+    - **Tried on a real account:** in Contact Builder and in Email Studio, without changing anything.
+- **Thanks to** Nobuyuki Watanabe, whose [SFMC Tips](https://medium.com/@marketingcloudtips) describe how retention and synchronized data extensions behave.
+- Both run on Contact Builder and Email Studio, where the extension ran already, and read the data extension through Marketing Cloud's own page. They need no new permission.
 
 ### Changed
 
@@ -59,6 +79,7 @@
     - **A business rule that is not set** (error 20001) is told as such, not as missing rights.
     - **Lists in a form** that are refused for your rights say so in the field.
     - **Not tried with a user without these rights:** built from Salesforce's documentation.
+- **Transactional messages: IDs in grey.** In the details of a message, on every tab, the ID is shown in grey, since you rarely need it; name and key stay in front.
 
 ### Fixed
 

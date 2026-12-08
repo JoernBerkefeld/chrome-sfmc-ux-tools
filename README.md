@@ -18,7 +18,7 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **Tidy code with one click:** the **{ }** button or **Shift+Alt+F**, and **Ctrl+S** saves.
 - **Readable keys instead of random ones:** new automations, activities, data extensions, journeys, API events, sender profiles, send classifications, file locations, roles and users get a key made from their name, such as `Welcome_series`.
 - **No more "New Journey - 18 November…":** Journey Builder asks you for a real name before a new journey is saved.
-- **Transactional SMS, push and OTT messages in a list:** a new entry in the Mobile Studio menu shows them, and lets you create, change and delete them. Marketing Cloud itself has no place for this.
+- **Transactional SMS, push and OTT messages in a list:** a new entry in the Mobile Studio menu shows them, and lets you create, change and delete them. Transactional emails are there too, to look at only. Marketing Cloud itself has no place for this.
 - **The Audit Trail on screen:** a new entry **Audit Trail** in your user menu, below **Setup**, lists what was changed in the account and who signed in. Marketing Cloud records this but has no screen for it.
 - **Business rules on screen:** a new entry **Business Rules** in your user menu lists the switches and limits of your account, such as which features are on, in plain words. Marketing Cloud has no screen for them.
 - **Delete in Mobile Studio:** MobileConnect and MobilePush get what they lack, a way to delete one message or many, after a question that names each of them.
@@ -28,6 +28,7 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **A wider menu in Email Studio:** drag the right edge of the folder menu to make it wider or narrower. The width is remembered, and hiding the menu got a clearer button.
 - **Jump between the data extensions of a folder:** in Email Studio, click the name of an open data extension in the path above it to list the others of its folder. Pick one and it opens.
 - **The right folder when you copy a data extension:** in Email Studio, the **Copy** dialog of an open data extension or list starts with the folder of the original selected.
+- **Retention and synchronization explained:** an open data extension says in plain words what its retention deletes for good, and a synchronized one what Marketing Cloud Connect means for it.
 - **Search data extension records on every field:** in Contact Builder, the search above the records of a data extension works on any field, also when the data extension has no primary key.
 - **Small fixes for everyday annoyances:** select all scopes of an installed package, and a pasted name or key that Marketing Cloud would ignore is used.
 - **Marketing Cloud Next:** the same help for AMPscript and for Handlebars in the content editor.
@@ -60,6 +61,7 @@ Every section below starts with the platforms it works on: [![Engagement](images
 - **Email Studio**: the page that creates a triggered send, for readable keys.
 - **Email Studio**: the menu on the left, for [a wider menu](#a-wider-menu-in-email-studio).
 - **Email Studio**: an open data extension, for [the other data extensions of its folder](#jump-between-the-data-extensions-of-a-folder).
+- **Contact Builder and Email Studio**: an open data extension, for [its retention and synchronization](#retention-and-synchronization-of-a-data-extension).
 - **Journey Builder**: new journeys and their API events, for readable keys and for [a real name before saving](#journey-builder-a-real-name-before-saving).
 - **Setup**: the pages for a new sender profile, send classification, delivery profile, file location, role or user, for readable keys.
 - **Read-only editors**, such as the summary step of an activity, get colours, explanations and underlines, but no suggestions and no fixes.
@@ -404,13 +406,13 @@ When you add or edit an API integration under **Setup → Platform Tools → App
 
 ![The panel Transactional Messages on its SMS tab: six made-up messages with name, key, status, code, keyword and dates, a search box and the list "All (6)" to show one status only](images/panel-list.png)
 
-Marketing Cloud can send transactional SMS, push and OTT messages (OTT covers WhatsApp and similar channels). They are set up through the API only: no app of Marketing Cloud shows which ones exist. The extension adds a place to see, create, change and delete them.
+Marketing Cloud can send transactional SMS, push and OTT messages (OTT covers WhatsApp and similar channels). They are set up through the API only: no app of Marketing Cloud shows which ones exist. The extension adds a place to see, create, change and delete them. Transactional emails can be seen there as well, but not changed (see [the Email tab](#the-email-tab-read-only)).
 
 The folder names of contents, the texts of a push content, the list for personalization and saving custom keys were seen answering on a real account. They were tried with the same requests the panel sends, not by clicking through the panel itself.
 
 - **Closing the panel:** only the **×** in its corner closes it. **Esc** closes an open list or box inside the panel, but never the panel itself, so that nothing typed is lost by accident.
 - **A new entry in the menu:** point at **Mobile Studio** at the top of Marketing Cloud. Below MobileConnect, MobilePush and GroupConnect you find **Transactional Messages**. The small icon behind it is this extension's, to show who added the entry.
-- **A list per channel:** the panel that opens has the tabs **SMS**, **Push** and **OTT**. Each lists the messages of the business unit you are in.
+- **A list per channel:** the panel that opens has the tabs **SMS**, **Push**, **OTT** and **Email**. Each lists the messages of the business unit you are in.
     - **Columns:** name, key, status, and the dates a message was created and last changed, in your local date and time. SMS also shows **Code** and **Keyword**, push shows **App** and **Content** by their names.
     - **Search:** type into the search box to filter by name, key and the channel columns.
     - **Show by status:** the list next to the search box shows only the messages of one status.
@@ -589,6 +591,20 @@ The folder names of contents, the texts of a push content, the list for personal
 - **Always marked as ours:** the panel shows the icon and **SFMC UX Tools** at its top, so nobody takes it for a part of Marketing Cloud.
 - **OTT is untested:** it was built from Salesforce's documentation, because we have no account with WhatsApp or a similar channel. If you have one, please tell us whether it works, in the [issues on GitHub](https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues). The tab says so too.
 
+#### The Email tab: read only
+
+Transactional emails belong to a transactional send journey in Journey Builder. A change made outside that journey could break it, so the **Email** tab only shows them.
+
+- **The list and the details** work as on the other tabs: name, key, status, dates, search, sorting, pages, and every field of one message.
+- **Links in the details:**
+    - **Open in Content Builder** opens the email's content.
+    - **Open in Contact Builder** opens the data extension it sends to.
+    - **Open its folder in Email Studio** opens the folder of its list.
+- **No New, no change, no delete:** the tab has none of these buttons, and the extension never sends a change for a transactional email.
+- **A note on the tab** says where to manage them: Journey Builder, in their transactional send journey.
+- **The ID in grey:** in the details of every tab, the ID is shown in grey, since only the API needs it.
+- **Tried on a real account:** the list, the details and the three links.
+
 ### Audit Trail: changes and sign-ins
 
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
@@ -703,7 +719,7 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
 - **A clear message instead of an empty table:**
     - **When Marketing Cloud refuses** to hand out the rules to your user, the panel says so. Which role this needs is not documented; it is likely one of the administrator roles. After a role was added, log out of Marketing Cloud and in again.
     - **When Marketing Cloud does not answer**, it asks whether you are still logged in.
-- **Tried on a real account:** the entry in the user menu, the table of all 375 rules of a business unit, the search, every filter, the details and **← Back to the list**. Not tried yet: whether the rules differ between business units of one account, and what a user without administrator roles sees.
+- **Tried on a real account:** the entry in the user menu, the table of all 375 rules of a business unit, the search, every filter, the details and **← Back to the list**. The comparison of all business units was tried too. Not tried yet: what a user without administrator roles sees.
 - **Always marked as ours:** the panel shows the icon and **SFMC UX Tools** at its top.
 
 ### Delete in Mobile Studio
@@ -1026,6 +1042,31 @@ In Email Studio, the **Copy** dialog of an open data extension asks for a locati
 - **Limits:**
     - Folders are found by their name. If the path and the tree do not fit, nothing is selected, as without the extension.
     - A data extension directly in **Shared Items** gets no folder, because that folder cannot be selected.
+- **Always on:** there is no option for it.
+
+### Retention and synchronization of a data extension
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+Marketing Cloud hides two things about a data extension that matter before you rely on its rows: what its retention policy deletes, and what it means that a data extension is synchronized from Salesforce. The extension says both on the open data extension.
+
+- **Where:** open a data extension in Contact Builder or in Email Studio.
+    - **Contact Builder:** the retention badge is in the data extension's retention section, the box for synchronized data extensions right below its type.
+    - **Email Studio:** both are inside the grey card of its properties, above **External Key**.
+- **The retention badge** says in plain words what happens to the rows, for example:
+    - "Retention: rows older than 30 days are deleted for good"
+    - "Retention: all rows are deleted for good" on a date
+    - "Retention: this data extension is deleted with all rows" on a date
+    - "No retention: rows stay until someone deletes them"
+    - **Point at it** for the reason: what a retention policy deletes cannot be restored, not from the Recycle Bin and not by Salesforce Support.
+- **The box on a synchronized data extension** (Marketing Cloud Connect) tells three facts:
+    - Contact, Lead and User records count as contacts from their first synchronization on.
+    - One object cannot be unsynchronized by itself. Only disconnecting Marketing Cloud Connect removes synchronized data extensions, and then it removes all of them.
+    - Date/time values arrive in US Central time; date-only values arrive unchanged.
+    - A synchronized data extension gets no retention badge: it has no retention policy, the synchronization decides what stays.
+- **Read only:** the data extension is read once when you open it, through Marketing Cloud's own page. Nothing is changed.
+- **Thanks to** Nobuyuki Watanabe, whose [SFMC Tips](https://medium.com/@marketingcloudtips) describe how retention and synchronized data extensions behave.
+- **Tried on a real account:** the box in Contact Builder and in Email Studio, and the badge in Email Studio. The badge in Contact Builder is not tried yet.
 - **Always on:** there is no option for it.
 
 ### Options

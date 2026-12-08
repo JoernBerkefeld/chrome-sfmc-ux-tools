@@ -1008,7 +1008,7 @@ Contact Builder keeps the view of a data extension. Opened again, it shows the r
 - **Where:** Contact Builder → **Data Extensions** → open a data extension.
 - **The count on Properties is read again** whenever you open a data extension, from the list or from another data extension. Switching between **Properties** and **Records** does not read it again.
 - **A small Reload button** (↻) on the **Records** tab, right after **Clear Record**. It has Contact Builder read the rows again, keeping your search and page, and reads the count again too. The page is not loaded again.
-- **Still old after a reload?** Right after rows were added, Marketing Cloud's server can answer with the rows and the count from a moment before. Click **Reload** again a little later.
+- **Still old?** Click **Reload** again a moment later.
 - **How it works:** the rows are read by Contact Builder's own request. The count is read from Marketing Cloud's documented REST API, through Contact Builder's own page, and written into the view once that view shows the data extension. Nothing is changed in Marketing Cloud.
 - **Option:** **Record count in Contact Builder** on the options page. On (default), the count is read whenever a data extension is opened. Off, only the **Reload** button reads it.
 

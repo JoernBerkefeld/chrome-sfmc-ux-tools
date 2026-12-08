@@ -1,17 +1,14 @@
 /*
  * SFMC UX Tools — the rules behind the facts shown on an open data extension: what its retention
- * policy does, whether it is synchronized from Salesforce, and the texts for both and for the
- * Clear Data dialog. de-info.js shows them in Contact Builder and Email Studio, and
+ * policy does, whether it is synchronized from Salesforce, and the texts for both. de-info.js shows them in Contact Builder and Email Studio, and
  * email-studio-de-switcher-shell.js reads them for Email Studio.
  *
  * Nothing here touches a page. The reading takes a function that asks Marketing Cloud's
  * documented REST API (data/v1/customobjects) through the page, so that each app passes its own.
  *
- * The facts about restoring were found by Nobuyuki Watanabe (SFMC Tips #216, "Restoration of
- * Records Cleared from a Data Extension"; #206, "Summary of Data Retention Policy for Data
- * Extensions"; #67, "Common Pitfalls in Marketing Cloud Connect",
- * https://medium.com/@marketingcloudtips): cleared rows come back only as a new data extension
- * from the Recycle Bin within 30 days; rows deleted by a retention policy cannot be restored.
+ * The facts were found by Nobuyuki Watanabe (SFMC Tips #206, "Summary of Data Retention Policy for
+ * Data Extensions"; #67, "Common Pitfalls in Marketing Cloud Connect",
+ * https://medium.com/@marketingcloudtips): rows deleted by a retention policy cannot be restored.
  * What each combination of the retention fields means was read on a live account against
  * Contact Builder's own label for it.
  */
@@ -33,10 +30,6 @@
     const PAGE_SIZE = 50;
     const LOST =
         'What a retention policy deletes cannot be restored: not from the Recycle Bin, and not by Salesforce Support.';
-    const CLEARED =
-        `${MADE_BY}: cleared rows can be brought back within 30 days, but only as a new data ` +
-        'extension: Contact Builder › Data Extensions › Recycle Bin › Cleared Data. ' +
-        'Rows deleted by a retention policy, or one by one, cannot be brought back.';
     const SYNCHRONIZED_TITLE = 'Synchronized from Salesforce (Marketing Cloud Connect)';
     const SYNCHRONIZED_FACTS = [
         'Contact, Lead and User records count as contacts from their first synchronization on.',
@@ -236,7 +229,6 @@
 
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
     globalThis.sfmcUxToolsDeInfo = {
-        CLEARED,
         SYNCHRONIZED_FACTS,
         SYNCHRONIZED_TITLE,
         describe,

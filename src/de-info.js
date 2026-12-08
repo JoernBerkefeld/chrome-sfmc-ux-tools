@@ -6,8 +6,6 @@
  *   restored; its mouse-over explains it.
  * - On a data extension synchronized from Salesforce (Marketing Cloud Connect), a box tells three
  *   facts about such data extensions.
- * - The dialog that clears all rows of a data extension gets one line: cleared rows come back
- *   only as a new data extension, from the Recycle Bin within 30 days.
  *
  * Contact Builder: the open data extension is in the frame's address; the script reads it from
  * Marketing Cloud's documented REST API through Contact Builder's own route to it. Email Studio:
@@ -15,7 +13,7 @@
  * data extension through background.js (email-studio-de-switcher-shell.js). It reads each data
  * extension once per opening of the page and changes nothing in Marketing Cloud.
  *
- * What clearing and retention do was found by Nobuyuki Watanabe (SFMC Tips #216 and #206,
+ * What retention does was found by Nobuyuki Watanabe (SFMC Tips #206,
  * https://medium.com/@marketingcloudtips), and the three facts of the box come from Salesforce
  * Help and his SFMC Tips #67.
  */
@@ -39,35 +37,28 @@
     // where Contact Builder shows the type and the retention of a data extension
     const CONTACT_TYPE = '[data-testid="de-details-type-row"]';
     const CONTACT_RETENTION = '#manage-data-retention-section';
-    // its dialog to clear the rows, which its button to clear all and its button to delete the
-    // chosen rows both open
-    const CONTACT_CLEAR_ALL = 'button.clear-records';
-    const CONTACT_CLEAR_CHOSEN = 'button.clear-record';
-    const CONTACT_DIALOG = '.change-warning .warningNotice';
     // Email Studio: what it tells of the view, and what it asks the page
     const OPEN_DE = new RegExp(`^de-pages/de/(${DE_ID})$`);
     const NO_VIEW = new Set(['none', 'cleared']);
     const INFO_MESSAGE = 'sfmc-ux-tools:de-info:read';
-    // where Email Studio shows an open data extension, and its dialog to clear its rows
-    const EMAIL_HEAD = '#carbon-legacy-dynamic .op-head';
-    const EMAIL_CLEAR = '#de-data-grid-clear';
-    const EMAIL_DIALOG = '#carbonModal.in #carb-delete';
+    // where Email Studio shows an open data extension: the head of its view (the newest one when an
+    // older view is still there, as email-studio-de-switcher.js finds it), and in the content below
+    // it the gray card of its properties, which starts with the external key; the other parts of the
+    // view lie over each other, seen live
+    const EMAIL_HEAD = '.op-head';
+    const EMAIL_CARD =
+        ':scope > .op-content #op-content-properties .op-content-left > .op-list-info';
     // what this script adds
     const MARK = 'sfmc-ux-tools-de-info';
     const BADGE = `${MARK}-badge`;
     const BOX = `${MARK}-box`;
     const HOLDER = `${MARK}-holder`;
-    const LINE = `${MARK}-cleared`;
     const ICON = `${MARK}-icon`;
 
     // what was read, by the id of the data extension in small letters: a promise of the answer
     const read = new Map();
     let current;
     let info;
-    // the button that opened the dialog to clear rows: 'all' when it clears all of them; and
-    // whether that dialog was seen, so that its closing ends it
-    let clearing;
-    let isDialogSeen = false;
 
     /**
      * Makes the extension's icon, which says what the extension added here.
@@ -210,8 +201,9 @@
      * Shows or takes away the badge and the box for what is open.
      */
     function showInfo() {
-        const retention = info?.retention;
         const isSynced = rule.isSynchronized(info?.type);
+        // a synchronized data extension has no retention policy: the synchronization keeps its rows
+        const retention = isSynced ? undefined : info?.retention;
         if (isContact) {
             keep(
                 document.querySelector(CONTACT_RETENTION),
@@ -228,19 +220,20 @@
             );
             return;
         }
-        const head = document.querySelector(EMAIL_HEAD);
+        const head = [...document.querySelectorAll(EMAIL_HEAD)].at(-1);
+        const card = head?.parentElement?.querySelector(EMAIL_CARD) ?? null;
         const hasInfo = Boolean(retention) || isSynced;
         keep(
-            head?.parentElement ?? null,
+            card,
             HOLDER,
-            hasInfo && head
+            hasInfo
                 ? () => {
                       const holder = document.createElement('div');
                       holder.className = HOLDER;
                       return holder;
                   }
                 : undefined,
-            (_, made) => head.after(made),
+            (place, made) => place.prepend(made),
         );
         const holder = document.querySelector(`.${HOLDER}`);
         keep(holder, BADGE, retention && (() => buildBadge(retention)), (place, made) =>
@@ -250,57 +243,12 @@
     }
 
     /**
-     * Adds the line about restoring cleared rows to the dialog that clears all rows, and takes it
-     * away from any other dialog.
-     */
-    function showCleared() {
-        const dialog = document.querySelector(isContact ? CONTACT_DIALOG : EMAIL_DIALOG);
-        if (dialog) {
-            isDialogSeen = true;
-        } else if (isDialogSeen) {
-            // the dialog was closed: the next one is opened by its own button
-            isDialogSeen = false;
-            clearing = undefined;
-        }
-        keep(
-            dialog,
-            LINE,
-            clearing === 'all'
-                ? () => {
-                      const line = document.createElement('p');
-                      line.className = LINE;
-                      line.append(icon(), rule.CLEARED);
-                      return line;
-                  }
-                : undefined,
-            (place, made) => place.append(made),
-        );
-    }
-
-    /**
      * Brings what this script shows in line with the page.
      */
     function sync() {
         observer.disconnect();
         showInfo();
-        showCleared();
         watch();
-    }
-
-    /**
-     * Notes which button opened the next dialog to clear rows.
-     *
-     * @param {Event} event a click somewhere on the page
-     */
-    function onClick(event) {
-        if (!(event.target instanceof Element)) {
-            return;
-        }
-        if (event.target.closest(isContact ? CONTACT_CLEAR_ALL : EMAIL_CLEAR)) {
-            clearing = 'all';
-        } else if (isContact && event.target.closest(CONTACT_CLEAR_CHOSEN)) {
-            clearing = 'chosen';
-        }
     }
 
     /**
@@ -315,8 +263,6 @@
         }
         current = id;
         info = undefined;
-        clearing = undefined;
-        isDialogSeen = false;
         sync();
         if (!id) {
             return;
@@ -345,7 +291,6 @@
         }
     }
 
-    document.addEventListener('click', onClick, { capture: true });
     if (isContact) {
         const route = () => open(CONTACT_ROUTE.exec(location.hash)?.[1]);
         addEventListener('hashchange', route);

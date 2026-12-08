@@ -91,9 +91,7 @@ async function unreachable() {
  * @returns {boolean} true when it shows nothing
  */
 const isShowingNothing = (document) =>
-    ['badge', 'box', 'holder', 'cleared'].every(
-        (name) => document.querySelector(`.${MARK}-${name}`) === null,
-    );
+    ['badge', 'box', 'holder'].every((name) => document.querySelector(`.${MARK}-${name}`) === null);
 
 test('the retention is read as Contact Builder labels it', () => {
     const { retentionOf } = rules();
@@ -201,12 +199,7 @@ const CONTACT_PROPERTIES =
     '<div class="col-sm-12"><div class="row margin-sm-bottom" data-testid="de-details-type-row">' +
     '<span id="type" data-testid="de-details-type">Standard</span></div>' +
     '<div class="row margin-sm-bottom"><div id="manage-control-policy-section"></div>' +
-    '<div id="manage-data-retention-section" class="col-sm-6 manage-data-retention-section"></div></div></div>' +
-    '<div class="repeater"><button class="btn clear-records">Clear Records</button>' +
-    '<button class="btn clear-record">Delete</button></div>';
-const CONTACT_DIALOG =
-    '<div class="modal"><div class="change-warning"><div class="change-warning-content">' +
-    '<div class="warningNotice"><p>Clearing records</p></div></div></div></div>';
+    '<div id="manage-data-retention-section" class="col-sm-6 manage-data-retention-section"></div></div></div>';
 
 /**
  * Runs the scripts in Contact Builder's frame, with a stand-in for its API.
@@ -244,16 +237,25 @@ const synced = {
     [page(1)]: { count: 1, items: [{ id: ID, partnerApiObjectTypeId: 911 }] },
 };
 
-test('Contact Builder: the badge goes into the retention section and the box after the type', async () => {
+test('Contact Builder: a synchronized data extension gets the box after the type, and no badge', async () => {
     const { document, fetched } = await contactBuilder(synced);
+    const box = document.querySelector('[data-testid="de-details-type-row"]').nextElementSibling;
+    assert.ok(box.classList.contains(`${MARK}-box`));
+    assert.equal(box.querySelectorAll('li').length, 3);
+    assert.equal(document.querySelector(`.${MARK}-badge`), null);
+    assert.equal(fetched.length, 2);
+});
+
+test('Contact Builder: the badge goes into the retention section', async () => {
+    const { document } = await contactBuilder({
+        [ID]: { id: ID, categoryId: FOLDER, dataRetentionProperties: ALL_RECORDS },
+        [page(1)]: { count: 1, items: [{ id: ID, partnerApiObjectTypeId: 310 }] },
+    });
     const badge = document.querySelector(`#manage-data-retention-section .${MARK}-badge`);
     assert.match(badge.textContent, /^Retention: all rows are deleted for good on /);
     assert.match(badge.title, /cannot be restored/);
     assert.equal(badge.dataset.kind, 'all');
-    const box = document.querySelector('[data-testid="de-details-type-row"]').nextElementSibling;
-    assert.ok(box.classList.contains(`${MARK}-box`));
-    assert.equal(box.querySelectorAll('li').length, 3);
-    assert.equal(fetched.length, 2);
+    assert.equal(document.querySelector(`.${MARK}-box`), null);
 });
 
 test('Contact Builder: a data extension of another type gets the badge only', async () => {
@@ -274,43 +276,21 @@ test('Contact Builder: nothing is read or shown away from a data extension', asy
     assert.ok(isShowingNothing(document));
 });
 
-test('Contact Builder: the dialog gets the line about restoring when it clears all rows, not when it deletes chosen ones', async () => {
-    const { document } = await contactBuilder(synced);
-    const open = async (button) => {
-        document.querySelector(button).click();
-        document.body.insertAdjacentHTML('beforeend', CONTACT_DIALOG);
-        await tick();
-        return document.querySelector('.warningNotice');
-    };
-    const close = async () => {
-        document.querySelector('.modal').remove();
-        await tick();
-    };
-    const line = await open('button.clear-records');
-    assert.match(line.querySelector(`.${MARK}-cleared`).textContent, /within 30 days/);
-    assert.match(line.textContent, /only as a new data extension/);
-    await close();
-    assert.equal((await open('button.clear-record')).querySelector(`.${MARK}-cleared`), null);
-    await close();
-    // a dialog that no button of the rows opened
-    document.body.insertAdjacentHTML('beforeend', CONTACT_DIALOG);
-    await tick();
-    assert.equal(document.querySelector(`.${MARK}-cleared`), null);
-});
-
 const EMAIL_VIEW =
     '<div id="carbon-legacy-dynamic"><div class="de-wrap" id="op-wrap"><div class="op-head">head</div>' +
-    '<div class="content"><button id="de-data-grid-clear">Clear Data</button></div></div></div>' +
-    '<div id="carbonModal" class="modal hide"><div id="carbon-modal-content"></div></div>';
+    '<div class="op-content de-content"><div id="op-content-properties"><div class="op-content-left">' +
+    '<div class="op-list-info" id="op-list-con"><label>External Key</label></div></div></div>' +
+    '</div></div></div>';
 
 /**
  * Runs the scripts in Email Studio's frame, with a stand-in for the background script.
  *
  * @param {(message: object) => unknown} answer what the background script answers
+ * @param {string} [view] the frame's page
  * @returns {{window: Window, document: Document, asked: object[], tell: (text: string) => Promise.<void>}} the frame, what it asked, and a way to tell it the view
  */
-function emailStudio(answer) {
-    const { window } = new JSDOM(`<!doctype html><body>${EMAIL_VIEW}</body>`, {
+function emailStudio(answer, view = EMAIL_VIEW) {
+    const { window } = new JSDOM(`<!doctype html><body>${view}</body>`, {
         runScripts: 'outside-only',
         url: 'https://members.s7.exacttarget.com/C12/Default.aspx#Subscribers',
     });
@@ -336,20 +316,21 @@ function emailStudio(answer) {
 
 test('Email Studio: the badge and the box follow the open data extension', async () => {
     const answers = {
-        [ID]: { retention: { kind: 'rows', length: 30, unit: 3 }, type: 911 },
-        [OTHER]: { retention: { kind: 'none' }, type: 310 },
+        [ID]: { retention: { kind: 'none' }, type: 911 },
+        [OTHER]: { retention: { kind: 'rows', length: 30, unit: 3 }, type: 310 },
     };
     const { document, asked, tell } = emailStudio((message) => answers[message.id]);
     await tell(`de-pages/de/${ID}`);
-    const holder = document.querySelector('.op-head').nextElementSibling;
+    const holder = document.querySelector('.op-list-info').firstElementChild;
     assert.ok(holder.classList.contains(`${MARK}-holder`));
+    assert.ok(holder.querySelector(`.${MARK}-box`));
+    // a synchronized data extension has no retention policy
+    assert.equal(holder.querySelector(`.${MARK}-badge`), null);
+    await tell(`de-pages/de/${OTHER}`);
     assert.equal(
-        holder.querySelector(`.${MARK}-badge`).textContent,
+        document.querySelector(`.${MARK}-badge`).textContent,
         'Retention: rows older than 30 days are deleted for good',
     );
-    assert.ok(holder.querySelector(`.${MARK}-box`));
-    await tell(`de-pages/de/${OTHER}`);
-    assert.equal(document.querySelectorAll(`.${MARK}-badge`).length, 1);
     assert.equal(document.querySelector(`.${MARK}-box`), null);
     await tell('none');
     assert.ok(isShowingNothing(document));
@@ -361,6 +342,19 @@ test('Email Studio: the badge and the box follow the open data extension', async
     ]);
 });
 
+test('Email Studio: the box goes to the newest view, wherever it is drawn', async () => {
+    const { document, tell } = emailStudio(
+        () => ({ retention: { kind: 'none' }, type: 911 }),
+        '<div id="old-view"><div class="op-head">old</div><div class="op-content"><div id="op-content-properties">' +
+            '<div class="op-content-left"><div class="op-list-info">old</div></div></div></div></div>' +
+            EMAIL_VIEW.replace('carbon-legacy-dynamic', 'carbon-dynamic'),
+    );
+    await tell(`de-pages/de/${ID}`);
+    const [old, card] = document.querySelectorAll('.op-list-info');
+    assert.equal(old.querySelector(`.${MARK}-holder`), null);
+    assert.ok(card.firstElementChild.querySelector(`.${MARK}-box`));
+});
+
 test('Email Studio: a failed read shows nothing and is tried again at the next opening', async () => {
     const { document, asked, tell } = emailStudio(() => ({ isFailed: true }));
     await tell(`de-pages/de/${ID}`);
@@ -368,34 +362,6 @@ test('Email Studio: a failed read shows nothing and is tried again at the next o
     await tell('none');
     await tell(`de-pages/de/${ID}`);
     assert.equal(asked.length, 2);
-});
-
-test('Email Studio: the Clear Data dialog gets the line, and a later dialog does not', async () => {
-    const { document, tell } = emailStudio(() => ({ retention: { kind: 'none' }, type: 310 }));
-    await tell(`de-pages/de/${ID}`);
-    const modal = document.querySelector('#carbonModal');
-    const content = document.querySelector('#carbon-modal-content');
-    const show = async (html) => {
-        content.innerHTML = html;
-        modal.classList.add('in');
-        await tick();
-    };
-    const hide = async () => {
-        modal.classList.remove('in');
-        await tick();
-    };
-    document.querySelector('#de-data-grid-clear').click();
-    await show(
-        '<div id="carb-delete"><div class="carb-trash-head">Clear all?</div><div class="carb-confirm-sub-head">This action cannot be undone.</div></div>',
-    );
-    assert.match(
-        document.querySelector(`#carb-delete .${MARK}-cleared`).textContent,
-        /Recycle Bin/,
-    );
-    await hide();
-    assert.equal(document.querySelector(`.${MARK}-cleared`), null);
-    await show('<div id="carb-delete"><div class="carb-trash-head">Delete?</div></div>');
-    assert.equal(document.querySelector(`.${MARK}-cleared`), null);
 });
 
 /**

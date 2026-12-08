@@ -1,9 +1,9 @@
 /*
  * SFMC UX Tools — demo page of the panel "Business Rules": answers the request the panel makes to
  * Marketing Cloud's API with made-up values, so that the built script runs on a plain page. No
- * request leaves the page. The rule names are those the extension has notes on; every value,
- * date and description below is invented for the pictures of the README and only follows the
- * shape of the API's answer.
+ * request leaves the page. The rule names are those the extension has notes on, and each
+ * description is Marketing Cloud's own text for that rule, as its API sends it. The values and
+ * dates are made up for the pictures of the README.
  */
 (() => {
     'use strict';
@@ -37,25 +37,25 @@
             'SFTPMaxUsers',
             1,
             1,
-            'Number of FTP users allowed.',
+            'Configure Maximum FTP users allowed per account',
             '2026-03-12T08:00:00Z',
-            '5',
-            '5',
+            '10',
+            '10',
         ),
         rule(
             'WrapHttpGetUrls',
             1,
-            1,
-            'Number of HTTPGet calls allowed in one email.',
+            0,
+            'Enables wrapping and tracking of links in HTTPGet content. Enter the maximum number of HTTPGet commands that are allowed in each email (normally 1). The maximum that is recommended for this setting is 100.  Greater than than adversely affect email send performance.',
             '2026-05-04T08:00:00Z',
-            '10',
             '5',
+            '',
         ),
         rule(
             'BUSINESS_UNIT_LIMIT',
             1,
-            1,
-            'Limits the number of business units.',
+            0,
+            'When "On", Quality value specifies the maximum number of business units allowed by an Enterprise 2.0 account. A Quality value of 0 indicates a single Enterprise 2.0 parent account with no business units. A Quality value > 0 denotes the upper limit of business units allowed. There is no limit on the number of Business Units if BR is off, or if on with empty quality value.',
             '2026-02-18T08:00:00Z',
             '25',
             '0',
@@ -63,15 +63,15 @@
         rule(
             'ForwardToAFriend',
             2,
-            1,
-            'Lets subscribers forward an email to a friend.',
+            0,
+            'Enables the forward to a friend feature for HTML Paste. Specify a value of 2 for enhanced functionality (Subs04 only).',
             '2025-11-02T08:00:00Z',
         ),
         rule(
             'LIBRARY_UPLOAD_METHOD',
             2,
-            0,
-            'Where uploaded files are stored.',
+            2,
+            'The data field for this BR determines where an uploaded image or document will be stored.',
             '2026-07-21T08:00:00Z',
         ),
     ];

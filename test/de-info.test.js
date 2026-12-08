@@ -91,7 +91,7 @@ async function unreachable() {
  * @returns {boolean} true when it shows nothing
  */
 const isShowingNothing = (document) =>
-    ['badge', 'box', 'holder'].every((name) => document.querySelector(`.${MARK}-${name}`) === null);
+    ['box', 'section'].every((name) => document.querySelector(`.${MARK}-${name}`) === null);
 
 test('the retention is read as Contact Builder labels it', () => {
     const { retentionOf } = rules();
@@ -122,33 +122,35 @@ test('the retention is read as Contact Builder labels it', () => {
     }
 });
 
-test('the badge says what is deleted and when, and that it cannot be restored', () => {
-    const { describe, retentionOf } = rules();
-    const rows = describe(retentionOf(INDIVIDUAL_RECORDS), 'en-US');
-    assert.equal(rows.text, 'Retention: rows older than 30 days are deleted for good');
-    assert.match(rows.title, /^SFMC UX Tools: /);
+test('the retention is written with the labels of Contact Builder, and why it was added', () => {
+    const { retentionRows, retentionOf } = rules();
+    const rows = retentionRows(retentionOf(INDIVIDUAL_RECORDS), 'en-US');
+    assert.deepEqual(plain(rows.rows), [
+        ['Delete Data', 'Individual Records'],
+        ['Retention Period', '30 days'],
+    ]);
+    assert.match(rows.title, /^SFMC UX Tools: added this section/);
     assert.match(rows.title, /cannot be restored/);
-    assert.equal(
-        describe(retentionOf(ALL_RECORDS), 'en-US').text,
-        'Retention: all rows are deleted for good on Jun 6, 2027',
-    );
-    assert.equal(
-        describe(retentionOf(ALL_RECORDS_AND_DE), 'en-US').text,
-        'Retention: this data extension is deleted with all rows on Jun 6, 2027',
-    );
-    assert.equal(
-        describe({ kind: 'all', length: 1, unit: 6 }, 'en-US').text,
-        'Retention: all rows are deleted for good after 1 year',
-    );
-    assert.equal(describe({ kind: 'rows' }).text, 'Retention: old rows are deleted for good');
-    assert.equal(
-        describe({ kind: 'none' }).text,
-        'No retention: rows stay until someone deletes them',
-    );
-    assert.match(
-        describe({ kind: 'whole', until: '2027-06-06', isReset: true }, 'en-US').title,
-        /An import into this data extension starts the period again/,
-    );
+    const all = retentionOf(ALL_RECORDS);
+    assert.deepEqual(plain(retentionRows(all, 'en-US').rows), [
+        ['Delete Data', 'All records'],
+        ['Next Scheduled Deprecation', 'Jun 6, 2027'],
+    ]);
+    const whole = retentionOf(ALL_RECORDS_AND_DE);
+    assert.deepEqual(plain(retentionRows(whole, 'en-US').rows), [
+        ['Delete Data', 'All records and data extensions'],
+        ['Next Scheduled Deprecation', 'Jun 6, 2027'],
+    ]);
+    assert.deepEqual(plain(retentionRows({ kind: 'all', length: 1, unit: 6 }).rows), [
+        ['Delete Data', 'All records'],
+        ['Retention Period', '1 year'],
+    ]);
+    const none = retentionRows({ kind: 'none' });
+    assert.deepEqual(plain(none.rows), [['Delete Data', 'None']]);
+    assert.doesNotMatch(none.title, /cannot be restored/);
+    const reset = retentionRows({ kind: 'whole', until: '2027-06-06', isReset: true }, 'en-US');
+    assert.deepEqual(plain(reset.rows.at(-1)), ['Reset Period on Import', 'Yes']);
+    assert.match(reset.title, /An import into this data extension starts the period again/);
 });
 
 test('a synchronized data extension is told by its type only', () => {
@@ -237,37 +239,21 @@ const synced = {
     [page(1)]: { count: 1, items: [{ id: ID, partnerApiObjectTypeId: 911 }] },
 };
 
-test('Contact Builder: a synchronized data extension gets the box after the type, and no badge', async () => {
+test('Contact Builder: a synchronized data extension gets the box after the type, and nothing else', async () => {
     const { document, fetched } = await contactBuilder(synced);
     const box = document.querySelector('[data-testid="de-details-type-row"]').nextElementSibling;
     assert.ok(box.classList.contains(`${MARK}-box`));
     assert.equal(box.querySelectorAll('li').length, 3);
-    assert.equal(document.querySelector(`.${MARK}-badge`), null);
+    assert.equal(document.querySelector(`.${MARK}-section`), null);
     assert.equal(fetched.length, 2);
 });
 
-test('Contact Builder: the badge goes into the retention section', async () => {
+test('Contact Builder: a data extension with retention gets nothing, as Contact Builder shows it', async () => {
     const { document } = await contactBuilder({
         [ID]: { id: ID, categoryId: FOLDER, dataRetentionProperties: ALL_RECORDS },
         [page(1)]: { count: 1, items: [{ id: ID, partnerApiObjectTypeId: 310 }] },
     });
-    const badge = document.querySelector(`#manage-data-retention-section .${MARK}-badge`);
-    assert.match(badge.textContent, /^Retention: all rows are deleted for good on /);
-    assert.match(badge.title, /cannot be restored/);
-    assert.equal(badge.dataset.kind, 'all');
-    assert.equal(document.querySelector(`.${MARK}-box`), null);
-});
-
-test('Contact Builder: a data extension of another type gets the badge only', async () => {
-    const { document } = await contactBuilder({
-        [ID]: { id: ID, categoryId: FOLDER, dataRetentionProperties: NONE },
-        [page(1)]: { count: 1, items: [{ id: ID, partnerApiObjectTypeId: 310 }] },
-    });
-    assert.equal(
-        document.querySelector(`.${MARK}-badge`).textContent,
-        'No retention: rows stay until someone deletes them',
-    );
-    assert.equal(document.querySelector(`.${MARK}-box`), null);
+    assert.ok(isShowingNothing(document));
 });
 
 test('Contact Builder: nothing is read or shown away from a data extension', async () => {
@@ -277,7 +263,8 @@ test('Contact Builder: nothing is read or shown away from a data extension', asy
 });
 
 const EMAIL_VIEW =
-    '<div id="carbon-legacy-dynamic"><div class="de-wrap" id="op-wrap"><div class="op-head">head</div>' +
+    '<div id="carbon-legacy-dynamic"><div class="de-wrap" id="op-wrap"><div class="op-head">' +
+    '<div id="op-head-manage-send"><button class="btn de-manage-policies">Manage Policies</button></div></div>' +
     '<div class="op-content de-content"><div id="op-content-properties"><div class="op-content-left">' +
     '<div class="op-list-info" id="op-list-con"><label>External Key</label></div></div></div>' +
     '</div></div></div>';
@@ -314,22 +301,31 @@ function emailStudio(answer, view = EMAIL_VIEW) {
     return { window, document: window.document, asked, tell };
 }
 
-test('Email Studio: the badge and the box follow the open data extension', async () => {
+test('Email Studio: the box and the retention section follow the open data extension', async () => {
     const answers = {
         [ID]: { retention: { kind: 'none' }, type: 911 },
         [OTHER]: { retention: { kind: 'rows', length: 30, unit: 3 }, type: 310 },
     };
     const { document, asked, tell } = emailStudio((message) => answers[message.id]);
     await tell(`de-pages/de/${ID}`);
-    const holder = document.querySelector('.op-list-info').firstElementChild;
-    assert.ok(holder.classList.contains(`${MARK}-holder`));
-    assert.ok(holder.querySelector(`.${MARK}-box`));
+    const card = document.querySelector('.op-list-info');
+    assert.ok(card.firstElementChild.classList.contains(`${MARK}-box`));
     // a synchronized data extension has no retention policy
-    assert.equal(holder.querySelector(`.${MARK}-badge`), null);
+    assert.equal(card.querySelector(`.${MARK}-section`), null);
     await tell(`de-pages/de/${OTHER}`);
-    assert.equal(
-        document.querySelector(`.${MARK}-badge`).textContent,
-        'Retention: rows older than 30 days are deleted for good',
+    const section = card.lastElementChild;
+    assert.ok(section.classList.contains(`${MARK}-section`));
+    assert.ok(section.classList.contains('de-content-white-box'));
+    assert.equal(section.querySelector(`.${MARK}-section-title`).textContent, 'Data Retention');
+    assert.match(
+        section.querySelector(`.${MARK}-icon`).title,
+        /^SFMC UX Tools: added this section/,
+    );
+    assert.deepEqual(
+        [...section.querySelectorAll('.carb-box-head, .carb-box-text')].map(
+            (part) => part.textContent,
+        ),
+        ['Data Retention', 'Delete Data', 'Individual Records', 'Retention Period', '30 days'],
     );
     assert.equal(document.querySelector(`.${MARK}-box`), null);
     await tell('none');
@@ -342,6 +338,31 @@ test('Email Studio: the badge and the box follow the open data extension', async
     ]);
 });
 
+/**
+ * Answers a data extension whose rows are deleted one by one after 30 days.
+ *
+ * @returns {object} the answer
+ */
+const rowsAnswer = () => ({ retention: { kind: 'rows', length: 30, unit: 3 }, type: 310 });
+
+test('Email Studio: Edit opens Manage Policies, and is left out where the view has none', async () => {
+    const { document, tell } = emailStudio(rowsAnswer);
+    let opened = 0;
+    document.querySelector('.de-manage-policies').addEventListener('click', () => {
+        opened += 1;
+    });
+    await tell(`de-pages/de/${ID}`);
+    const edit = document.querySelector(`.${MARK}-section-edit`);
+    assert.match(edit.title, /^SFMC UX Tools: added this button/);
+    edit.click();
+    assert.equal(opened, 1);
+
+    const bare = emailStudio(rowsAnswer, EMAIL_VIEW.replace('de-manage-policies', 'other'));
+    await bare.tell(`de-pages/de/${ID}`);
+    assert.ok(bare.document.querySelector(`.${MARK}-section`));
+    assert.equal(bare.document.querySelector(`.${MARK}-section-edit`), null);
+});
+
 test('Email Studio: the box goes to the newest view, wherever it is drawn', async () => {
     const { document, tell } = emailStudio(
         () => ({ retention: { kind: 'none' }, type: 911 }),
@@ -351,8 +372,8 @@ test('Email Studio: the box goes to the newest view, wherever it is drawn', asyn
     );
     await tell(`de-pages/de/${ID}`);
     const [old, card] = document.querySelectorAll('.op-list-info');
-    assert.equal(old.querySelector(`.${MARK}-holder`), null);
-    assert.ok(card.firstElementChild.querySelector(`.${MARK}-box`));
+    assert.equal(old.querySelector(`.${MARK}-box`), null);
+    assert.ok(card.firstElementChild.classList.contains(`${MARK}-box`));
 });
 
 test('Email Studio: a failed read shows nothing and is tried again at the next opening', async () => {

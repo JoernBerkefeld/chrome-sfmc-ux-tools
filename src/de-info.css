@@ -1,6 +1,6 @@
 /*
- * SFMC UX Tools — the retention badge and the box about a synchronized data extension, in Contact
- * Builder and Email Studio. Every rule starts with a class of the script, so that nothing of
+ * SFMC UX Tools — the retention section of Email Studio, and the box about a synchronized data
+ * extension in Contact Builder and Email Studio. Every rule starts with a class of the script, so that nothing of
  * Marketing Cloud is restyled.
  */
 .sfmc-ux-tools-de-info-icon {
@@ -13,32 +13,20 @@
     background: url('chrome-extension://__MSG_@@extension_id__/icons/icon16.png') center / contain
         no-repeat;
 }
-.sfmc-ux-tools-de-info-holder {
-    clear: both;
-    margin: 8px 0;
-}
-.sfmc-ux-tools-de-info-badge {
-    display: inline-flex;
-    align-items: center;
-    margin: 8px 0;
-    padding: 3px 8px;
-    border: 1px solid #c9c9c9;
-    border-radius: 12px;
-    background: #fff;
-    color: #181818;
-    font-size: 12px;
-    line-height: 1.4;
+.sfmc-ux-tools-de-info-icon[title] {
+    margin: 0 0 0 6px;
     cursor: help;
 }
-.sfmc-ux-tools-de-info-badge[data-kind='rows'],
-.sfmc-ux-tools-de-info-badge[data-kind='all'],
-.sfmc-ux-tools-de-info-badge[data-kind='whole'] {
-    border-color: #dd7a01;
-    background: #fef1e8;
-}
-.sfmc-ux-tools-de-info-badge:focus-visible {
+.sfmc-ux-tools-de-info-icon[title]:focus-visible {
     outline: 2px solid #0176d3;
     outline-offset: 1px;
+}
+/* the retention section takes on Email Studio's white box; its title holds the icon in line, in
+   capitals as the labels of Email Studio's other white boxes */
+.sfmc-ux-tools-de-info-section-title .carb-box-head {
+    display: flex;
+    align-items: center;
+    text-transform: uppercase;
 }
 .sfmc-ux-tools-de-info-box {
     margin: 8px 0;

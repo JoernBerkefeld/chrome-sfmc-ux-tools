@@ -30,6 +30,28 @@
     const PAGE_SIZE = 50;
     const LOST =
         'What a retention policy deletes cannot be restored: not from the Recycle Bin, and not by Salesforce Support.';
+    const ADDED = `${MADE_BY}: added this section, because Email Studio shows a data extension's retention only in its Manage Policies dialog.`;
+    // what a retention policy deletes, as Contact Builder labels it, and as the mouse-over says it
+    const DELETED = new Map([
+        ['rows', 'Individual Records'],
+        ['all', 'All records'],
+        ['whole', 'All records and data extensions'],
+    ]);
+    const NOTHING_DELETED = 'None';
+    const DELETES = new Map([
+        [
+            'rows',
+            'Marketing Cloud deletes each row by itself once it is older than the retention period.',
+        ],
+        [
+            'all',
+            'Marketing Cloud deletes all rows by itself at the end of the retention period; the data extension stays.',
+        ],
+        [
+            'whole',
+            'Marketing Cloud deletes this data extension and its rows by itself at the end of the retention period.',
+        ],
+    ]);
     const SYNCHRONIZED_TITLE = 'Synchronized from Salesforce (Marketing Cloud Connect)';
     const SYNCHRONIZED_FACTS = [
         'Contact, Lead and User records count as contacts from their first synchronization on.',
@@ -115,48 +137,32 @@
     }
 
     /**
-     * Writes the badge of a retention and its explanation for the mouse-over.
+     * Writes the retention of a data extension as Contact Builder labels it, and the explanation
+     * for the mouse-over of the extension's icon next to it.
      *
      * @param {{kind: string, length?: number, unit?: number, until?: string, isReset?: boolean}} retention the retention
      * @param {string|string[]} [locales] the languages to write a date in
-     * @returns {{text: string, title: string}} the badge
+     * @returns {{rows: [string, string][], title: string}} the labeled values, and the explanation
      */
-    function describe(retention, locales) {
+    function retentionRows(retention, locales) {
+        const rows = [['Delete Data', DELETED.get(retention.kind) ?? NOTHING_DELETED]];
         const period = periodOf(retention);
-        const when = retention.until
-            ? `on ${dateOf(retention.until, locales)}`
-            : period && `after ${period}`;
+        if (retention.until) {
+            rows.push(['Next Scheduled Deprecation', dateOf(retention.until, locales)]);
+        } else if (period) {
+            rows.push(['Retention Period', period]);
+        }
+        if (retention.isReset) {
+            rows.push(['Reset Period on Import', 'Yes']);
+        }
+        const deletes = DELETES.get(retention.kind);
         const reset = retention.isReset
             ? ' An import into this data extension starts the period again.'
             : '';
-        if (retention.kind === 'rows') {
-            return {
-                text: period
-                    ? `Retention: rows older than ${period} are deleted for good`
-                    : 'Retention: old rows are deleted for good',
-                title: `${MADE_BY}: Marketing Cloud deletes each row by itself once it is older than the retention period.${reset} ${LOST}`,
-            };
-        }
-        if (retention.kind === 'all') {
-            return {
-                text: when
-                    ? `Retention: all rows are deleted for good ${when}`
-                    : 'Retention: all rows are deleted for good',
-                title: `${MADE_BY}: Marketing Cloud deletes all rows by itself at the end of the retention period; the data extension stays.${reset} ${LOST}`,
-            };
-        }
-        if (retention.kind === 'whole') {
-            return {
-                text: when
-                    ? `Retention: this data extension is deleted with all rows ${when}`
-                    : 'Retention: this data extension is deleted with all rows',
-                title: `${MADE_BY}: Marketing Cloud deletes this data extension and its rows by itself at the end of the retention period.${reset} ${LOST}`,
-            };
-        }
-        return {
-            text: 'No retention: rows stay until someone deletes them',
-            title: `${MADE_BY}: no retention policy is set, so Marketing Cloud deletes no rows of this data extension by itself.`,
-        };
+        const title = deletes
+            ? `${ADDED} ${deletes}${reset} ${LOST}`
+            : `${ADDED} No retention policy is set, so Marketing Cloud deletes no rows of this data extension by itself.`;
+        return { rows, title };
     }
 
     /**
@@ -231,7 +237,7 @@
     globalThis.sfmcUxToolsDeInfo = {
         SYNCHRONIZED_FACTS,
         SYNCHRONIZED_TITLE,
-        describe,
+        retentionRows,
         isSynchronized,
         read,
         retentionOf,

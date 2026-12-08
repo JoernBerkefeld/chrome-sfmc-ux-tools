@@ -2,8 +2,10 @@
  * SFMC UX Tools — facts Marketing Cloud does not tell on an open data extension, in Contact
  * Builder and in Email Studio. This script runs in the frame of each app.
  *
- * - A badge says what the data extension's retention policy deletes, and that it cannot be
- *   restored; its mouse-over explains it.
+ * - In Email Studio, which shows a data extension's retention only in its Manage Policies dialog,
+ *   a "Data Retention" section at the end of the properties lists it as Contact Builder labels
+ *   it, with an Edit button that opens Manage Policies. Contact Builder shows the retention
+ *   itself, so it gets nothing.
  * - On a data extension synchronized from Salesforce (Marketing Cloud Connect), a box tells three
  *   facts about such data extensions.
  *
@@ -34,9 +36,8 @@
     // Contact Builder: its route of an open data extension, and its API
     const CONTACT_ROUTE = new RegExp(`^#admin/data-extension/(${DE_ID})(?:/|$)`, 'i');
     const CONTACT_API = '/contactsmeta/fuelapi/data/v1/customobjects/';
-    // where Contact Builder shows the type and the retention of a data extension
+    // where Contact Builder shows the type of a data extension
     const CONTACT_TYPE = '[data-testid="de-details-type-row"]';
-    const CONTACT_RETENTION = '#manage-data-retention-section';
     // Email Studio: what it tells of the view, and what it asks the page
     const OPEN_DE = new RegExp(`^de-pages/de/(${DE_ID})$`);
     const NO_VIEW = new Set(['none', 'cleared']);
@@ -49,11 +50,22 @@
     const EMAIL_CARD =
         ':scope > .op-content #op-content-properties .op-content-left > .op-list-info';
     // what this script adds
+    // Email Studio's button in the head of the view that opens the dialog of the data extension's
+    // policies, where its retention is changed, and the classes of the white boxes at the end of the
+    // properties (as "Used for Sending"), which the retention section takes on; seen live
+    const EMAIL_POLICIES = '.de-manage-policies';
+    const EMAIL_BOX = 'de-content-white-box';
+    const EMAIL_ROW = 'carb-list-box';
+    const EMAIL_LABEL = 'carb-box-head';
+    const EMAIL_VALUE = 'carb-box-text';
+    const EMAIL_EDIT = 'btn btn-secondary de-content-sec-butt';
+    // what this script adds
     const MARK = 'sfmc-ux-tools-de-info';
-    const BADGE = `${MARK}-badge`;
     const BOX = `${MARK}-box`;
-    const HOLDER = `${MARK}-holder`;
+    const SECTION = `${MARK}-section`;
     const ICON = `${MARK}-icon`;
+    const EDIT_TITLE =
+        "SFMC UX Tools: added this button; it opens Email Studio's Manage Policies, where the retention is changed.";
 
     // what was read, by the id of the data extension in small letters: a promise of the answer
     const read = new Map();
@@ -63,12 +75,20 @@
     /**
      * Makes the extension's icon, which says what the extension added here.
      *
+     * @param {string} [title] the mouse-over that explains what was added; none when the icon only decorates
      * @returns {HTMLSpanElement} the icon
      */
-    function icon() {
+    function icon(title) {
         const image = document.createElement('span');
         image.className = ICON;
-        image.setAttribute('aria-hidden', 'true');
+        if (title) {
+            image.title = title;
+            image.tabIndex = 0;
+            image.setAttribute('role', 'img');
+            image.setAttribute('aria-label', title);
+        } else {
+            image.setAttribute('aria-hidden', 'true');
+        }
         return image;
     }
 
@@ -137,20 +157,62 @@
     }
 
     /**
-     * Builds the badge of the retention policy.
+     * Finds Email Studio's Manage Policies button in the newest view; Email Studio may have drawn
+     * the view anew since the section was built.
+     *
+     * @returns {HTMLElement|null} the button; nothing when the view has none
+     */
+    const policies = () =>
+        [...document.querySelectorAll(EMAIL_HEAD)].at(-1)?.querySelector(EMAIL_POLICIES) ?? null;
+
+    /**
+     * Makes one labeled value as Email Studio shows one.
+     *
+     * @param {string|Node[]} label the label
+     * @param {string} value the value
+     * @returns {HTMLDivElement} the row
+     */
+    function emailRow(label, value) {
+        const row = document.createElement('div');
+        row.className = EMAIL_ROW;
+        const head = document.createElement('div');
+        head.className = EMAIL_LABEL;
+        head.append(...[label].flat());
+        row.append(head);
+        if (value) {
+            const text = document.createElement('div');
+            text.className = EMAIL_VALUE;
+            text.textContent = value;
+            row.append(text);
+        }
+        return row;
+    }
+
+    /**
+     * Builds the section of the retention policy: a white box like Email Studio's "Used for
+     * Sending" one, labeled as Contact Builder labels a retention, with an Edit button that opens
+     * Email Studio's Manage Policies.
      *
      * @param {object} retention the retention, as the rules read it
-     * @returns {HTMLSpanElement} the badge
+     * @returns {HTMLDivElement} the section
      */
-    function buildBadge(retention) {
-        const { text, title } = rule.describe(retention);
-        const badge = document.createElement('span');
-        badge.className = BADGE;
-        badge.dataset.kind = retention.kind;
-        badge.title = title;
-        badge.tabIndex = 0;
-        badge.append(icon(), text);
-        return badge;
+    function buildSection(retention) {
+        const { rows, title } = rule.retentionRows(retention);
+        const section = document.createElement('div');
+        section.className = `${EMAIL_BOX} ${SECTION}`;
+        const heading = emailRow(['Data Retention', icon(title)]);
+        heading.classList.add(`${SECTION}-title`);
+        section.append(heading, ...rows.map(([label, value]) => emailRow(label, value)));
+        if (policies()) {
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = `${EMAIL_EDIT} ${SECTION}-edit`;
+            edit.title = EDIT_TITLE;
+            edit.textContent = 'Edit';
+            edit.addEventListener('click', () => policies()?.click());
+            section.append(edit);
+        }
+        return section;
     }
 
     /**
@@ -198,19 +260,11 @@
     }
 
     /**
-     * Shows or takes away the badge and the box for what is open.
+     * Shows or takes away the box and the retention section for what is open.
      */
     function showInfo() {
         const isSynced = rule.isSynchronized(info?.type);
-        // a synchronized data extension has no retention policy: the synchronization keeps its rows
-        const retention = isSynced ? undefined : info?.retention;
         if (isContact) {
-            keep(
-                document.querySelector(CONTACT_RETENTION),
-                BADGE,
-                retention && (() => buildBadge(retention)),
-                (place, made) => place.append(made),
-            );
             const typeRow = document.querySelector(CONTACT_TYPE);
             keep(
                 typeRow?.parentElement ?? null,
@@ -220,26 +274,14 @@
             );
             return;
         }
+        // a synchronized data extension has no retention policy: the synchronization keeps its rows
+        const retention = isSynced ? undefined : info?.retention;
         const head = [...document.querySelectorAll(EMAIL_HEAD)].at(-1);
         const card = head?.parentElement?.querySelector(EMAIL_CARD) ?? null;
-        const hasInfo = Boolean(retention) || isSynced;
-        keep(
-            card,
-            HOLDER,
-            hasInfo
-                ? () => {
-                      const holder = document.createElement('div');
-                      holder.className = HOLDER;
-                      return holder;
-                  }
-                : undefined,
-            (place, made) => place.prepend(made),
+        keep(card, BOX, isSynced ? buildBox : undefined, (place, made) => place.prepend(made));
+        keep(card, SECTION, retention ? () => buildSection(retention) : undefined, (place, made) =>
+            place.append(made),
         );
-        const holder = document.querySelector(`.${HOLDER}`);
-        keep(holder, BADGE, retention && (() => buildBadge(retention)), (place, made) =>
-            place.prepend(made),
-        );
-        keep(holder, BOX, isSynced ? buildBox : undefined, (place, made) => place.append(made));
     }
 
     /**

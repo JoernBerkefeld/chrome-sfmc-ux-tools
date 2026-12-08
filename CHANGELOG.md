@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Fresh records and count in Contact Builder**: Contact Builder keeps the view of a data extension, so one that is opened again shows the record count from before, and its Records tab cannot read the rows again while you stay on it.
+    - **On opening:** the count on Properties is read again whenever a data extension is opened, from the list or from another one; switching tabs does not read it.
+    - **Reload button:** a small ↻ button on the Records tab, right after Clear Record. It has Contact Builder's grid (a Fuel UX repeater) read its rows again with its own request, keeping the search and the page, and reads the count again.
+    - **How:** the count comes from Marketing Cloud's documented REST API (`data/v1/customobjects/{id}`), through Contact Builder's own page. It is written once the view shows that data extension (its name in the header), then left to Contact Builder, so Clear Records and the like still update it.
+    - **Limits:** right after rows were added, Marketing Cloud's server can still answer with the earlier rows and count; Reload can be clicked again.
+    - **Option:** **Record count in Contact Builder**, on by default; off, only the Reload button reads the count.
+    - The extension runs two more scripts and a stylesheet in Contact Builder (`https://*.marketingcloudapps.com/contactsmeta/`), where it ran already. Outside a data extension they read no setting and watch nothing. No new permission.
+
 ## [3.0.0] - 2026-12-08
 
 ### Added

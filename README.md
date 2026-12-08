@@ -29,6 +29,7 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **Jump between the data extensions of a folder:** in Email Studio, click the name of an open data extension in the path above it to list the others of its folder. Pick one and it opens.
 - **The right folder when you copy a data extension:** in Email Studio, the **Copy** dialog of an open data extension or list starts with the folder of the original selected.
 - **Retention and synchronization explained:** in Email Studio, an open data extension shows its retention, which Email Studio hides; in Email Studio and Contact Builder, a synchronized one says what Marketing Cloud Connect means for it.
+- **Fresh records and count in Contact Builder:** a data extension opened again shows its current record count, and a **Reload** button on its Records tab reads the rows and the count again.
 - **Search data extension records on every field:** in Contact Builder, the search above the records of a data extension works on any field, also when the data extension has no primary key.
 - **Small fixes for everyday annoyances:** select all scopes of an installed package, and a pasted name or key that Marketing Cloud would ignore is used.
 - **Marketing Cloud Next:** the same help for AMPscript and for Handlebars in the content editor.
@@ -57,6 +58,7 @@ Every section below starts with the platforms it works on: [![Engagement](images
 - **Contact Builder and Email Studio**: the dialogs that create a data extension, for readable keys.
 - **Email Studio**: the dialog that copies a data extension or a list, for readable keys and for [the folder of the original](#copy-a-data-extension-into-the-folder-it-came-from).
 - **Contact Builder**: the **Records** tab of a data extension, for the [search on every field](#search-the-records-of-a-data-extension-on-every-field).
+- **Contact Builder**: an open data extension, for [fresh records and count](#fresh-records-and-count-in-contact-builder).
 - **Email Studio**: the dialog that saves a data filter, for readable keys.
 - **Email Studio**: the page that creates a triggered send, for readable keys.
 - **Email Studio**: the menu on the left, for [a wider menu](#a-wider-menu-in-email-studio).
@@ -997,6 +999,19 @@ In Contact Builder, the **Records** tab of a data extension only searches its pr
     - A search on a field that is not a primary key comes back in the order Marketing Cloud gives, not in the order of a column you sorted by.
 - **Always on:** there is no option for it.
 
+### Fresh records and count in Contact Builder
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+Contact Builder keeps the view of a data extension. Opened again, it shows the record count it read the first time, even when rows were added in between, and its **Records** tab has no way to read the rows again while you stay on it. Until now, the way out was another folder or a reload of the whole page.
+
+- **Where:** Contact Builder → **Data Extensions** → open a data extension.
+- **The count on Properties is read again** whenever you open a data extension, from the list or from another data extension. Switching between **Properties** and **Records** does not read it again.
+- **A small Reload button** (↻) on the **Records** tab, right after **Clear Record**. It has Contact Builder read the rows again, keeping your search and page, and reads the count again too. The page is not loaded again.
+- **Still old after a reload?** Right after rows were added, Marketing Cloud's server can answer with the rows and the count from a moment before. Click **Reload** again a little later.
+- **How it works:** the rows are read by Contact Builder's own request. The count is read from Marketing Cloud's documented REST API, through Contact Builder's own page, and written into the view once that view shows the data extension. Nothing is changed in Marketing Cloud.
+- **Option:** **Record count in Contact Builder** on the options page. On (default), the count is read whenever a data extension is opened. Off, only the **Reload** button reads it.
+
 ### A wider menu in Email Studio
 
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
@@ -1093,6 +1108,7 @@ Click the extension's icon in Chrome's toolbar. Every change applies at once; no
 - **Readable keys**: on (default) or off.
 - **Journey names**: ask for a real name before a new journey is saved, on (default) or off.
 - **Saved logins on Setup's user pages**: keep the browser's saved logins out of a new or existing user (default), or leave it to the browser.
+- **Record count in Contact Builder**: read it again whenever a data extension is opened (default), or only with the **Reload** button.
 - **Links to a Content Builder asset**: a button that deletes the list of business units this browser has seen. It is not on the picture above yet.
 
 The same options are on the extension's page in `chrome://extensions` (SFMC UX Tools → Details → Extension options).

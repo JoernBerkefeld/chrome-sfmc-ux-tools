@@ -1,0 +1,88 @@
+/*
+ * SFMC UX Tools — demo page of an open data extension in Email Studio: the plain look of its
+ * properties, a grey card with labeled values and a white box below them.
+ */
+body {
+    margin: 0;
+    padding: 24px;
+    color: #181818;
+    background: #f3f3f3;
+    font:
+        14px/1.4 'Segoe UI',
+        Arial,
+        sans-serif;
+}
+
+.op-view {
+    box-sizing: border-box;
+    width: 560px;
+    background: #ffffff;
+    border: 1px solid #d8dde6;
+    border-radius: 4px;
+}
+
+.op-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid #d8dde6;
+}
+
+.op-head h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 400;
+}
+
+.de-manage-policies,
+.de-content-sec-butt {
+    padding: 4px 12px;
+    color: #0070d2;
+    font: inherit;
+    font-size: 13px;
+    background: #ffffff;
+    border: 1px solid #d8dde6;
+    border-radius: 4px;
+}
+
+.op-content {
+    padding: 16px;
+}
+
+.op-list-info {
+    padding: 12px 16px;
+    background: #f4f6f9;
+    border-radius: 4px;
+}
+
+.carb-list-box {
+    margin-bottom: 10px;
+}
+
+.carb-box-head {
+    color: #54698d;
+    font-size: 12px;
+}
+
+.de-content-white-box {
+    margin-top: 12px;
+    padding: 12px;
+    background: #ffffff;
+    border: 1px solid #d8dde6;
+    border-radius: 4px;
+}
+
+.de-content-white-box .carb-list-box:last-of-type {
+    margin-bottom: 0;
+}
+
+.de-content-sec-butt {
+    margin-top: 10px;
+}
+
+/* Chrome fills the id of the extension into the address of the icon; here it is the icon of the
+   build */
+html .sfmc-ux-tools-de-info-icon {
+    background-image: url('/dist/extension/icons/icon16.png');
+}

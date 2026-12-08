@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.0.0] - 2026-12-08
 
 ### Added
 
@@ -54,7 +54,7 @@
     - **Rights:** a user who may not read them gets the same clear message as on the other tabs.
     - **Tried on a real account:** the list, the details and the three links.
 - **Retention in Email Studio**: Email Studio shows nothing of a data extension's retention on the data extension itself; it is only set behind **Manage Policies**. The open data extension now has a **Data Retention** box, below **Used for Sending**, in Email Studio's own style.
-    - **What it shows:** the same fields as Contact Builder, such as **Delete Data** ("Individual Records", "All Records", or the data extension with all its rows) and **Retention Period** ("30 days"), or the date of the next deletion, and whether an import starts the period again. Without retention it says so.
+    - **What it shows:** the same fields as Contact Builder, such as **Delete Data** ("Individual Records", "All records", or "All records and data extensions") and **Retention Period** ("30 days"), or the date of the next deletion, and whether an import starts the period again. Without retention it says so.
     - **Edit** opens Email Studio's own **Manage Policies**, where the retention is changed.
     - **Point at the icon** for what it means: what a retention policy deletes cannot be restored, not from the Recycle Bin and not by Salesforce Support.
     - **Not on synchronized data extensions:** they have no retention policy; the synchronization decides what stays.

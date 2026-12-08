@@ -77,13 +77,20 @@ afterEach(() => {
  * One browser tab that shows the Marketing Cloud page, with a session storage that survives its
  * loads, and a made-up Marketing Cloud behind it.
  *
- * @param {{tabs?: object[], stuck?: Set.<string>, refuse?: (key: string, value: string) => boolean, more?: object[]}} [options] the other tabs that show Marketing
+ * @param {{tabs?: object[], stuck?: Set.<string>, refuse?: (key: string, value: string) => boolean, more?: object[], isPaged?: boolean, hold?: () => Promise.<void>}} [options] the other tabs that show Marketing
  * Cloud, the business units the switch does not reach, which writes the session storage
- * refuses as full, and more business units, with the child's rules; the session starts in the
- * child
+ * refuses as full, more business units, with the child's rules, and whether the list of business
+ * units comes in pages without a count; the session starts in the child
  * @returns {object} the tab and helpers
  */
-function browser({ tabs = [], stuck = new Set(), refuse = () => false, more = [] } = {}) {
+function browser({
+    tabs = [],
+    stuck = new Set(),
+    refuse = () => false,
+    more = [],
+    isPaged = false,
+    hold,
+} = {}) {
     const units = [...UNITS, ...more];
     const state = {
         current: CHILD.mid,
@@ -155,6 +162,19 @@ function browser({ tabs = [], stuck = new Set(), refuse = () => false, more = []
             if (url.endsWith('/accounts/@current')) {
                 return reply({ accountId: Number(state.current) });
             }
+            if (isPaged && url.includes('/accounts?')) {
+                const query = new URL(url, ORIGIN).searchParams;
+                const size = Number(query.get('$pageSize'));
+                const from = (Number(query.get('$page')) - 1) * size;
+                return reply({
+                    items: units.slice(from, from + size).map((unit) => ({
+                        accountId: Number(unit.mid),
+                        name: unit.name,
+                        accountType: unit.type ?? 'BUSINESS_UNIT',
+                        hasAccess: unit.hasAccess ?? true,
+                    })),
+                });
+            }
             if (url.includes('/accounts?')) {
                 return reply({
                     count: units.length,
@@ -166,6 +186,7 @@ function browser({ tabs = [], stuck = new Set(), refuse = () => false, more = []
                     })),
                 });
             }
+            await hold?.();
             return reply(answerOf(RULES[state.current] ?? RULES[CHILD.mid]));
         };
         const keep = () => {
@@ -529,6 +550,69 @@ test('Cancel stops the run and goes back to where it started, also when the next
     await settle();
     assert.equal(away.state.page.sessionStorage.getItem(RUN), null);
     assert.equal(away.mids().at(-1), CHILD.mid);
+});
+
+test('a Start after a Cancel in the same page runs again', async () => {
+    const tab = browser();
+    await tab.prepare();
+    await tab.start();
+    const overlay = tab.state.page.document.querySelector('dialog.sfmc-ux-tools-rules-run');
+    overlay.querySelector(':scope .sfmc-ux-tools-rules-run-cancel').click();
+    await settle();
+    const before = tab.mids().length;
+    if (!tab.panel()?.open) {
+        const entry = tab.state.page.document.querySelector('[data-sfmc-ux-tools-rules]');
+        entry.querySelector(':scope a').click();
+        await settle();
+    }
+    tab.panel().querySelector('.sfmc-ux-tools-rules-compare').click();
+    await settle();
+    await tab.start();
+    // the new run switches on to the next business unit instead of waiting for ever
+    assert.ok(tab.mids().length > before);
+});
+
+test('a run cancelled before its first answer stays stopped when Start is clicked again', async () => {
+    let isHeld = false;
+    const { promise: released, resolve: release } = Promise.withResolvers();
+    // only the first read of the run waits
+    const tab = browser({
+        hold: () => {
+            const wait = isHeld ? released : Promise.resolve();
+            isHeld = false;
+            return wait;
+        },
+    });
+    await tab.prepare();
+    isHeld = true;
+    await tab.start();
+    const overlay = tab.state.page.document.querySelector('dialog.sfmc-ux-tools-rules-run');
+    overlay.querySelector(':scope .sfmc-ux-tools-rules-run-cancel').click();
+    await settle();
+    if (!tab.panel()?.open) {
+        const entry = tab.state.page.document.querySelector('[data-sfmc-ux-tools-rules]');
+        entry.querySelector(':scope a').click();
+        await settle();
+    }
+    tab.panel().querySelector('.sfmc-ux-tools-rules-compare').click();
+    await settle();
+    await tab.start();
+    // the new run has read this business unit and switched on to the next one
+    assert.deepEqual(tab.mids(), [PARENT.mid]);
+    release();
+    await settle();
+    // the cancelled run ends when its answer comes in, and switches nowhere
+    assert.deepEqual(tab.mids(), [PARENT.mid]);
+});
+
+test('the list of business units is read page by page when the answer has no count', async () => {
+    const more = Array.from({ length: 60 }, (_, index) => ({
+        mid: String(200000000 + index),
+        name: `Made-up Unit ${String(index).padStart(2, '0')}`,
+    }));
+    const tab = browser({ more, isPaged: true });
+    await tab.prepare();
+    assert.match(tab.texts('prepare-told')[0], /62 business units/u);
 });
 
 const PAGE = { id: EXTENSION, tab: { id: 1 }, frameId: 0, url: `${ORIGIN}/cloud/` };

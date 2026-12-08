@@ -34,6 +34,8 @@ const SERVED = [
 // pages. The demo page of that editor is opened under this one, and every request to it is answered
 // with the file of the local server; nothing goes to Salesforce
 const NEXT_ORIGIN = 'https://demo.lightning.force.com';
+// the address of Email Studio's page, where the demo page of an open data extension is served
+const EMAIL_STUDIO = 'C12/Default.aspx';
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
@@ -84,7 +86,9 @@ const pause = (time) =>
 async function serve() {
     const server = createServer(async (request, response) => {
         const { pathname } = new URL(request.url, 'http://localhost');
-        const relative = path.posix.normalize(decodeURIComponent(pathname)).replace(/^\/+/, '');
+        const asked = path.posix.normalize(decodeURIComponent(pathname)).replace(/^\/+/, '');
+        // the scripts of an open data extension run at Email Studio's address only
+        const relative = asked === EMAIL_STUDIO ? 'demo/data-extension.html' : asked;
         if (SERVED.every((folder) => !relative.startsWith(folder))) {
             response.writeHead(404).end();
             return;
@@ -868,6 +872,98 @@ async function pushDetails(context) {
 }
 
 /**
+ * The Email tab: the transactional emails, read only, with the note that sends to Journey
+ * Builder.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function emailList(context) {
+    const page = await panelPage(context, 'email');
+    await expect(page, 'the note that the tab is read only', () =>
+        document.querySelector('dialog')?.textContent.includes('Journey Builder'),
+    );
+    await pause(200);
+    await picture(page, 'email-list.png', await regionOf(page, [PANEL], { margin: 0 }));
+    await page.close();
+}
+
+/**
+ * The details of a transactional email: its content by name and the links to it, to the data
+ * extension it sends to and to the folder of its list.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function emailDetails(context) {
+    const page = await panelPage(context, 'email');
+    await page.click(`${PANEL} tbody tr`);
+    await expect(page, 'the details with their three links', () => {
+        const text = document.querySelector('dialog dl')?.textContent ?? '';
+        return (
+            text.includes('Order Receipt') &&
+            text.includes('Open in Content Builder') &&
+            text.includes('Open in Contact Builder') &&
+            text.includes('Open its folder in Email Studio')
+        );
+    });
+    await pause(200);
+    await picture(page, 'email-details.png', await regionOf(page, [PANEL], { margin: 0 }));
+    await page.close();
+}
+
+/**
+ * Opens the demo page of an open data extension in Email Studio, once the extension's box is on it.
+ *
+ * @param {object} context browser, origin and problems
+ * @param {string} kind synced for a synchronized data extension, retention for one with a retention policy
+ * @param {string} added selector of what the extension adds
+ * @returns {Promise.<object>} the page
+ */
+async function dataExtensionPage(context, kind, added) {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.goto(`${context.origin}/${EMAIL_STUDIO}?kind=${kind}`);
+    await expect(
+        page,
+        `the box of the extension on a ${kind} data extension`,
+        (selector) => document.querySelector(selector),
+        added,
+    );
+    await pause(200);
+    return page;
+}
+
+/**
+ * Email Studio: the Data Retention box below Used for Sending, with Edit.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function dataRetention(context) {
+    const section = '.sfmc-ux-tools-de-info-section';
+    const page = await dataExtensionPage(context, 'retention', section);
+    await expect(page, 'the retention period and the button Edit', () => {
+        const text = document.querySelector('.sfmc-ux-tools-de-info-section')?.textContent ?? '';
+        return text.includes('6 months') && text.includes('Edit');
+    });
+    await picture(page, 'data-retention.png', await regionOf(page, ['.op-view']));
+    await page.close();
+}
+
+/**
+ * Email Studio: the box on a data extension synchronized from Salesforce.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function syncedDataExtension(context) {
+    const page = await dataExtensionPage(context, 'synced', '.sfmc-ux-tools-de-info-box');
+    await expect(
+        page,
+        'no retention box on a synchronized data extension',
+        () => !document.querySelector('.sfmc-ux-tools-de-info-section'),
+    );
+    await picture(page, 'synced-data-extension.png', await regionOf(page, ['.op-view']));
+    await page.close();
+}
+
+/**
  * The options page, as the popup of the extension shows it.
  *
  * @param {object} context browser, origin and problems
@@ -1360,6 +1456,33 @@ async function auditSignIns(context) {
     await page.close();
 }
 
+/**
+ * The Business Rules: the switches and limits of the business unit, from the user menu.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function businessRules(context) {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    // the dates in the table follow the browser's time zone; the pictures show UTC
+    await page.emulateTimezone('UTC');
+    await page.goto(`${context.origin}/demo/business-rules.html`);
+    await expect(page, 'the menu entry Business Rules', () =>
+        document.querySelector('[data-sfmc-ux-tools-rules] a'),
+    );
+    await page.click('[data-sfmc-ux-tools-rules] a');
+    await expect(
+        page,
+        'the rules, a changed one and one not decoded',
+        () =>
+            document.querySelectorAll('dialog tbody tr').length === 5 &&
+            document.querySelector('dialog')?.textContent.includes('BUSINESS_UNIT_LIMIT') &&
+            document.querySelector('dialog')?.textContent.includes('Demo Business Unit'),
+    );
+    await pause(200);
+    await picture(page, 'business-rules.png', await regionOf(page, [PANEL], { margin: 0 }));
+    await page.close();
+}
+
 const CAPTURES = {
     colours,
     completion,
@@ -1375,6 +1498,11 @@ const CAPTURES = {
     smsForm,
     pushForm,
     pushDetails,
+    emailList,
+    emailDetails,
+    dataRetention,
+    syncedDataExtension,
+    businessRules,
     readableKeys,
     journeyKey,
     journeyName,

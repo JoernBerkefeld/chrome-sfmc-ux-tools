@@ -1070,6 +1070,54 @@ test('a switch while reading stops the reading of the business unit before and d
     assert.equal(tab.asked.at(-1).parameters.get('$page'), '1');
 });
 
+test('a reading paused by closing the panel goes on only after reopening has checked the business unit', async () => {
+    const answer = pages([CHANGE(1), CHANGE(2)], 1);
+    const tab = page((route, query) => ({ ...answer(route, query), isHeld: true }));
+    tab.entry().click();
+    await tab.settle();
+    // closed while page 1 is on its way: the reading pauses before it asks for page 2
+    tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
+    tab.release();
+    await tab.settle();
+    assert.deepEqual(
+        tab.asked.map(({ parameters }) => parameters.get('$page')),
+        ['1'],
+    );
+    tab.unit.mid = 1002;
+    tab.entry().click();
+    await tab.settle();
+    // page 2 is never asked for in the session of business unit 1002; 1002 starts at page 1
+    assert.deepEqual(
+        tab.asked.map(({ parameters }) => parameters.get('$page')),
+        ['1', '1'],
+    );
+});
+
+test('a panel closed again while it opens leaves the paused reading paused', async () => {
+    const answer = pages([CHANGE(1), CHANGE(2)], 1);
+    const tab = page((route, query) => ({ ...answer(route, query), isHeld: true }));
+    tab.entry().click();
+    await tab.settle();
+    tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
+    tab.release();
+    await tab.settle();
+    // reopened and closed before the business unit is known
+    tab.entry().click();
+    tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
+    await tab.settle();
+    assert.deepEqual(
+        tab.asked.map(({ parameters }) => parameters.get('$page')),
+        ['1'],
+    );
+    // opened for good: the reading goes on with page 2
+    tab.entry().click();
+    await tab.settle();
+    assert.deepEqual(
+        tab.asked.map(({ parameters }) => parameters.get('$page')),
+        ['1', '2'],
+    );
+});
+
 test('on a parent business unit, the object of an event of a child is not read; it says where it happened', async () => {
     const extension = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
     const events = [

@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "SFMC UX Tools",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "description": "Fills the gaps in Salesforce Marketing Cloud Engagement and Next: data extension search, transactional messages, code checks.",
     "minimum_chrome_version": "122",
     "icons": {

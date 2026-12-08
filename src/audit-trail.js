@@ -1340,7 +1340,10 @@
             store = undefined;
             view = '';
             body.replaceChildren();
-            ({ promise: closed, resolve: reopen } = Promise.withResolvers());
+            // closed again before an opening let the readers go on: they still wait for the first
+            if (!closed) {
+                ({ promise: closed, resolve: reopen } = Promise.withResolvers());
+            }
         });
         document.body.append(dialog);
     }
@@ -1357,14 +1360,20 @@
             limitDays();
             dialog.showModal();
         }
-        closed = undefined;
-        reopen();
         // a tab chosen while the business unit is read is the one shown then
         kind = KINDS[0];
         markTab();
         isOpening = true;
         await Promise.all([checkUnit(), readUnitNames()]);
         isOpening = false;
+        // closed again while the business unit was read: the readers stay paused
+        if (!dialog.open) {
+            return;
+        }
+        // readers paused by a close go on only now: checkUnit has learnt the business unit the
+        // page is in and dropped what was read unfinished in another one
+        closed = undefined;
+        reopen();
         openList(kind);
     }
 

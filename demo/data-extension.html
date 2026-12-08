@@ -1,0 +1,65 @@
+<!doctype html>
+<!--
+    SFMC UX Tools: demo page of an open data extension in Email Studio, for the pictures of the
+    README. The capture script serves it at Email Studio's address (/C12/Default.aspx), where the
+    built scripts of the extension look for it; it has the parts of Email Studio's view that those
+    scripts find, with made-up content. `?kind=synced` shows a data extension synchronized from
+    Salesforce, any other value one with a retention policy.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>SFMC UX Tools: data extension demo (made-up content)</title>
+        <link rel="icon" href="data:," />
+        <link rel="stylesheet" href="/dist/extension/de-info.css" />
+        <link rel="stylesheet" href="/demo/data-extension.css" />
+        <script src="/demo/chrome-stub.js"></script>
+        <script src="/demo/data-extension.js"></script>
+    </head>
+    <body>
+        <div class="op-view" id="stage">
+            <div class="op-head">
+                <h1 class="demo-de-name">Demo_Newsletter_Subscribers</h1>
+                <button type="button" class="de-manage-policies">Manage Policies</button>
+            </div>
+            <div class="op-content">
+                <div id="op-content-properties">
+                    <div class="op-content-left">
+                        <div class="op-list-info">
+                            <div class="carb-list-box">
+                                <div class="carb-box-head">External Key</div>
+                                <div class="carb-box-text demo-de-key">
+                                    Demo_Newsletter_Subscribers
+                                </div>
+                            </div>
+                            <div class="carb-list-box">
+                                <div class="carb-box-head">Description</div>
+                                <div class="carb-box-text demo-de-description">
+                                    Made-up subscribers of the demo newsletter
+                                </div>
+                            </div>
+                            <div class="carb-list-box">
+                                <div class="carb-box-head">Created</div>
+                                <div class="carb-box-text">11/2/2026 9:15 AM</div>
+                            </div>
+                            <div class="de-content-white-box demo-used-for-sending">
+                                <div class="carb-list-box">
+                                    <div class="carb-box-head">Used for Sending</div>
+                                    <div class="carb-box-text">Yes</div>
+                                </div>
+                                <div class="carb-list-box">
+                                    <div class="carb-box-head">Send Relationship</div>
+                                    <div class="carb-box-text">
+                                        SubscriberKey relates to Subscribers on Subscriber Key
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script src="/dist/extension/de-info-rule.js"></script>
+        <script src="/dist/extension/de-info.js"></script>
+    </body>
+</html>

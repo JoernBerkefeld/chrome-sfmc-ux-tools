@@ -107,7 +107,42 @@
             message('Test_Push_Draft', 'Draft', '11', push(TEST_APP, 'welcome_push')),
         ],
         ott: [],
+        // read only in the panel: Journey Builder manages them
+        email: [
+            message('Order_Receipt_Email', 'Active', '06', {
+                content: { customerKey: 'order_receipt_email' },
+                subscriptions: {
+                    dataExtension: 'Demo_Order_Receipts',
+                    list: 'All Subscribers - 2001',
+                },
+                options: { cc: ['orders@example.com'] },
+            }),
+            message('Password_Reset_Email', 'Active', '10', {
+                content: { customerKey: 'password_reset_email' },
+                subscriptions: {
+                    dataExtension: 'Demo_Password_Resets',
+                    list: 'All Subscribers - 2001',
+                },
+            }),
+            message('Account_Closed_Email', 'Inactive', '14', {
+                content: { customerKey: 'account_closed_email' },
+                subscriptions: {
+                    dataExtension: 'Demo_Account_Changes',
+                    list: 'All Subscribers - 2001',
+                },
+            }),
+        ],
     };
+    // the data extensions the transactional emails send to, as the search of them answers
+    const DATA_EXTENSIONS = [
+        'Demo_Order_Receipts',
+        'Demo_Password_Resets',
+        'Demo_Account_Changes',
+    ].map((key, index) => ({
+        key,
+        name: key,
+        id: `00000000-0000-4000-8000-00000000000${index + 1}`,
+    }));
     // the apps of MobilePush; the test app has no credentials to push with
     const APPS = [
         { id: APP, name: 'Demo App', keys: ['promo_code', 'deep_link'] },
@@ -157,6 +192,15 @@
             modifiedDate: '2026-11-12T08:45:00',
             modifiedBy: { name: 'Jane Doe' },
             category: { id: FOLDER },
+        },
+        {
+            id: 4,
+            name: 'Order Receipt',
+            customerKey: 'order_receipt_email',
+            availableViews: ['html', 'text', 'subjectline'],
+            modifiedDate: '2026-11-06T11:00:00',
+            modifiedBy: { name: 'Jane Doe' },
+            category: { id: FOLDER + 1 },
         },
     ];
     const FOLDERS = [
@@ -209,6 +253,9 @@
         ['push/v1/application', APPS],
         ['push-internal/v1/application', { count: CREDENTIALS.length, items: CREDENTIALS }],
         ['asset/v1/content/categories', { count: FOLDERS.length, items: FOLDERS }],
+        // the business unit the user is in: a made-up MID
+        ['platform-internal/v1/accounts/@current', { accountId: 100_000_001 }],
+        ['data/v1/customobjects', { count: DATA_EXTENSIONS.length, items: DATA_EXTENSIONS }],
     ];
 
     /**

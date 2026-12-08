@@ -74,6 +74,9 @@
     let isOnlyDiffering = true;
     // true once Cancel was clicked: a step that is still waiting for an answer then ends there
     let isStopped = false;
+    // the run this page started, until it is stopped: a Start after a Cancel must not let the
+    // cancelled run go on when its first answer comes in later
+    let active;
     // how often the background script told this tab about another tab's run
     let news = 0;
     // true while the overlay shows another tab's run
@@ -162,7 +165,11 @@
             const answer = await get(`${ACCOUNTS}?$pageSize=${PAGE_SIZE}&$page=${page}`);
             const found = Array.isArray(answer?.items) ? answer.items : [];
             items.push(...found);
-            if (found.length < PAGE_SIZE || items.length >= (answer.count ?? 0)) {
+            // the count ends the reading only when the answer has one
+            if (
+                found.length < PAGE_SIZE ||
+                (Number.isSafeInteger(answer?.count) && items.length >= answer.count)
+            ) {
                 break;
             }
         }
@@ -378,6 +385,7 @@
      */
     async function stop(run) {
         isStopped = true;
+        active = undefined;
         isKept(RUN);
         overlay?.close();
         announce(null);
@@ -568,19 +576,23 @@
             isFinishing: false,
             since: new Date().toISOString(),
         };
+        active = run;
         // the page is blocked from the first read on
         shared.panel().close();
         showOverlay(run);
         try {
             record(run, here, await shared.ask());
         } catch (ex) {
-            overlay.close();
-            announce(null);
-            shared.open('one');
-            shared.panel().say(ex.message, true);
+            if (active === run) {
+                active = undefined;
+                overlay.close();
+                announce(null);
+                shared.open('one');
+                shared.panel().say(ex.message, true);
+            }
             return;
         }
-        if (!isStopped) {
+        if (active === run) {
             next(run, here);
         }
     }

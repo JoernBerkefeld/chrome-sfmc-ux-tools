@@ -595,6 +595,10 @@ The folder names of contents, the texts of a push content, the list for personal
 
 Transactional emails belong to a transactional send journey in Journey Builder. A change made outside that journey could break it, so the **Email** tab only shows them.
 
+![The Email tab with made-up transactional emails: Order_Receipt_Email and Password_Reset_Email active, Account_Closed_Email inactive, each with its key, status and dates; above the list a yellow note that transactional emails are managed in Journey Builder and that this tab only shows them](images/email-list.png)
+
+![The details of the made-up Order_Receipt_Email: its content Order Receipt with the link Open in Content Builder, its data extension Demo_Order_Receipts with the link Open in Contact Builder, its list All Subscribers with the link Open its folder in Email Studio, and the copy address orders@example.com](images/email-details.png)
+
 - **The list and the details** work as on the other tabs: name, key, status, dates, search, sorting, pages, and every field of one message.
 - **Links in the details:**
     - **Open in Content Builder** opens the email's content.
@@ -653,6 +657,8 @@ Marketing Cloud keeps a record of what is changed in an account and of who signs
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
 
 Marketing Cloud's **business rules** are the switches and limits of an account: which features are on, how many users or business units it may have, and many settings that only Salesforce Support can change. Marketing Cloud shows them nowhere. The extension lists them, so you can check quickly whether a rule is on.
+
+![The Business Rules panel of a made-up business unit, Demo Business Unit with MID 100000001: a table of five rules with their state, default, date of the last change and description; states changed from the default in yellow, LIBRARY_UPLOAD_METHOD in grey as not decoded, the extension's notes marked with its icon, What Salesforce says folded away and Improve this description below each rule; above it the search box, the filter, Download CSV and Compare all business units](images/business-rules.png)
 
 - **A new entry in the menu:** click your name at the top right of Marketing Cloud. Below **Setup** (and **Audit Trail**) you find **Business Rules**. The small icon behind it is this extension's, to show who added the entry.
 - **Which business unit:** the panel names the business unit the rules belong to, with its MID.
@@ -1059,11 +1065,17 @@ Marketing Cloud hides two things about a data extension that matter before you r
     - Without retention, it says that Marketing Cloud deletes no rows by itself.
     - **Edit** opens Email Studio's own **Manage Policies**, where the retention is changed.
     - **Point at the icon** for what it means: what a retention policy deletes cannot be restored, not from the Recycle Bin and not by Salesforce Support.
+
+    ![The made-up data extension Demo_Newsletter_Subscribers in Email Studio, with the Data Retention box below Used for Sending: Delete Data Individual Records, Retention Period 6 months, Reset Period on Import Yes, and the button Edit](images/data-retention.png)
+
 - **The box on a synchronized data extension** (Marketing Cloud Connect) tells three facts:
     - Contact, Lead and User records count as contacts from their first synchronization on.
     - One object cannot be unsynchronized by itself. Only disconnecting Marketing Cloud Connect removes synchronized data extensions, and then it removes all of them.
     - Date/time values arrive in US Central time; date-only values arrive unchanged.
     - A synchronized data extension gets no retention box: it has no retention policy, the synchronization decides what stays.
+
+    ![The made-up synchronized data extension Contact_Salesforce in Email Studio, with the blue box Synchronized from Salesforce (Marketing Cloud Connect) above External Key, telling its three facts; there is no retention box](images/synced-data-extension.png)
+
 - **Read only:** the data extension is read once when you open it, through Marketing Cloud's own page. Nothing is changed.
 - **Thanks to** Nobuyuki Watanabe, whose [SFMC Tips](https://medium.com/@marketingcloudtips) describe how retention and synchronized data extensions behave.
 - **Tried on a real account:** the box in Contact Builder and in Email Studio, and the retention box in Email Studio, including **Edit**.

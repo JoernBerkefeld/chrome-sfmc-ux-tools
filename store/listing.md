@@ -36,11 +36,13 @@ JUMP BETWEEN THE DATA EXTENSIONS OF A FOLDER
 • In Email Studio, click the name of the open data extension in the path above it to see the others of the same folder.
 • Type to narrow the list down, and pick one to open it, without going back to the folder first.
 
-TRANSACTIONAL SMS, PUSH AND OTT MESSAGES
+TRANSACTIONAL SMS, PUSH, OTT AND EMAIL MESSAGES
 • A new entry in the Mobile Studio menu lists your transactional messages, which Marketing Cloud otherwise only shows through its API.
 • Search, sort and filter them by status, and open their details.
 • Create, change and delete them in a form that offers your codes, keywords, apps and contents.
 • The text of an SMS is written in a code editor with AMPscript colours and help, and its length is counted.
+• Transactional emails are listed too, read only: they belong to a transactional send journey in Journey Builder, and the details link their content, data extension and list folder.
+• A clear message names the permission or role that is missing when your user may not read or change them.
 
 AUDIT TRAIL ON SCREEN
 • A new entry in the user menu, below Setup, lists the changes and sign-ins Marketing Cloud records, which it otherwise only hands out through its API or as an exported file.
@@ -54,6 +56,10 @@ BUSINESS RULES ON SCREEN
 • Search by name or description, or show only the rules that are on, off or changed.
 • Rules the extension cannot explain show their raw values, marked as not decoded, instead of a guess.
 • Know what a rule does? One click opens a new GitHub issue with the rule's name filled in, to share it or to improve a description.
+
+DATA EXTENSIONS: RETENTION AND SYNCHRONIZATION
+• Email Studio shows a Data Retention box on the open data extension: what is deleted and when, which Email Studio otherwise hides behind Manage Policies. Edit opens Manage Policies.
+• A data extension synchronized from Salesforce (Marketing Cloud Connect) explains what that means: synced records count as contacts, one object cannot be unsynchronized alone, and date/time values arrive in US Central time.
 
 DELETE IN MOBILE STUDIO
 • Delete SMS and push messages from their lists, several at once. Marketing Cloud itself offers no delete there.
@@ -142,7 +148,7 @@ The pictures show what fills a gap for everyone. Readable keys and the journey n
 ### Single purpose
 
 ```text
-SFMC UX Tools improves the user interface of Salesforce Marketing Cloud for the people who work in it: language help and formatting in its code editors, keys made from names, a list of transactional messages, screens for its Audit Trail and its business rules, and small fixes to its screens. It only runs on Marketing Cloud's own pages.
+SFMC UX Tools improves the user interface of Salesforce Marketing Cloud for the people who work in it: language help and formatting in its code editors, keys made from names, a list of transactional messages, screens for its Audit Trail and its business rules, notes on the retention and synchronization of data extensions, and small fixes to its screens. It only runs on Marketing Cloud's own pages.
 ```
 
 ### Permission justification: storage
@@ -177,7 +183,7 @@ All JavaScript is part of the extension package. The bundles are built with esbu
 
 ### Data usage
 
-Proposed answer: tick **no** data type. The extension reads page content and the code in the editor inside the page only, and the only requests it makes are the ones the user starts on Marketing Cloud (a check whether a key is free, the lists and changes of transactional messages, the Audit Trail the user opens, and the item a change names when the user opens that change, which are shown and kept only in the memory of the page, except as a CSV file the user downloads to their own computer, and the business rules the user opens or compares across business units, which are shown and kept at most in the session storage of that browser tab until it is closed, or in a CSV file the user downloads), sent to Marketing Cloud's own servers through the page. Nothing reaches the developer or any third party.
+Proposed answer: tick **no** data type. The extension reads page content and the code in the editor inside the page only, and the only requests it makes are the ones the user starts on Marketing Cloud (a check whether a key is free, the lists and changes of transactional messages, the data extension the user opens, to show its retention and whether it is synchronized, the Audit Trail the user opens, and the item a change names when the user opens that change, which are shown and kept only in the memory of the page, except as a CSV file the user downloads to their own computer, and the business rules the user opens or compares across business units, which are shown and kept at most in the session storage of that browser tab until it is closed, or in a CSV file the user downloads), sent to Marketing Cloud's own servers through the page. Nothing reaches the developer or any third party.
 
 If you would rather declare it: tick **Website content**, and the dashboard will then ask for a privacy policy URL (see below).
 

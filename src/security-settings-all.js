@@ -51,6 +51,16 @@
     const NOT_INHERITED =
         'The same value in two business units does not show that one inherits it from the other.';
     const NOT_READ = 'Security Settings could not be read in this business unit.';
+    // the Login IP Allowlist, one more section after the settings; its entries count only where
+    // the setting "IP Allowlisting List Source" says the business unit has its own list
+    const ALLOWLIST = 'Login IP Allowlist';
+    const ENTRIES = 'Entries';
+    const SOURCE_KEY = 'lblMemberIpWhitelistSource';
+    const OWN_LIST = /business unit/i;
+    const ENTERPRISE_LIST = 'Uses the enterprise list';
+    const NO_ENTRIES = 'No entries';
+    // what is shown grey: a value the business unit has no own row or list for
+    const GREY = new Set([NOT_SHOWN, ENTERPRISE_LIST]);
 
     // the panel, built once, with its line that says something and its body
     let dialog;
@@ -235,8 +245,46 @@
     }
 
     /**
+     * What the comparison shows for the Login IP Allowlist of one business unit: its entries, one
+     * per line and sorted by start address, when it uses a list of its own; else that it uses the
+     * enterprise list, because its own list does not apply then.
+     *
+     * @param {object} [held] what was read in the business unit
+     * @returns {string} the text of its cell
+     */
+    function allowlistOf(held) {
+        const source = held?.sections
+            ?.flatMap((section) => section.rows)
+            .find((row) => row.key === SOURCE_KEY);
+        if (source && !OWN_LIST.test(source.value)) {
+            return ENTERPRISE_LIST;
+        }
+        if (held?.allowlistError) {
+            return String(held.allowlistError);
+        }
+        const list = held?.allowlist;
+        if (!Array.isArray(list?.entries)) {
+            return NOT_SHOWN;
+        }
+        const lines = list.entries
+            .toSorted((one, other) =>
+                String(one.start).localeCompare(String(other.start), undefined, { numeric: true }),
+            )
+            .map((entry) =>
+                [
+                    `${entry.start} – ${entry.end}`,
+                    ...[entry.description, entry.source].filter(Boolean),
+                ].join(' · '),
+            );
+        if (list.total > list.entries.length) {
+            lines.push(`Only ${list.entries.length} of ${list.total} entries could be read.`);
+        }
+        return lines.length ? lines.join('\n') : NO_ENTRIES;
+    }
+
+    /**
      * The comparison, as one line per setting, grouped by section, in the order the pages show
-     * them.
+     * them, and the Login IP Allowlist after them.
      *
      * @param {object} result the comparison kept
      * @returns {object[]} the lines
@@ -266,25 +314,41 @@
                         ?.rows.find((row) => row.key === key);
                     return found ? found.value : NOT_SHOWN;
                 });
-                // what most business units have; a cell that differs from it is marked. When no
-                // value is held by more business units than every other, there is none, and
-                // every cell of the setting is marked
-                const counts = new Map();
-                for (const cell of cells) {
-                    counts.set(cell, (counts.get(cell) ?? 0) + 1);
-                }
-                const [first, second] = [...counts].toSorted((one, other) => other[1] - one[1]);
-                const most = second?.[1] === first[1] ? undefined : first[0];
-                lines.push({
-                    section: section.title,
-                    label,
-                    cells,
-                    most,
-                    isDiffering: counts.size > 1,
-                });
+                lines.push(lineOf(section.title, label, cells));
             }
         }
+        // only for comparisons read since the extension reads the Login IP Allowlist too
+        const held = result.units.map((unit) => result.results[unit.mid]);
+        if (held.some((item) => item?.allowlist || item?.allowlistError)) {
+            lines.push(
+                lineOf(
+                    ALLOWLIST,
+                    ENTRIES,
+                    held.map((item) => allowlistOf(item)),
+                ),
+            );
+        }
         return lines;
+    }
+
+    /**
+     * One line of the comparison, with what most business units have: a cell that differs from it
+     * is marked. When no value is held by more business units than every other, there is none, and
+     * every cell of the line is marked.
+     *
+     * @param {string} section the title of its section
+     * @param {string} label its name
+     * @param {string[]} cells its value in each business unit
+     * @returns {object} the line
+     */
+    function lineOf(section, label, cells) {
+        const counts = new Map();
+        for (const cell of cells) {
+            counts.set(cell, (counts.get(cell) ?? 0) + 1);
+        }
+        const [first, second] = [...counts].toSorted((one, other) => other[1] - one[1]);
+        const most = second?.[1] === first[1] ? undefined : first[0];
+        return { section, label, cells, most, isDiffering: counts.size > 1 };
     }
 
     /**
@@ -321,7 +385,8 @@
                 { title: 'Setting', value: (item) => item.label },
                 ...result.units.map((unit, index) => ({
                     title: `${unit.mid}\n${unit.name}`,
-                    value: (item) => item.cells[index],
+                    // the entries of the Login IP Allowlist on one line
+                    value: (item) => item.cells[index].replaceAll('\n', '; '),
                 })),
             ],
             shown,
@@ -377,8 +442,11 @@
             row.append(make('td', 'name', item.label));
             for (const cell of item.cells) {
                 const value = make('td', undefined, cell);
-                if (cell === NOT_SHOWN) {
+                if (GREY.has(cell)) {
                     value.classList.add(`${NAME}-not-sent`);
+                }
+                if (cell.includes('\n')) {
+                    value.classList.add(`${NAME}-lines`);
                 }
                 if (cell !== item.most) {
                     value.classList.add(`${NAME}-differs`);

@@ -1,9 +1,12 @@
 /*
  * SFMC UX Tools - content script for Setup > Security Settings, on the members host of
  * Marketing Cloud (members.<stack>.exacttarget.com). Read only: it never clicks Edit or Save, and
- * the only request it sends is a GET of the Security Settings page.
+ * the only requests it sends are GETs of the Security Settings page and of the Login IP Allowlist
+ * page.
  *
  * - parse(document) reads the settings that the page shows, by section.
+ * - parseAllowlist(document) reads the entries of the Login IP Allowlist page, from the data its
+ *   grid gets in an inline script.
  * - In the hidden Init.aspx frame that the Marketing Cloud page always holds, it answers the
  *   Marketing Cloud page's request for the settings of the business unit the session is in.
  * - On the Security Settings page inside Setup, it adds "Compare business units" to the page's
@@ -27,6 +30,18 @@
     // the elements that hold a value: lbl… spans, and the spans of the connection rows
     const VALUE_SPANS = 'span[id^="lbl"], span[id$="ConnectionTypeState"]';
     const VALUE_CELL = 'div.form-element.info-text';
+    const ALLOWLIST_PAGE = '/Content/Administration/NetworkAccessListing.aspx?a=na';
+    const ALLOWLIST_NOT_READ = 'The Login IP Allowlist could not be read in this business unit.';
+    const ALLOWLIST_FAILED =
+        'The Login IP Allowlist could not be read, because the request failed.';
+    // the grid of the Login IP Allowlist page, and the columns of an entry, by their data field
+    const GRID = 'grid1';
+    const FIELDS = {
+        start: 'MinIp',
+        end: 'MaxIp',
+        description: 'Description',
+        source: 'AffectedSource',
+    };
     const MEMBERS_HOST = /^members\.([a-z\d-]+)\.exacttarget\.com$/i;
     const INIT_PAGE = /\/init\.aspx$/i;
 
@@ -139,15 +154,240 @@
         return { sections };
     }
 
-    // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the tests reach parse only through the global object
-    globalThis.sfmcUxToolsSecuritySettings = { parse };
+    const ESCAPES = { b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v', 0: '\0' };
+    const WORDS = { true: true, false: false, null: null, undefined };
+    const NUMBER = /[-+]?(?:0x[\da-f]+|(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)/iy;
+    const WORD = /[a-z_$][\w$]*/iy;
 
     /**
-     * Reads the Security Settings of the business unit the session is in.
+     * Reads one JavaScript literal of a page's script without running it (extension pages must not
+     * eval): arrays, nested to any depth and with empty slots, single- or double-quoted strings
+     * with their escapes, numbers, true, false, null and undefined.
+     *
+     * @param {string} source the script
+     * @param {number} [from] where the literal starts
+     * @returns {{value: unknown, end: number}} the value, and where the literal ends
+     * @throws {SyntaxError} when there is no such literal at that place
+     */
+    function parseLiteral(source, from = 0) {
+        let at = from;
+        const fail = () => {
+            throw new SyntaxError(`No literal at ${at}`);
+        };
+        const skip = () => {
+            while (/\s/.test(source[at] ?? '')) {
+                at++;
+            }
+        };
+
+        /**
+         * Reads a quoted string, at its opening quote.
+         *
+         * @returns {string} the string
+         */
+        function string() {
+            const quote = source[at++];
+            let value = '';
+            while (at < source.length && source[at] !== quote) {
+                let char = source[at++];
+                if (char === '\\') {
+                    char = source[at++] ?? fail();
+                    if (char === 'x' || char === 'u') {
+                        const length = char === 'x' ? 2 : 4;
+                        const hex = source.slice(at, at + length);
+                        if (!new RegExp(String.raw`^[\da-f]{${length}}$`, 'i').test(hex)) {
+                            fail();
+                        }
+                        char = String.fromCodePoint(Number.parseInt(hex, 16));
+                        at += length;
+                    } else if (char === '\r' || char === '\n') {
+                        // a line continuation
+                        if (char === '\r' && source[at] === '\n') {
+                            at++;
+                        }
+                        char = '';
+                    } else {
+                        char = ESCAPES[char] ?? char;
+                    }
+                }
+                value += char;
+            }
+            if (source[at] !== quote) {
+                fail();
+            }
+            at++;
+            return value;
+        }
+
+        /**
+         * Reads any value, at its first character.
+         *
+         * @returns {unknown} the value
+         */
+        function value() {
+            skip();
+            const char = source[at];
+            if (char === '[') {
+                at++;
+                const items = [];
+                for (;;) {
+                    skip();
+                    if (source[at] === ']') {
+                        at++;
+                        return items;
+                    }
+                    if (source[at] === ',') {
+                        // an empty slot
+                        items.push(undefined);
+                        at++;
+                        continue;
+                    }
+                    items.push(value());
+                    skip();
+                    if (source[at] === ',') {
+                        at++;
+                    } else if (source[at] !== ']') {
+                        fail();
+                    }
+                }
+            }
+            if (char === "'" || char === '"') {
+                return string();
+            }
+            for (const pattern of [NUMBER, WORD]) {
+                pattern.lastIndex = at;
+                const [found] = pattern.exec(source) ?? [];
+                if (found !== undefined) {
+                    if (pattern === WORD && !Object.hasOwn(WORDS, found)) {
+                        fail();
+                    }
+                    at += found.length;
+                    return pattern === NUMBER ? Number(found) : WORDS[found];
+                }
+            }
+            return fail();
+        }
+
+        return { value: value(), end: at };
+    }
+
+    /**
+     * Reads the array literal that a script assigns to a name, such as grid1.Data = [ … ];
+     *
+     * @param {string} source the script
+     * @param {string} name the name
+     * @returns {unknown[]|undefined} the array, or nothing when the script assigns none to it
+     */
+    function assigned(source, name) {
+        const escaped = name.replaceAll(/[.$]/g, String.raw`\$&`);
+        const found = new RegExp(String.raw`(?:^|[^\w.$])${escaped}\s*=\s*\[`).exec(source);
+        return found ? parseLiteral(source, found.index + found[0].length - 1).value : undefined;
+    }
+
+    /**
+     * Reads the entries of a Login IP Allowlist page: its grid gets them, and its columns, in an
+     * inline script, not in the page itself.
+     *
+     * Each row of grid1.Data holds the values of the columns in the order of grid1_level_0, maybe
+     * wrapped in one more array; the columns are found by their data field, never by position.
+     *
+     * @param {Document} page the page
+     * @returns {{entries: {start: string, end: string, description: string, source: string}[], total: number}|undefined}
+     * the entries in the order of the page, and how many the page says there are; nothing when the
+     * page has no such grid
+     */
+    function parseAllowlist(page) {
+        const source = [...page.querySelectorAll('script')]
+            .map((script) => script.textContent)
+            .find((text) => text.includes(`${GRID}.Data`));
+        if (!source) {
+            return;
+        }
+        try {
+            const rows = assigned(source, `${GRID}.Data`);
+            const columns = assigned(source, `${GRID}_level_0`)
+                ?.find((pair) => Array.isArray(pair) && pair[0] === 'Columns')?.[1]
+                ?.map((column) => (Array.isArray(column) ? column[0] : undefined));
+            const at = Object.fromEntries(
+                Object.entries(FIELDS).map(([name, field]) => [
+                    name,
+                    columns?.indexOf(field) ?? -1,
+                ]),
+            );
+            if (!Array.isArray(rows) || at.start < 0 || at.end < 0) {
+                return;
+            }
+            const decoder = page.createElement('textarea');
+            const text = (value) => {
+                if (value === undefined || value === null) {
+                    return '';
+                }
+                // the grid gets its values as HTML, such as &amp; for &
+                decoder.innerHTML = String(value);
+                return decoder.value.trim();
+            };
+            const entries = rows.map((row) => {
+                let cells = row;
+                while (Array.isArray(cells?.[0]) && cells[0].length >= columns.length) {
+                    cells = cells[0];
+                }
+                if (!Array.isArray(cells)) {
+                    throw new SyntaxError('A row of the grid is no array');
+                }
+                return Object.fromEntries(
+                    Object.entries(at).map(([name, index]) => [
+                        name,
+                        index < 0 ? '' : text(cells[index]),
+                    ]),
+                );
+            });
+            const count = new RegExp(String.raw`\[\s*(['"])RecordCount\1\s*,\s*(\d+)\s*\]`).exec(
+                source,
+            );
+            return { entries, total: count ? Number(count[2]) : entries.length };
+        } catch {
+            return;
+        }
+    }
+
+    // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the tests reach parse only through the global object
+    globalThis.sfmcUxToolsSecuritySettings = { parse, parseLiteral, parseAllowlist };
+
+    /**
+     * Reads the Login IP Allowlist of the business unit the session is in. A failure here never
+     * fails the read of the settings.
+     *
+     * @returns {Promise.<{allowlist?: object, allowlistError?: string}>} the entries, or why they
+     * were not read
+     */
+    async function readAllowlist() {
+        try {
+            const response = await fetch(ALLOWLIST_PAGE, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+            });
+            if (response.status !== 200) {
+                return {
+                    allowlistError: `The Login IP Allowlist could not be read: Marketing Cloud answered with status ${response.status}.`,
+                };
+            }
+            const allowlist = parseAllowlist(
+                new DOMParser().parseFromString(await response.text(), 'text/html'),
+            );
+            return allowlist ? { allowlist } : { allowlistError: ALLOWLIST_NOT_READ };
+        } catch {
+            return { allowlistError: ALLOWLIST_FAILED };
+        }
+    }
+
+    /**
+     * Reads the Security Settings of the business unit the session is in, and then its Login IP
+     * Allowlist.
      *
      * @returns {Promise.<{data?: object, error?: string}>} the settings, or why they were not read
      */
     async function readSettings() {
+        let data;
         try {
             const response = await fetch(PAGE, { credentials: 'same-origin', cache: 'no-store' });
             if (response.status !== 200) {
@@ -155,11 +395,13 @@
                     error: `Security Settings could not be read: Marketing Cloud answered with status ${response.status}.`,
                 };
             }
-            const data = parse(new DOMParser().parseFromString(await response.text(), 'text/html'));
-            return data.sections.length ? { data } : { error: NOT_READ };
+            data = parse(new DOMParser().parseFromString(await response.text(), 'text/html'));
         } catch {
             return { error: FAILED };
         }
+        return data.sections.length
+            ? { data: { ...data, ...(await readAllowlist()) } }
+            : { error: NOT_READ };
     }
 
     /**

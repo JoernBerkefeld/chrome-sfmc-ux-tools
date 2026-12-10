@@ -7,10 +7,22 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const script = read('../src/security-settings.js');
 // a made-up Security Settings page: no value in it is a real one
 const FIXTURE = read('./fixtures/security-settings.html');
+// a made-up Login IP Allowlist page, with its rows and their count put in
+const ALLOWLIST_FIXTURE = read('./fixtures/login-ip-allowlist.html');
+const allowlistPage = (rows, count) =>
+    ALLOWLIST_FIXTURE.replace('/*ROWS*/', () => rows).replace('/*COUNT*/', () => String(count));
+const ONE_ROW = "[[0, 101, '192.0.2.10', '192.0.2.20', 'Made-up office', 'Example source']]";
+const ONE_ENTRY = {
+    start: '192.0.2.10',
+    end: '192.0.2.20',
+    description: 'Made-up office',
+    source: 'Example source',
+};
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const MC = 'https://mc.s7.exacttarget.com';
 const MEMBERS = 'https://members.s7.exacttarget.com';
 const SETTINGS = `${MEMBERS}/Content/Administration/SecuritySettings.aspx`;
+const ALLOWLIST = '/Content/Administration/NetworkAccessListing.aspx?a=na';
 const READ = 'sfmc-ux-tools:security:read';
 const VALUES = 'sfmc-ux-tools:security:values';
 const COMPARE = 'sfmc-ux-tools:security:compare';
@@ -138,6 +150,23 @@ async function settle() {
     }
 }
 
+/**
+ * Reads a Login IP Allowlist page with the script.
+ *
+ * @param {string} html the page
+ * @returns {object|undefined} what parseAllowlist gives, copied into this realm
+ */
+function allowlistOf(html) {
+    const { window } = new JSDOM(html, {
+        url: `${MEMBERS}${ALLOWLIST}`,
+        runScripts: 'outside-only',
+    });
+    windows.push(window);
+    run(window);
+    const parsed = window.sfmcUxToolsSecuritySettings.parseAllowlist(window.document);
+    return parsed && structuredClone(parsed);
+}
+
 test('parse reads the shown rows, one per setting, by section', () => {
     const { window } = new JSDOM(FIXTURE, { url: SETTINGS, runScripts: 'outside-only' });
     windows.push(window);
@@ -185,23 +214,167 @@ test('the Init frame answers a read of the Marketing Cloud page with the setting
     const fetched = [];
     frame.fetch = async (url, options) => {
         fetched.push({ url, options: structuredClone(options) });
-        return { status: 200, text: async () => FIXTURE };
+        const page = url === ALLOWLIST ? allowlistPage(ONE_ROW, 1) : FIXTURE;
+        return { status: 200, text: async () => page };
     };
     deliver(frame, { type: READ, id: 'one' }, top, MC);
     await settle();
+    const options = { credentials: 'same-origin', cache: 'no-store' };
     assert.deepEqual(fetched, [
-        {
-            url: '/Content/Administration/SecuritySettings.aspx',
-            options: { credentials: 'same-origin', cache: 'no-store' },
-        },
+        { url: '/Content/Administration/SecuritySettings.aspx', options },
+        { url: ALLOWLIST, options },
     ]);
     assert.equal(sent.length, 1);
     assert.equal(sent[0].origin, MC);
     assert.deepEqual(sent[0].message, {
         type: VALUES,
         id: 'one',
-        data: EXPECTED,
+        data: { ...EXPECTED, allowlist: { entries: [ONE_ENTRY], total: 1 } },
     });
+});
+
+test('the Init frame keeps the settings when the Login IP Allowlist cannot be read', async () => {
+    const { top, frame, sent } = await framed(`${MEMBERS}/Init.aspx`);
+    sent.shift();
+    const answers = [
+        { status: 403, text: async () => '' },
+        undefined,
+        { status: 200, text: async () => '<!doctype html><body>No grid</body>' },
+        { status: 200, text: async () => allowlistPage("[[0, 1, 'broken", 1) },
+    ];
+    frame.fetch = async (url) => {
+        if (url !== ALLOWLIST) {
+            return { status: 200, text: async () => FIXTURE };
+        }
+        const answer = answers.shift();
+        if (!answer) {
+            throw new TypeError('Failed to fetch');
+        }
+        return answer;
+    };
+    for (const id of ['status', 'network', 'no grid', 'broken']) {
+        deliver(frame, { type: READ, id }, top, MC);
+        await settle();
+    }
+    assert.deepEqual(
+        sent.map(({ message }) => [message.id, message.error, message.data?.allowlistError]),
+        [
+            [
+                'status',
+                undefined,
+                'The Login IP Allowlist could not be read: Marketing Cloud answered with status 403.',
+            ],
+            [
+                'network',
+                undefined,
+                'The Login IP Allowlist could not be read, because the request failed.',
+            ],
+            [
+                'no grid',
+                undefined,
+                'The Login IP Allowlist could not be read in this business unit.',
+            ],
+            [
+                'broken',
+                undefined,
+                'The Login IP Allowlist could not be read in this business unit.',
+            ],
+        ],
+    );
+    for (const { message } of sent) {
+        assert.deepEqual(message.data.sections, EXPECTED.sections);
+        assert.equal(message.data.allowlist, undefined);
+    }
+});
+
+test('parseLiteral reads nested arrays, quoted strings with escapes, numbers, words and empty slots', () => {
+    const { window } = new JSDOM('<!doctype html><body></body>', {
+        url: SETTINGS,
+        runScripts: 'outside-only',
+    });
+    windows.push(window);
+    run(window);
+    const { parseLiteral } = window.sfmcUxToolsSecuritySettings;
+    const value = (source, from) => structuredClone(parseLiteral(source, from).value);
+    assert.deepEqual(value(String.raw`'it\'s' `), "it's");
+    assert.deepEqual(value(String.raw`"say \"hi\""`), 'say "hi"');
+    assert.deepEqual(value(String.raw`'a\\b\tc\nd\x41\u00e9'`), 'a\\b\tc\ndAé');
+    assert.deepEqual(value(`"it's [not] an array, really"`), "it's [not] an array, really");
+    assert.deepEqual(value('[1, -2.5, 3e2, 0x10]'), [1, -2.5, 300, 16]);
+    assert.deepEqual(value('[true, false, null]'), [true, false, null]);
+    assert.deepEqual(value(`[ [ 'a', [ "b", [] ] ], [ ] ]`), [['a', ['b', []]], []]);
+    assert.deepEqual(value('[1,,3]'), [1, undefined, 3]);
+    assert.deepEqual(value('[,]'), [undefined]);
+    assert.deepEqual(value('[1, 2, ]'), [1, 2]);
+    assert.deepEqual(value('x = [5];', 4), [5]);
+    assert.equal(parseLiteral('x = [5]; y', 4).end, 7);
+    for (const broken of [
+        "'open",
+        '[1 2]',
+        '[1, 2',
+        'alert(1)',
+        '[window]',
+        '',
+        String.raw`'\x4'`,
+    ]) {
+        assert.throws(() => parseLiteral(broken), { name: 'SyntaxError' }, broken);
+    }
+});
+
+test('parseAllowlist reads the entries by their columns, and the count the page gives', () => {
+    assert.deepEqual(allowlistOf(allowlistPage('[]', 0)), { entries: [], total: 0 });
+    assert.deepEqual(allowlistOf(allowlistPage(ONE_ROW, 1)), { entries: [ONE_ENTRY], total: 1 });
+    // three rows: one plain, one wrapped one level deeper, one without a description; more are
+    // counted than the page holds
+    const rows = String.raw`[
+        [0, 103, '203.0.113.1', '203.0.113.9', 'Made-up \'lab\' &amp; test', "Example source"],
+        [[false, 102, '198.51.100.0', '198.51.100.255', 'Made-up partner', 'Example other'], 1],
+        [0, 104, '192.0.2.1', '192.0.2.1', , 'Example source'],
+    ]`;
+    assert.deepEqual(allowlistOf(allowlistPage(rows, 30)), {
+        entries: [
+            {
+                start: '203.0.113.1',
+                end: '203.0.113.9',
+                description: "Made-up 'lab' & test",
+                source: 'Example source',
+            },
+            {
+                start: '198.51.100.0',
+                end: '198.51.100.255',
+                description: 'Made-up partner',
+                source: 'Example other',
+            },
+            { start: '192.0.2.1', end: '192.0.2.1', description: '', source: 'Example source' },
+        ],
+        total: 30,
+    });
+});
+
+test('parseAllowlist finds the columns by their data field, not by position', () => {
+    const page = allowlistPage(
+        "[['Example source', 'Made-up office', '192.0.2.20', '192.0.2.10']]",
+        1,
+    ).replace(
+        /\[\s*'Columns'[\s\S]*?\]\s*,\s*\]\s*,/u,
+        `['Columns', [['AffectedSource', 'Login Source'], ['Description', 'Description'], ['MaxIp', 'End IP Address'], ['MinIp', 'Start IP Address']]],`,
+    );
+    const { window } = new JSDOM(page, {
+        url: `${MEMBERS}${ALLOWLIST}`,
+        runScripts: 'outside-only',
+    });
+    windows.push(window);
+    run(window);
+    assert.deepEqual(
+        structuredClone(window.sfmcUxToolsSecuritySettings.parseAllowlist(window.document)),
+        { entries: [ONE_ENTRY], total: 1 },
+    );
+});
+
+test('parseAllowlist gives nothing for a page without the grid or without its columns', () => {
+    assert.equal(allowlistOf('<!doctype html><body><p>Login</p></body>'), undefined);
+    assert.equal(allowlistOf(allowlistPage(ONE_ROW, 1).replaceAll('MinIp', 'Other')), undefined);
+    assert.equal(allowlistOf(allowlistPage('[[0, 1, alert(1)]]', 1)), undefined);
 });
 
 test('the Init frame ignores reads from another origin, another window or of another shape', async () => {

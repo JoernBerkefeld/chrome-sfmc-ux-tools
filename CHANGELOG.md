@@ -8,6 +8,7 @@
     - **The same run as the business rules:** before it starts, a panel says what happens, warns to save open work and lists the other Marketing Cloud tabs. Nothing happens before you click **Start**. The tab then switches to each business unit and back, with a box over the page, the time so far and **Cancel**.
     - **One table:** one row per setting, grouped as on Marketing Cloud's page, one column per business unit, the parent first. Values that differ from what most business units have are marked; **not shown** means that business unit's page has no such row.
     - **Show only differences** (on at first), search, **Download CSV** and **Read again**.
+    - **Login IP Allowlist too:** one more row after the settings lists the allowed IP address ranges of each business unit (**Setup > Security > Login IP Allowlist**), one per line with its description and login source, or **No entries**. It shows them only where the business unit uses its own list; where it uses the enterprise list it says so in grey. If Marketing Cloud has more entries than it could read, it says how many of how many. If the list cannot be read, the settings are still shown and the cell says why.
     - **No claim about inheritance:** the same value in two business units does not show that one inherits it from the other, and the panel says so.
     - **Read only:** it never opens **Edit** and never saves.
     - **Kept only in this browser tab,** until it is closed.

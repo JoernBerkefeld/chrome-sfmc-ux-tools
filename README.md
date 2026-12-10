@@ -21,7 +21,7 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **Transactional SMS, push and OTT messages in a list:** a new entry in the Mobile Studio menu shows them, and lets you create, change and delete them. Transactional emails are there too, to look at only. Marketing Cloud itself has no place for this.
 - **The Audit Trail on screen:** a new entry **Audit Trail** in your user menu, below **Setup**, lists what was changed in the account and who signed in. Marketing Cloud records this but has no screen for it.
 - **Business rules on screen:** a new entry **Business Rules** in your user menu lists the switches and limits of your account, such as which features are on, in plain words. Marketing Cloud has no screen for them.
-- **Security Settings of all business units side by side:** a button on Marketing Cloud's Security Settings page compares session, login and password settings of every business unit you can open. Marketing Cloud shows them one business unit at a time.
+- **Security Settings of all business units side by side:** a button on Marketing Cloud's Security Settings page compares session, login and password settings and the Login IP Allowlist of every business unit you can open. Marketing Cloud shows them one business unit at a time.
 - **Delete in Mobile Studio:** MobileConnect and MobilePush get what they lack, a way to delete one message or many, after a question that names each of them.
 - **Links to a Content Builder asset:** the address shows which asset is open, and in which business unit, so you can send it to a coworker who also has the extension. In another business unit, the link offers to switch first.
 - **Links into Email Studio:** the same for data extensions and lists, and for folders of data extensions, lists, groups and data filters.
@@ -750,6 +750,12 @@ Each business unit has its own **security settings**: session timeout, when logi
     - **Show only differences** is ticked at first. The search box finds settings and values.
     - **Download CSV** saves the comparison on show.
     - **Read again** starts a new comparison.
+- **Login IP Allowlist:** after the settings, one more row **Entries** shows which IP addresses each business unit allows for logins (**Setup > Security > Login IP Allowlist**).
+    - Each allowed range on its own line: start and end address, description and login source, sorted by address. **No entries** when the list is empty.
+    - Only where the business unit uses **its own list**. Where it uses the enterprise list, the cell says **Uses the enterprise list** in grey, because its own list does not apply then.
+    - If Marketing Cloud has more entries than the extension could read, the cell says how many of how many were read.
+    - If the list cannot be read, the cell says why; the settings are still shown.
+    - The extension only reads the list. It never adds, changes or removes an entry.
 - **Same value does not mean inherited:** a business unit takes the settings of its parent until someone changes one of its own, and after that it keeps its own for good. The same value in two business units can also be copied by hand, so the table does not say which business units inherit.
 - **Read only:** the extension never clicks **Edit** and never saves. Changing security settings stays on Marketing Cloud's own page.
 - **Kept only in this tab:** the comparison stays until you close this browser tab. It is stored nowhere else.

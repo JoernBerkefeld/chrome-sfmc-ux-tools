@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+    <head>
+        <title>Login IP Allowlist</title>
+    </head>
+    <body>
+        <!-- a made-up Login IP Allowlist page: no value in it is a real one; the addresses are
+             from the ranges reserved for documentation -->
+        <form id="form1" method="post" action="NetworkAccessListing.aspx?a=na">
+            <div id="grid1_dom"></div>
+            <script type="text/javascript">
+                //<![CDATA[
+                window.ComponentArt_Init_grid1 = function () {
+                    window.grid1 = new ComponentArt_Grid('grid1');
+                    grid1_level_0 = [
+                        ['TableName', ''],
+                        [
+                            'Columns',
+                            [
+                                ['Checked', '&nbsp;', 0, 1],
+                                ['ID', 'ID', 0, 0],
+                                ['MinIp', 'Start IP Address', 1, 1],
+                                ['MaxIp', 'End IP Address', 1, 1],
+                                ['Description', 'Description', 1, 1],
+                                ['AffectedSource', 'Login Source', 1, 1],
+                            ],
+                        ],
+                        ['DataKeyField', 'ID'],
+                    ];
+                    grid1.Levels = [grid1_level_0];
+                    grid1.Data = /*ROWS*/;
+                    grid1.Properties = [['PageSize', 25], ['RecordCount', /*COUNT*/], ['AllowPaging', 1], ['CurrentPageIndex', 0]];
+                    grid1.Initialize();
+                };
+                //]]>
+            </script>
+        </form>
+    </body>
+</html>

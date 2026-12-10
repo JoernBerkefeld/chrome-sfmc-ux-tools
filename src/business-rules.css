@@ -405,6 +405,10 @@
     color: #747474;
     font-style: italic;
 }
+/* Security Settings comparison: a cell with one entry of the Login IP Allowlist per line */
+.sfmc-ux-tools-rules-lines {
+    white-space: pre-line;
+}
 .sfmc-ux-tools-rules-run {
     background: #fff;
     border: 1px solid #c9c9c9;

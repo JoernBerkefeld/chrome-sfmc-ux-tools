@@ -567,3 +567,184 @@ test('the CSV of the comparison has the section, the setting and one column per 
         ],
     );
 });
+
+// made-up business units for the Login IP Allowlist: the addresses are from the ranges reserved
+// for documentation
+const OWN_LIST = 'Example business unit level';
+const ENTERPRISE = 'Example enterprise level';
+const sourced = (value) =>
+    settings('30 minutes', [
+        { key: 'lblMemberIpWhitelistSource', label: 'IP Allowlisting List Source', value },
+    ]);
+const ALLOWLIST_UNITS = [
+    { mid: '300000001', name: 'Made-up Many' },
+    { mid: '300000002', name: 'Made-up None' },
+    { mid: '300000003', name: 'Made-up Enterprise' },
+    { mid: '300000004', name: 'Made-up Error' },
+    { mid: '300000005', name: 'Made-up No Source' },
+];
+const ALLOWLIST_RESULTS = {
+    300000001: {
+        ...sourced(OWN_LIST),
+        allowlist: {
+            entries: [
+                {
+                    start: '203.0.113.10',
+                    end: '203.0.113.20',
+                    description: 'Made-up lab',
+                    source: 'Example source',
+                },
+                {
+                    start: '192.0.2.10',
+                    end: '192.0.2.10',
+                    description: '',
+                    source: 'Example source',
+                },
+                {
+                    start: '192.0.2.9',
+                    end: '192.0.2.9',
+                    description: 'Made-up office',
+                    source: 'Example other',
+                },
+            ],
+            total: 5,
+        },
+    },
+    300000002: { ...sourced(OWN_LIST), allowlist: { entries: [], total: 0 } },
+    300000003: {
+        ...sourced(ENTERPRISE),
+        allowlist: {
+            entries: [{ start: '198.51.100.1', end: '198.51.100.1', description: '', source: '' }],
+            total: 1,
+        },
+    },
+    300000004: {
+        ...sourced(OWN_LIST),
+        allowlistError: 'The Login IP Allowlist could not be read in this business unit.',
+    },
+    300000005: {
+        ...settings('30 minutes'),
+        allowlist: {
+            entries: [{ start: '198.51.100.7', end: '198.51.100.8', description: '', source: '' }],
+            total: 1,
+        },
+    },
+};
+const MANY = [
+    '192.0.2.9 – 192.0.2.9 · Made-up office · Example other',
+    '192.0.2.10 – 192.0.2.10 · Example source',
+    '203.0.113.10 – 203.0.113.20 · Made-up lab · Example source',
+    'Only 3 of 5 entries could be read.',
+];
+
+/**
+ * Opens a kept comparison of the made-up business units for the Login IP Allowlist.
+ *
+ * @returns {Promise.<object>} the tab
+ */
+async function keptAllowlist() {
+    const tab = browser();
+    tab.state.storage[RESULT] = JSON.stringify({
+        at: '2026-01-02T03:04:05.000Z',
+        isHome: true,
+        start: ALLOWLIST_UNITS[0],
+        units: ALLOWLIST_UNITS,
+        results: ALLOWLIST_RESULTS,
+        failed: [],
+    });
+    tab.load();
+    await settle();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    return tab;
+}
+
+test('the Login IP Allowlist comes after the settings, only where the business unit uses its own list', async () => {
+    const tab = await keptAllowlist();
+    const search = tab.panel().querySelector('.sfmc-ux-tools-rules-search');
+    search.value = 'entries';
+    search.dispatchEvent(new tab.state.page.Event('input'));
+    const rows = [...tab.panel().querySelectorAll(':scope tbody tr')];
+    assert.deepEqual(
+        rows.map((row) => [...row.children].map((cell) => cell.textContent)),
+        [
+            ['Login IP Allowlist'],
+            [
+                'Entries',
+                MANY.join('\n'),
+                'No entries',
+                'Uses the enterprise list',
+                'The Login IP Allowlist could not be read in this business unit.',
+                '198.51.100.7 – 198.51.100.8',
+            ],
+        ],
+    );
+    const cells = [...rows[1].querySelectorAll('td')].slice(1);
+    // the enterprise list in grey, as "not shown"; one entry per line
+    assert.deepEqual(
+        cells.map((cell) => cell.classList.contains('sfmc-ux-tools-rules-not-sent')),
+        [false, false, true, false, false],
+    );
+    assert.deepEqual(
+        cells.map((cell) => cell.classList.contains('sfmc-ux-tools-rules-lines')),
+        [true, false, false, false, false],
+    );
+    // all differ: every cell is marked
+    assert.equal(cells.filter((cell) => cell.matches('.sfmc-ux-tools-rules-differs')).length, 5);
+    // the search finds the entries too
+    search.value = 'made-up lab';
+    search.dispatchEvent(new tab.state.page.Event('input'));
+    assert.equal(tab.panel().querySelectorAll(':scope tbody tr').length, 2);
+});
+
+test('the same allowlist in most business units is not marked', async () => {
+    const tab = browser();
+    const same = { ...sourced(OWN_LIST), allowlist: { entries: [], total: 0 } };
+    tab.state.storage[RESULT] = JSON.stringify({
+        at: '2026-01-02T03:04:05.000Z',
+        isHome: true,
+        start: ALLOWLIST_UNITS[0],
+        units: ALLOWLIST_UNITS.slice(0, 3),
+        results: { 300000001: same, 300000002: same, 300000003: sourced(ENTERPRISE) },
+        failed: [],
+    });
+    tab.load();
+    await settle();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    const row = [...tab.panel().querySelectorAll(':scope tbody tr')].at(-1);
+    assert.deepEqual(
+        [...row.children].map((cell) => [
+            cell.textContent,
+            cell.classList.contains('sfmc-ux-tools-rules-differs'),
+        ]),
+        [
+            ['Entries', false],
+            ['No entries', false],
+            ['No entries', false],
+            ['Uses the enterprise list', true],
+        ],
+    );
+});
+
+test('the CSV has the entries of the Login IP Allowlist on one line', async () => {
+    const tab = await keptAllowlist();
+    const saved = [];
+    tab.state.page.sfmcUxToolsCsv.save = (name, columns, rows) => {
+        saved.push({ columns: [...columns], rows: [...rows] });
+    };
+    tab.panel().querySelector('.sfmc-ux-tools-rules-download').click();
+    const [{ columns, rows }] = saved;
+    assert.deepEqual(
+        columns.map((column) => String(column.value(rows.at(-1)))),
+        [
+            'Login IP Allowlist',
+            'Entries',
+            MANY.join('; '),
+            'No entries',
+            'Uses the enterprise list',
+            'The Login IP Allowlist could not be read in this business unit.',
+            '198.51.100.7 – 198.51.100.8',
+        ],
+    );
+});

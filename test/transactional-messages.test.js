@@ -4270,7 +4270,7 @@ test('the entry and the panel carry the icon of the extension, which names it', 
         .panel()
         .querySelector('.sfmc-ux-tools-transactional-made-by').firstElementChild;
     for (const image of [inMenu, inPanel]) {
-        assert.equal(image.src, 'chrome-extension://id/icons/icon16.png');
+        assert.equal(image.src, 'chrome-extension://id/icons/icon.svg');
         assert.equal(image.alt, 'SFMC UX Tools');
     }
     // under the mouse, each says what the extension added there
@@ -4296,7 +4296,7 @@ test('the entry and the panel carry the icon of the extension, which names it', 
     // of a message, which has a test of its own
     assert.deepEqual(manifest.web_accessible_resources, [
         {
-            resources: ['icons/icon16.png'],
+            resources: ['icons/icon.svg'],
             matches: [
                 'https://*.exacttarget.com/*',
                 'https://*.marketingcloudapps.com/*',
@@ -4319,7 +4319,7 @@ test('the entry and the panel carry the icon of the extension, which names it', 
     const rule = /html \.sfmc-tooltip > \.sfmc-tooltip-icon \{([^}]*)\}/.exec(css)[1];
     assert.match(rule, /float: right;/);
     assert.match(rule, /width: 16px;\s+height: 16px;/);
-    assert.match(rule, /chrome-extension:\/\/__MSG_@@extension_id__\/icons\/icon16\.png/);
+    assert.match(rule, /chrome-extension:\/\/__MSG_@@extension_id__\/icons\/icon\.svg/);
     assert.equal(manifest.icons['16'], 'icons/icon16.png');
 });
 

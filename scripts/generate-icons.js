@@ -1,6 +1,8 @@
 /*
  * Draws the extension icon (an orange magnifying glass with white code brackets in its lens)
- * and writes it as PNG in the sizes Chrome needs. Run with `npm run icons` after changing the drawing.
+ * and writes it as PNG in the sizes Chrome needs, plus icon.svg from the same drawing for the small
+ * icon the extension puts into Marketing Cloud pages: a vector stays sharp on high-resolution
+ * screens, where a 16 pixel PNG gets blurry. Run with `npm run icons` after changing the drawing.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +26,8 @@ const BRACKETS = [
     [0.656, 0.469, 0.5625, 0.578],
 ];
 const BRACKET_HALF_WIDTH = 0.032;
+// natural size of icon.svg: the size of icon16.png, which it replaces in Marketing Cloud pages
+const PAGE_ICON_SIZE = 16;
 
 /**
  * Tests whether a point lies on the round-capped stroke of one of the line segments.
@@ -122,7 +126,53 @@ function renderPng(size) {
     ]);
 }
 
+/**
+ * Converts an rgb triple to a CSS colour.
+ *
+ * @param {number[]} colour rgb
+ * @returns {string} rgb() notation
+ */
+function cssColour(colour) {
+    return `rgb(${colour.join(',')})`;
+}
+
+/**
+ * Draws round-capped line segments as SVG lines.
+ *
+ * @param {number[][]} segments list of x1, y1, x2, y2
+ * @param {number} halfWidth half of the stroke width
+ * @param {number[]} colour rgb
+ * @returns {string} svg markup
+ */
+function svgStrokes(segments, halfWidth, colour) {
+    return segments
+        .map(
+            ([x1, y1, x2, y2]) =>
+                `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${cssColour(colour)}" stroke-width="${halfWidth * 2}" stroke-linecap="round"/>`,
+        )
+        .join('');
+}
+
+/**
+ * Renders the icon as SVG in unit coordinates, with the natural size of the PNG it replaces, so an
+ * img without a size set in CSS keeps its old size. Later shapes cover earlier ones in the order
+ * in which colourAt decides: the glass covers the end of the handle, the brackets lie on the glass.
+ *
+ * @returns {string} svg file content
+ */
+function renderSvg() {
+    return (
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${PAGE_ICON_SIZE}" height="${PAGE_ICON_SIZE}" viewBox="0 0 1 1">` +
+        svgStrokes(HANDLE, HANDLE_HALF_WIDTH, ORANGE) +
+        `<circle cx="${LENS.x}" cy="${LENS.y}" r="${LENS.rim}" fill="${cssColour(ORANGE)}"/>` +
+        `<circle cx="${LENS.x}" cy="${LENS.y}" r="${LENS.glass}" fill="${cssColour(PEACH)}"/>` +
+        svgStrokes(BRACKETS, BRACKET_HALF_WIDTH, WHITE) +
+        '</svg>\n'
+    );
+}
+
 mkdirSync(outputDirectory, { recursive: true });
 for (const size of [16, 48, 128]) {
     writeFileSync(path.join(outputDirectory, `icon${size}.png`), renderPng(size));
 }
+writeFileSync(path.join(outputDirectory, 'icon.svg'), renderSvg());

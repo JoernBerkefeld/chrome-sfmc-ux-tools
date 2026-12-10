@@ -43,6 +43,6 @@
     margin: 0 6px;
     vertical-align: middle;
     cursor: help;
-    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon16.png') center / contain
+    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon.svg') center / contain
         no-repeat;
 }

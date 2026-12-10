@@ -207,7 +207,7 @@ test('adds the entry below Setup in the user menu, once, with an icon that says 
     assert.deepEqual(items, ['Settings', 'Setup', 'Audit Trail', 'Cloud Preferences']);
     const icon = tab.entry().querySelector('img');
     assert.match(icon.title, /^SFMC UX Tools: .*Audit Trail/);
-    assert.equal(icon.src, 'chrome-extension://id/icons/icon16.png');
+    assert.equal(icon.src, 'chrome-extension://id/icons/icon.svg');
     // the menu is drawn again: still one entry
     tab.document.body.append(tab.document.createElement('div'));
     await tick();

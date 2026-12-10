@@ -542,7 +542,7 @@ test('Next: the lists of suggestions of the page itself keep their look, and onl
     assert.doesNotMatch(css, /\.sfmc-hints::before/);
     assert.match(
         css,
-        /\.sfmc-hints > \.sfmc-hints-icon \{[^}]*position: absolute;\s+top: 3px;\s+right: 4px;[^}]*url\('chrome-extension:\/\/__MSG_@@extension_id__\/icons\/icon16\.png'\)/,
+        /\.sfmc-hints > \.sfmc-hints-icon \{[^}]*position: absolute;\s+top: 3px;\s+right: 4px;[^}]*url\('chrome-extension:\/\/__MSG_@@extension_id__\/icons\/icon\.svg'\)/,
     );
 });
 
@@ -807,7 +807,7 @@ test('the manifest runs the language and formatting scripts in the content edito
         manifest.web_accessible_resources
             .filter((entry) => entry.matches.some((match) => match.includes('force.com')))
             .map((entry) => entry.resources),
-        [['icons/icon16.png']],
+        [['icons/icon.svg']],
     );
 });
 

@@ -488,7 +488,7 @@ test('the Delete button of a MobileConnect message comes and goes with the route
     assert.equal(button.parentElement, at.document.querySelector('header.header'));
     assert.equal(button.textContent, 'Delete');
     assert.equal(button.value, 'MTo3');
-    assert.equal(button.querySelector('img').src, 'chrome-extension://id/icons/icon16.png');
+    assert.equal(button.querySelector('img').src, 'chrome-extension://id/icons/icon.svg');
     assert.equal(
         button.querySelector('img').title,
         'SFMC UX Tools: added this button, which deletes this message.',
@@ -1370,7 +1370,7 @@ test('the manifest runs the script in the frames of both apps, in the extensionâ
     });
     // the icon on the buttons and the dialog can be loaded there
     const icons = manifest.web_accessible_resources.find((entry) =>
-        entry.resources.includes('icons/icon16.png'),
+        entry.resources.includes('icons/icon.svg'),
     );
     assert.ok(icons.matches.includes('https://*.marketingcloudapps.com/*'));
     assert.deepEqual(manifest.host_permissions, ['https://*.marketingcloudapps.com/*']);

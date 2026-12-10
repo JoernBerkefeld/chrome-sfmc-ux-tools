@@ -433,7 +433,7 @@ html[data-sfmc-ux-tools-next] .CodeMirror-hints.sfmc-hints > .sfmc-hints-icon {
     right: 4px;
     width: 16px;
     height: 16px;
-    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon16.png') center / contain
+    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon.svg') center / contain
         no-repeat;
 }
 .CodeMirror-hint .sfmc-hint-detail {
@@ -489,7 +489,7 @@ html .sfmc-tooltip > .sfmc-tooltip-icon {
     width: 16px;
     height: 16px;
     margin: 4px 0 4px 8px;
-    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon16.png') center / contain
+    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon.svg') center / contain
         no-repeat;
 }
 html .sfmc-tooltip p,
@@ -648,7 +648,7 @@ html .sfmc-tooltip a:hover {
     width: 16px;
     height: 16px;
     margin: 0 0 4px 8px;
-    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon16.png') center / contain
+    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon.svg') center / contain
         no-repeat;
 }
 .sfmc-rich-text-notice a {
@@ -719,7 +719,7 @@ html[data-sfmc-ux-tools-file-kind='text'] .sfmc-format-button {
     width: 16px;
     height: 16px;
     margin-right: 6px;
-    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon16.png') center / contain
+    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon.svg') center / contain
         no-repeat;
     vertical-align: text-bottom;
 }

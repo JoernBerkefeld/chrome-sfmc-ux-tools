@@ -53,7 +53,7 @@
      */
     function icon() {
         const image = document.createElement('img');
-        image.src = chrome.runtime.getURL('icons/icon16.png');
+        image.src = chrome.runtime.getURL('icons/icon.svg');
         image.alt = '';
         image.width = 16;
         image.height = 16;

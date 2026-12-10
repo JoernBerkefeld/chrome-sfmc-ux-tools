@@ -610,7 +610,7 @@ test('the manifest runs the frame’s script in Email Studio and the other one o
     assert.ok(
         manifest.web_accessible_resources.some(
             (item) =>
-                item.resources.includes('icons/icon16.png') &&
+                item.resources.includes('icons/icon.svg') &&
                 item.matches.includes('https://*.exacttarget.com/*'),
         ),
     );

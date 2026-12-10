@@ -19,7 +19,7 @@
     const TITLE = 'Business Rules';
     // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
     const MADE_BY = 'SFMC UX Tools';
-    const ICON = chrome.runtime.getURL('icons/icon16.png');
+    const ICON = chrome.runtime.getURL('icons/icon.svg');
     // where the page passes the call on to Marketing Cloud's server; it reads, and changes nothing
     const API = '/cloud/fuelapi/internal/v1/access/businessrules';
     const MARK = 'data-sfmc-ux-tools-rules';

@@ -24,7 +24,7 @@
     const TITLE = 'Transactional Messages';
     // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
     const MADE_BY = 'SFMC UX Tools';
-    const ICON = chrome.runtime.getURL('icons/icon16.png');
+    const ICON = chrome.runtime.getURL('icons/icon.svg');
     const ISSUES = 'https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues';
     // where the page passes calls on to the REST API
     const API = '/cloud/fuelapi/';

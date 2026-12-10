@@ -10,7 +10,7 @@
     height: 16px;
     margin-right: 6px;
     vertical-align: middle;
-    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon16.png') center / contain
+    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon.svg') center / contain
         no-repeat;
 }
 .sfmc-ux-tools-de-info-icon[title] {

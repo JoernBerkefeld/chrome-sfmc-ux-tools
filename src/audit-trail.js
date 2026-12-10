@@ -16,7 +16,7 @@
     const TITLE = 'Audit Trail';
     // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
     const MADE_BY = 'SFMC UX Tools';
-    const ICON = chrome.runtime.getURL('icons/icon16.png');
+    const ICON = chrome.runtime.getURL('icons/icon.svg');
     // where the page passes calls on to the REST API, and the part of it that holds the records
     const API = '/cloud/fuelapi/data/v1/audit/';
     // without it the API hands out the oldest first, although its reference says otherwise

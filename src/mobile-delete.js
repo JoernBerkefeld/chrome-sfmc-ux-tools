@@ -346,7 +346,7 @@
     // the id of a journey, and the address of the Marketing Cloud page, as a link is made of them
     const JOURNEY_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
     const SHELL = /^https:\/\/mc\.[\da-z.-]+\.exacttarget\.com$/;
-    const ICON = chrome.runtime.getURL('icons/icon16.png');
+    const ICON = chrome.runtime.getURL('icons/icon.svg');
     // where the app passes calls on to the REST API
     const API = `${app.api ?? app.path}fuelapi/`;
     // the ids of the messages ticked in the list

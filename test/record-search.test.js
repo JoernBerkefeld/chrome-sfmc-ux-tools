@@ -569,11 +569,11 @@ test('the manifest runs the search in Contact Builder, in the page’s own world
     assert.equal(entry.all_frames, true);
     // the icon is loaded by the page
     const css = read('../src/record-search.css');
-    assert.match(css, /chrome-extension:\/\/__MSG_@@extension_id__\/icons\/icon16\.png/);
+    assert.match(css, /chrome-extension:\/\/__MSG_@@extension_id__\/icons\/icon\.svg/);
     assert.ok(
         manifest.web_accessible_resources.some(
             (item) =>
-                item.resources.includes('icons/icon16.png') &&
+                item.resources.includes('icons/icon.svg') &&
                 item.matches.includes('https://*.marketingcloudapps.com/*'),
         ),
     );

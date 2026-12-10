@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **Sharp icon on high-resolution screens:** the small icon the extension puts into Marketing Cloud pages to mark what it added was blurry on 4K monitors and tablets. It now stays sharp on every screen, and it looks the same as before.
+
 ## [3.0.0] - 2026-12-08
 
 ### Added

@@ -682,6 +682,10 @@
                 since: text(state.since),
                 start: { name: text(state.start?.name), mid: text(state.start?.mid) },
             };
+            // which comparison runs (all-bus-run.js), so that the other tabs say which
+            if (typeof state.kind === 'string') {
+                run.kind = state.kind;
+            }
             await chrome.storage.session.set({ [RUN_KEY]: run });
         } else {
             const kept = (await chrome.storage.session.get(RUN_KEY))[RUN_KEY];

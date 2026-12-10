@@ -352,6 +352,19 @@
 .sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-here {
     font-weight: 700;
 }
+/* Security Settings comparison: a section bar is a th in the body; the rule above that keeps the
+   th of the business units at the top must not catch it, or every bar sticks there too and covers
+   the business units (seen live) */
+.sfmc-ux-tools-rules-section th {
+    background: #f3f3f3;
+    box-shadow: none;
+    position: static;
+}
+/* its title stays at the left while the business units scroll sideways */
+.sfmc-ux-tools-rules-section-title {
+    left: 8px;
+    position: sticky;
+}
 /* the rule's name stays in view while the business units scroll sideways */
 .sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name,
 .sfmc-ux-tools-rules-compare-table .sfmc-ux-tools-rules-name-head {

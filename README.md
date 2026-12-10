@@ -21,6 +21,7 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **Transactional SMS, push and OTT messages in a list:** a new entry in the Mobile Studio menu shows them, and lets you create, change and delete them. Transactional emails are there too, to look at only. Marketing Cloud itself has no place for this.
 - **The Audit Trail on screen:** a new entry **Audit Trail** in your user menu, below **Setup**, lists what was changed in the account and who signed in. Marketing Cloud records this but has no screen for it.
 - **Business rules on screen:** a new entry **Business Rules** in your user menu lists the switches and limits of your account, such as which features are on, in plain words. Marketing Cloud has no screen for them.
+- **Security Settings of all business units side by side:** a button on Marketing Cloud's Security Settings page compares session, login and password settings of every business unit you can open. Marketing Cloud shows them one business unit at a time.
 - **Delete in Mobile Studio:** MobileConnect and MobilePush get what they lack, a way to delete one message or many, after a question that names each of them.
 - **Links to a Content Builder asset:** the address shows which asset is open, and in which business unit, so you can send it to a coworker who also has the extension. In another business unit, the link offers to switch first.
 - **Links into Email Studio:** the same for data extensions and lists, and for folders of data extensions, lists, groups and data filters.
@@ -727,6 +728,32 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
     - **When Marketing Cloud does not answer**, it asks whether you are still logged in.
 - **Tried on a real account:** the entry in the user menu, the table of all 375 rules of a business unit, the search, every filter, the details and **← Back to the list**. The comparison of all business units was tried too. Not tried yet: what a user without administrator roles sees.
 - **Always marked as ours:** the panel shows the icon and **SFMC UX Tools** at its top.
+
+### Security Settings: all business units side by side
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+Each business unit has its own **security settings**: session timeout, when logins expire, how many wrong passwords lock a user out, password rules, export and audit settings. Marketing Cloud shows them only for the business unit you are in. The extension reads them in every business unit and puts them in one table, so you see at once where they differ.
+
+- **Where:** **Setup > Security > Security Settings**. Next to Marketing Cloud's own **Edit** there is a new button **Compare business units**, with this extension's small icon. Point at the icon to read what it does.
+- **Before it starts,** a panel says how many business units you have access to and that this tab switches to each of them and back. Nothing happens before you click **Start**.
+    - **Save open work first:** each switch reloads every Marketing Cloud tab, and changes not saved by then are lost.
+    - **Other Marketing Cloud tabs** are listed, each with a **Go to tab** button.
+    - **Only business units you have access to** can be read.
+- **While it runs,** a box covers the page with the business unit being read, the time so far and **Cancel**. Other Marketing Cloud tabs show a box too. It works exactly like **Compare all business units** of the business rules.
+- **At the end** the tab is back in the business unit you started in, on Marketing Cloud's start page, and the comparison opens.
+- **The comparison:**
+    - One row per setting, grouped and named as on Marketing Cloud's page.
+    - One column per business unit with its name and MID: the parent first, then the others by name. The business unit you are in is bold.
+    - A value that differs from what most business units have is marked.
+    - **not shown** means the page of that business unit has no such row.
+    - **Show only differences** is ticked at first. The search box finds settings and values.
+    - **Download CSV** saves the comparison on show.
+    - **Read again** starts a new comparison.
+- **Same value does not mean inherited:** a business unit takes the settings of its parent until someone changes one of its own, and after that it keeps its own for good. The same value in two business units can also be copied by hand, so the table does not say which business units inherit.
+- **Read only:** the extension never clicks **Edit** and never saves. Changing security settings stays on Marketing Cloud's own page.
+- **Kept only in this tab:** the comparison stays until you close this browser tab. It is stored nowhere else.
+- **What it relies on:** the extension reads the same Security Settings page that Marketing Cloud shows you, in a small hidden frame it adds to the Marketing Cloud page while it reads, once Marketing Cloud has opened that business unit. If Salesforce changes that page, the comparison says which business units it could not read.
 
 ### Delete in Mobile Studio
 

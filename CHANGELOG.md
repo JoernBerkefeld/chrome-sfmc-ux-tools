@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Security Settings of all business units side by side**: each business unit has its own security settings, such as session timeout, lockout and password rules. Marketing Cloud shows them only for the business unit you are in. A new button **Compare business units** on Marketing Cloud's own page **Setup > Security > Security Settings**, next to **Edit**, reads them in every business unit you have access to and lists them in one table.
+    - **The same run as the business rules:** before it starts, a panel says what happens, warns to save open work and lists the other Marketing Cloud tabs. Nothing happens before you click **Start**. The tab then switches to each business unit and back, with a box over the page, the time so far and **Cancel**.
+    - **One table:** one row per setting, grouped as on Marketing Cloud's page, one column per business unit, the parent first. Values that differ from what most business units have are marked; **not shown** means that business unit's page has no such row.
+    - **Show only differences** (on at first), search, **Download CSV** and **Read again**.
+    - **No claim about inheritance:** the same value in two business units does not show that one inherits it from the other, and the panel says so.
+    - **Read only:** it never opens **Edit** and never saves.
+    - **Kept only in this browser tab,** until it is closed.
+    - The extension runs one more script on Marketing Cloud's own Security Settings page and in a hidden frame of the Marketing Cloud page. It needs no new permission.
+
+### Changed
+
+- The way **Compare all business units** of the business rules switches through the business units is now shared with the Security Settings comparison. It works as before.
+
 ### Fixed
 
 - **Sharp icon on high-resolution screens:** the small icon the extension puts into Marketing Cloud pages to mark what it added was blurry on 4K monitors and tablets. It now stays sharp on every screen, and it looks the same as before.

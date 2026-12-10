@@ -1,0 +1,569 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { afterEach, test } from 'node:test';
+import { JSDOM } from 'jsdom';
+
+const read = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+const scripts = [
+    'csv.js',
+    'business-rules-map.js',
+    'business-rules.js',
+    'all-bus-run.js',
+    'security-settings-all.js',
+].map((file) => read(file));
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = async () => {
+    for (let index = 0; index < 20; index++) {
+        await tick();
+    }
+};
+const ORIGIN = 'https://mc.s7.exacttarget.com';
+const MEMBERS = 'https://members.s7.exacttarget.com';
+const COMPARE = 'sfmc-ux-tools:security:compare';
+const READ = 'sfmc-ux-tools:security:read';
+const VALUES = 'sfmc-ux-tools:security:values';
+const READY = 'sfmc-ux-tools:security:ready';
+// Marketing Cloud's own Init.aspx frame, which sets the session of the classic host
+const MC_INIT = `${MEMBERS}/Init.aspx?hub=1&context=made-up`;
+const OWN = 'iframe[data-sfmc-ux-tools="security-settings"]';
+const RUN = 'sfmcUxToolsSecurityRun';
+const RESULT = 'sfmcUxToolsSecurityCompared';
+const PANEL = 'dialog.sfmc-ux-tools-security-panel';
+
+// made-up business units and settings: no value here is a real one
+const PARENT = { mid: '200000001', name: 'Made-up Parent', type: 'ENTERPRISE_2' };
+const CHILD = { mid: '200000002', name: 'Made-up Child' };
+const BROKEN = { mid: '200000003', name: 'Made-up Broken' };
+const HIDDEN = { mid: '200000004', name: 'Made-up Hidden', hasAccess: false };
+const UNITS = [PARENT, CHILD, BROKEN, HIDDEN];
+const settings = (timeout, rows = []) => ({
+    sections: [
+        {
+            id: 'SubHeaderSection',
+            title: 'Session Settings',
+            rows: [{ key: 'lblExampleTimeout', label: 'Example Timeout', value: timeout }],
+        },
+        {
+            id: 'LoginSection',
+            title: 'Login',
+            rows: [{ key: 'lblExampleAttempts', label: 'Example Attempts', value: '5' }, ...rows],
+        },
+    ],
+});
+const ANSWERS = {
+    [PARENT.mid]: {
+        data: settings('30 minutes', [
+            { key: 'lblExampleAllowlist', label: 'Example Allowlist', value: 'Made-up on' },
+        ]),
+    },
+    [CHILD.mid]: { data: settings('45 minutes') },
+    [BROKEN.mid]: { error: 'Made-up reason the page could not be read.' },
+};
+const reply = (body) => ({ ok: true, status: 200, json: async () => body });
+
+// every page a test loaded; closed after it, which stops its timers
+const pages = [];
+afterEach(() => {
+    for (const page of pages.splice(0)) {
+        page.close();
+    }
+});
+
+/**
+ * One browser tab that shows the Marketing Cloud page, a session storage that survives its loads,
+ * and a made-up Marketing Cloud behind it. Unless told otherwise, Marketing Cloud adds its own
+ * Init.aspx frame shortly after the page has loaded, and that frame loads soon after. The frame of
+ * the extension gets a made-up reader: it says it is ready and answers each request with the
+ * settings of the business unit the session is in, unless told otherwise.
+ *
+ * @param {{isAnswering?: boolean, isAddingInit?: boolean}} [options] whether the reader in the
+ * extension's frame says it is ready and answers by itself, and whether Marketing Cloud's
+ * Init.aspx frame comes and loads by itself
+ * @returns {object} the tab and helpers
+ */
+function browser({ isAnswering = true, isAddingInit = true } = {}) {
+    const state = {
+        current: CHILD.mid,
+        storage: {},
+        gone: [],
+        followed: 0,
+        asked: [],
+        frames: [],
+        // the extension's frames, as added
+        added: [],
+        // what Marketing Cloud's own frame was asked: must stay empty
+        initAsked: [],
+        // the requests the browser has a Resource Timing record of, by address
+        timing: {},
+    };
+
+    /**
+     * Loads the Marketing Cloud page in the tab.
+     *
+     * @returns {object} the page
+     */
+    function load() {
+        const { window } = new JSDOM('<!doctype html><body></body>', {
+            runScripts: 'outside-only',
+            url: `${ORIGIN}/cloud/`,
+        });
+        for (const [key, value] of Object.entries(state.storage)) {
+            window.sessionStorage.setItem(key, value);
+        }
+        window.eval(`
+            HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+            HTMLDialogElement.prototype.close = function () {
+                this.removeAttribute('open');
+                this.dispatchEvent(new Event('close'));
+            };
+        `);
+        window.chrome = {
+            runtime: {
+                id: 'extension-id',
+                getURL: (path) => `chrome-extension://id/${path}`,
+                onMessage: { addListener: () => {} },
+                sendMessage: async () => ({ pages: [] }),
+            },
+        };
+        window.fetch = async (url) => {
+            if (url.endsWith('/accounts/@current')) {
+                return reply({ accountId: Number(state.current) });
+            }
+            return reply({
+                count: UNITS.length,
+                items: UNITS.map((unit) => ({
+                    accountId: Number(unit.mid),
+                    name: unit.name,
+                    accountType: unit.type ?? 'BUSINESS_UNIT',
+                    hasAccess: unit.hasAccess ?? true,
+                })),
+            });
+        };
+        window.performance.getEntriesByName = (name) => state.timing[name] ?? [];
+        /**
+         * Adds Marketing Cloud's own Init.aspx frame to the page, not loaded yet.
+         *
+         * @returns {HTMLIFrameElement} the frame
+         */
+        state.addInit = () => {
+            const init = window.document.createElement('iframe');
+            init.src = MC_INIT;
+            init.hidden = true;
+            window.document.body.append(init);
+            init.contentWindow.postMessage = (message, target) => {
+                state.initAsked.push({ message, target });
+            };
+            return init;
+        };
+        /**
+         * Sends a message to the page, as the newest members frame does unless told otherwise.
+         *
+         * @param {object} data the message
+         * @param {{origin?: string, source?: object}} [from] who sends it
+         */
+        state.answer = (data, { origin = MEMBERS, source = state.frames.at(-1) } = {}) => {
+            window.dispatchEvent(new window.MessageEvent('message', { data, origin, source }));
+        };
+        // the made-up reader in each members Init.aspx frame the page adds
+        new window.MutationObserver((changes) => {
+            const nodes = changes.flatMap((change) => [...change.addedNodes]);
+            for (const added of nodes) {
+                if (added.tagName !== 'IFRAME' || !added.matches(OWN)) {
+                    continue;
+                }
+                const reader = added.contentWindow;
+                state.added.push(added);
+                state.frames.push(reader);
+                reader.postMessage = (message, target) => {
+                    state.asked.push({ message, target });
+                    if (!isAnswering || message.type !== READ) {
+                        return;
+                    }
+                    const answer = ANSWERS[state.current];
+                    window.setTimeout(() => {
+                        state.answer(
+                            { type: VALUES, id: message.id, ...answer },
+                            { source: reader },
+                        );
+                    }, 0);
+                };
+                if (isAnswering) {
+                    window.setTimeout(() => state.answer({ type: READY }, { source: reader }), 0);
+                }
+            }
+        }).observe(window.document.body, { childList: true, subtree: true });
+        const keep = () => {
+            state.storage = {};
+            for (let index = 0; index < window.sessionStorage.length; index++) {
+                const key = window.sessionStorage.key(index);
+                state.storage[key] = window.sessionStorage.getItem(key);
+            }
+        };
+        state.keep = keep;
+        for (const script of scripts) {
+            window.eval(script);
+        }
+        // the switch itself: kept here, and followed by the test
+        window.sfmcUxToolsSecuritySettingsAll.go = (address) => {
+            keep();
+            state.gone.push(address);
+        };
+        if (isAddingInit) {
+            // added by Marketing Cloud's script after the page has loaded, as seen live
+            window.setTimeout(() => {
+                const init = state.addInit();
+                window.setTimeout(() => {
+                    // the browser keeps a record of the finished request, and the frame loads
+                    state.timing[MC_INIT] = [{ responseEnd: 25 }];
+                    init.dispatchEvent(new window.Event('load'));
+                }, 0);
+            }, 0);
+        }
+        state.page = window;
+        pages.push(window);
+        return window;
+    }
+
+    /**
+     * Follows the switches the page asks for, until it asks for none.
+     */
+    async function follow() {
+        await settle();
+        while (state.gone.length > state.followed) {
+            state.current = new URL(state.gone[state.followed]).searchParams.get('m');
+            state.followed++;
+            load();
+            await settle();
+        }
+        state.keep();
+    }
+
+    const panel = () => state.page.document.querySelector(PANEL);
+    return {
+        state,
+        load,
+        follow,
+        panel,
+        mids: () => state.gone.map((address) => new URL(address).searchParams.get('m')),
+        texts: (part) =>
+            [...(panel()?.querySelectorAll(`.sfmc-ux-tools-rules-${part}`) ?? [])].map(
+                (element) => element.textContent,
+            ),
+    };
+}
+
+test('the compare message opens the prepare block only from the members host of the stack', async () => {
+    const tab = browser();
+    tab.load();
+    await settle();
+    // another stack, another host, and a message of another kind are all ignored
+    tab.state.answer({ type: COMPARE }, { origin: 'https://members.s4.exacttarget.com' });
+    tab.state.answer({ type: COMPARE }, { origin: 'https://evil.example.com' });
+    tab.state.answer({ type: 'sfmc-ux-tools:other' });
+    await settle();
+    assert.equal(tab.panel(), null);
+
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    assert.equal(tab.panel().getAttribute('open'), '');
+    assert.equal(
+        tab.panel().querySelector(':scope h2').textContent,
+        'Security Settings of all business units',
+    );
+    assert.match(
+        tab.panel().querySelector(':scope .sfmc-ux-tools-rules-made-by').textContent,
+        /SFMC UX Tools/u,
+    );
+    assert.match(
+        tab.texts('prepare-told')[0],
+        /reads the Security Settings of each of the 3 business units/u,
+    );
+    // nothing was read and nothing switched before Start
+    assert.deepEqual(tab.state.asked, []);
+    assert.deepEqual(tab.state.gone, []);
+    assert.equal(tab.state.storage[RUN], undefined);
+});
+
+test('read adds one hidden frame of its own and removes it once answered', async () => {
+    const tab = browser();
+    const page = tab.load();
+    await settle();
+    const [init] = page.document.querySelectorAll('iframe');
+    assert.equal(init.src, MC_INIT);
+    assert.equal(page.document.querySelector(OWN), null);
+    assert.deepEqual(await page.sfmcUxToolsSecuritySettingsAll.read(), ANSWERS[CHILD.mid].data);
+    const [frame] = tab.state.added;
+    assert.equal(tab.state.added.length, 1);
+    assert.equal(frame.hidden, true);
+    assert.equal(frame.dataset.sfmcUxTools, 'security-settings');
+    assert.equal(frame.src, `${MEMBERS}/Init.aspx`);
+    assert.equal(frame.isConnected, false);
+    assert.equal(page.document.querySelector(OWN), null);
+    assert.equal(tab.state.asked.length, 1);
+    const [{ message, target }] = tab.state.asked;
+    assert.equal(message.type, READ);
+    assert.equal(target, MEMBERS);
+    // Marketing Cloud's own frame stays, and is never asked
+    assert.ok(init.isConnected);
+    assert.deepEqual(tab.state.initAsked, []);
+});
+
+test("read adds no frame of its own before Marketing Cloud's Init.aspx frame has loaded", async () => {
+    const tab = browser({ isAddingInit: false });
+    const page = tab.load();
+    const init = tab.state.addInit();
+    const reading = page.sfmcUxToolsSecuritySettingsAll.read();
+    await settle();
+    assert.deepEqual(tab.state.added, []);
+    init.dispatchEvent(new page.Event('load'));
+    assert.equal((await reading).sections.length, 2);
+    assert.equal(tab.state.added.length, 1);
+    assert.deepEqual(tab.state.initAsked, []);
+});
+
+test("read adds its frame at once when Marketing Cloud's Init.aspx frame loaded before", async () => {
+    const tab = browser({ isAddingInit: false });
+    const page = tab.load();
+    tab.state.timing[MC_INIT] = [{ responseEnd: 12.5 }];
+    tab.state.addInit();
+    const reading = page.sfmcUxToolsSecuritySettingsAll.read();
+    await tick();
+    // no load event: the record of the finished request is enough
+    assert.equal(tab.state.added.length, 1);
+    assert.equal((await reading).sections.length, 2);
+    assert.deepEqual(tab.state.initAsked, []);
+});
+
+test("an unfinished record of Marketing Cloud's Init.aspx frame is no load", async () => {
+    const tab = browser({ isAddingInit: false });
+    const page = tab.load();
+    tab.state.timing[MC_INIT] = [{ responseEnd: 0 }];
+    const init = tab.state.addInit();
+    const reading = page.sfmcUxToolsSecuritySettingsAll.read();
+    await tick();
+    assert.deepEqual(tab.state.added, []);
+    init.dispatchEvent(new page.Event('load'));
+    assert.equal((await reading).sections.length, 2);
+    assert.equal(tab.state.added.length, 1);
+    assert.deepEqual(tab.state.initAsked, []);
+});
+
+test('read waits for the Init.aspx frame that Marketing Cloud adds later', async () => {
+    const tab = browser({ isAddingInit: false });
+    const page = tab.load();
+    const reading = page.sfmcUxToolsSecuritySettingsAll.read();
+    await settle();
+    assert.deepEqual(tab.state.added, []);
+    const init = tab.state.addInit();
+    await settle();
+    // there, but not loaded yet
+    assert.deepEqual(tab.state.added, []);
+    init.dispatchEvent(new page.Event('load'));
+    assert.equal((await reading).sections.length, 2);
+    assert.equal(tab.state.added.length, 1);
+    assert.deepEqual(tab.state.initAsked, []);
+});
+
+test('read asks only once the reader in its own frame says it is ready', async () => {
+    const tab = browser({ isAnswering: false });
+    const page = tab.load();
+    const reading = page.sfmcUxToolsSecuritySettingsAll.read();
+    await settle();
+    assert.deepEqual(tab.state.asked, []);
+    // a ready message from another origin or another window does not count
+    tab.state.answer({ type: READY }, { origin: 'https://members.s4.exacttarget.com' });
+    tab.state.answer({ type: READY }, { source: page });
+    await settle();
+    assert.deepEqual(tab.state.asked, []);
+    tab.state.answer({ type: READY });
+    await settle();
+    assert.equal(tab.state.asked.length, 1);
+    const [{ message, target }] = tab.state.asked;
+    assert.equal(message.type, READ);
+    assert.equal(target, MEMBERS);
+    tab.state.answer({ type: VALUES, id: message.id, data: settings('1 minute') });
+    assert.equal((await reading).sections.length, 2);
+});
+
+test('read takes only the answer with its own id from its own frame', async () => {
+    const tab = browser({ isAnswering: false });
+    const page = tab.load();
+    let said;
+    const reading = (async () => {
+        said = { data: await page.sfmcUxToolsSecuritySettingsAll.read() };
+    })();
+    await settle();
+    tab.state.answer({ type: READY });
+    await settle();
+    const { id } = tab.state.asked[0].message;
+    const data = settings('15 minutes');
+    // another origin, another window, another request: none of them counts
+    tab.state.answer({ type: VALUES, id, data }, { origin: 'https://members.s4.exacttarget.com' });
+    tab.state.answer({ type: VALUES, id, data }, { source: page });
+    tab.state.answer({ type: VALUES, id: `${id}-other`, data });
+    await settle();
+    assert.equal(said, undefined);
+    assert.equal(page.document.querySelectorAll(OWN).length, 1);
+    tab.state.answer({ type: VALUES, id, data });
+    await reading;
+    assert.deepEqual(said, { data });
+    assert.equal(page.document.querySelector(OWN), null);
+});
+
+test('read rejects an error answer with its reason, and an answer without sections', async () => {
+    const tab = browser({ isAnswering: false });
+    const page = tab.load();
+    const answered = async (body) => {
+        const reading = page.sfmcUxToolsSecuritySettingsAll.read();
+        await settle();
+        tab.state.answer({ type: READY });
+        await settle();
+        tab.state.answer({ type: VALUES, id: tab.state.asked.at(-1).message.id, ...body });
+        return reading;
+    };
+    await assert.rejects(answered({ error: 'Made-up failure.' }), /^Error: Made-up failure\.$/u);
+    assert.equal(page.document.querySelector(OWN), null);
+    await assert.rejects(
+        answered({ data: { sections: [] } }),
+        /could not be read in this business unit/u,
+    );
+    await assert.rejects(answered({}), /could not be read in this business unit/u);
+    assert.equal(page.document.querySelector(OWN), null);
+});
+
+test('read asks again when its frame says it is ready again, and takes the first answer', async () => {
+    const tab = browser({ isAnswering: false });
+    const page = tab.load();
+    const reading = page.sfmcUxToolsSecuritySettingsAll.read();
+    await settle();
+    tab.state.answer({ type: READY });
+    await settle();
+    const { id } = tab.state.asked[0].message;
+    // the frame loaded again: the same request goes once more
+    tab.state.answer({ type: READY });
+    await settle();
+    assert.equal(tab.state.asked.length, 2);
+    assert.deepEqual(structuredClone(tab.state.asked[1]), {
+        message: { type: READ, id },
+        target: MEMBERS,
+    });
+    const first = settings('5 minutes');
+    tab.state.answer({ type: VALUES, id, data: first });
+    tab.state.answer({ type: VALUES, id, data: settings('6 minutes') });
+    assert.deepEqual(await reading, first);
+    // once answered, a ready message asks nothing more
+    tab.state.answer({ type: READY });
+    await settle();
+    assert.equal(tab.state.asked.length, 2);
+});
+
+test('a run reads each business unit, names the one that failed, and marks what differs', async () => {
+    const tab = browser();
+    tab.load();
+    await settle();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    tab.panel().querySelector('.sfmc-ux-tools-rules-start').click();
+    await tab.follow();
+    // the business unit the user is in is read without a switch; the one without access never
+    assert.deepEqual(tab.mids(), [PARENT.mid, BROKEN.mid, CHILD.mid]);
+    assert.equal(tab.state.current, CHILD.mid);
+    assert.equal(tab.state.storage[RUN], undefined);
+    assert.ok(tab.state.storage[RESULT]);
+    assert.equal(tab.panel().getAttribute('open'), '');
+    assert.match(tab.texts('compared')[0], /: 2 business units\.$/u);
+    assert.deepEqual(tab.texts('warning'), [
+        `Not read: ${BROKEN.name} (MID ${BROKEN.mid}). Made-up reason the page could not be read.`,
+    ]);
+    assert.ok(
+        tab
+            .texts('about')
+            .includes(
+                'The same value in two business units does not show that one inherits it from the other.',
+            ),
+    );
+    assert.deepEqual(tab.texts('kept'), [
+        'Kept only in this browser tab, until you close it. SFMC UX Tools stores it nowhere else.',
+    ]);
+    // the parent first, the business unit the user is in marked
+    const heads = [...tab.panel().querySelectorAll(':scope thead th.sfmc-ux-tools-rules-unit')];
+    assert.deepEqual(
+        heads.map((head) => head.firstChild.textContent),
+        [PARENT.name, CHILD.name],
+    );
+    assert.ok(heads[1].classList.contains('sfmc-ux-tools-rules-here'));
+    // only the settings that differ, at first, each under its section
+    const rows = () =>
+        [...tab.panel().querySelectorAll(':scope tbody tr')].map((row) =>
+            [...row.children].map((cell) => cell.textContent),
+        );
+    assert.deepEqual(rows(), [
+        ['Session Settings'],
+        ['Example Timeout', '30 minutes', '45 minutes'],
+        ['Login'],
+        ['Example Allowlist', 'Made-up on', 'not shown'],
+    ]);
+    const notShown = tab.panel().querySelector(':scope tbody .sfmc-ux-tools-rules-not-sent');
+    assert.equal(notShown.textContent, 'not shown');
+    assert.ok(notShown.classList.contains('sfmc-ux-tools-rules-differs'));
+    // two business units that do not agree: no value is held by most, so both are marked
+    const timeout = tab.panel().querySelectorAll(':scope tbody tr')[1];
+    const marked = timeout.querySelectorAll('.sfmc-ux-tools-rules-differs');
+    assert.equal(marked.length, 2);
+    assert.match(marked[0].title, /no value is held by most of them/u);
+
+    const only = tab.panel().querySelector(':scope .sfmc-ux-tools-rules-only input');
+    assert.equal(only.checked, true);
+    only.checked = false;
+    only.dispatchEvent(new tab.state.page.Event('change'));
+    assert.deepEqual(rows()[3], ['Example Attempts', '5', '5']);
+    assert.equal(rows()[3].length, 3);
+    assert.equal(
+        tab
+            .panel()
+            .querySelectorAll(':scope tbody tr')[3]
+            .querySelector('.sfmc-ux-tools-rules-differs'),
+        null,
+    );
+    const search = tab.panel().querySelector('.sfmc-ux-tools-rules-search');
+    search.value = 'allowlist';
+    search.dispatchEvent(new tab.state.page.Event('input'));
+    assert.deepEqual(rows(), [['Login'], ['Example Allowlist', 'Made-up on', 'not shown']]);
+
+    // the comparison opens again from the button while it is kept; "Read again" goes back
+    tab.panel().close();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    assert.equal(tab.texts('compared').length, 1);
+    tab.panel().querySelector('.sfmc-ux-tools-rules-compare').click();
+    await settle();
+    assert.equal(tab.texts('prepare-head').length, 1);
+});
+
+test('the CSV of the comparison has the section, the setting and one column per business unit', async () => {
+    const tab = browser();
+    tab.load();
+    await settle();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    tab.panel().querySelector('.sfmc-ux-tools-rules-start').click();
+    await tab.follow();
+    const saved = [];
+    tab.state.page.sfmcUxToolsCsv.save = (name, columns, rows) => {
+        saved.push({ name, columns: [...columns], rows: [...rows] });
+    };
+    tab.panel().querySelector('.sfmc-ux-tools-rules-download').click();
+    const [{ name, columns, rows }] = saved;
+    assert.match(name, /^security-settings-all-bus-200000001-\d{4}-\d{2}-\d{2}\.csv$/u);
+    assert.deepEqual(
+        columns.map((column) => String(column.title)),
+        ['Section', 'Setting', `${PARENT.mid}\n${PARENT.name}`, `${CHILD.mid}\n${CHILD.name}`],
+    );
+    assert.deepEqual(
+        rows.map((row) => columns.map((column) => String(column.value(row)))),
+        [
+            ['Session Settings', 'Example Timeout', '30 minutes', '45 minutes'],
+            ['Login', 'Example Allowlist', 'Made-up on', 'not shown'],
+        ],
+    );
+});

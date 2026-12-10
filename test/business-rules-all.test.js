@@ -9,6 +9,7 @@ const scripts = [
     'csv.js',
     'business-rules-map.js',
     'business-rules.js',
+    'all-bus-run.js',
     'business-rules-all.js',
 ].map((file) => read(file));
 const backgroundScript = read('background.js');

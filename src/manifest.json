@@ -59,6 +59,15 @@
             "run_at": "document_idle"
         },
         {
+            "matches": [
+                "https://*.exacttarget.com/Content/Administration/SecuritySettings.aspx*",
+                "https://*.exacttarget.com/*Init.aspx*"
+            ],
+            "js": ["security-settings.js"],
+            "all_frames": true,
+            "run_at": "document_end"
+        },
+        {
             "matches": ["https://*.marketingcloudapps.com/*"],
             "include_globs": ["https://content-builder.*"],
             "js": [
@@ -158,7 +167,9 @@
                 "audit-trail.js",
                 "business-rules-map.js",
                 "business-rules.js",
-                "business-rules-all.js"
+                "all-bus-run.js",
+                "business-rules-all.js",
+                "security-settings-all.js"
             ],
             "css": [
                 "editor-codemirror.css",

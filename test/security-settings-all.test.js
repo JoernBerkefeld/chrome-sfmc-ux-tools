@@ -775,3 +775,24 @@ test('the Cancel of the start step closes the panel while no comparison of the S
     assert.equal(tab.panel().hasAttribute('open'), false);
     assert.deepEqual(tab.state.gone, []);
 });
+
+test('the Security Settings tab shows when the panel opens on it with only the business rules kept', async () => {
+    const tab = browser();
+    tab.load();
+    await settle();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    tab.panel().querySelector('.sfmc-ux-tools-rules-start').click();
+    await tab.follow();
+    // only the comparison of the business rules is kept, and the page was reloaded
+    delete tab.state.storage[RESULT];
+    tab.load();
+    await settle();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    const selected = tab.panel().querySelector(':scope [role="tab"][aria-selected="true"]');
+    assert.equal(selected.dataset.view, 'security');
+    assert.equal(selected.hidden, false);
+    // its start step shows: nothing is read before Start
+    assert.ok(tab.panel().querySelector('.sfmc-ux-tools-rules-start'));
+});

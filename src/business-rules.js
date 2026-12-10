@@ -783,7 +783,8 @@
                 continue;
             }
             const count = compared[view]?.count() ?? 0;
-            tab.hidden = !has(view);
+            // the tab the panel opens on shows, also before its first comparison
+            tab.hidden = !has(view) && view !== shown;
             tab.textContent = `${TABS[view]}${count ? ` (${count})` : ''}`;
         }
         about.hidden = shown !== 'one';

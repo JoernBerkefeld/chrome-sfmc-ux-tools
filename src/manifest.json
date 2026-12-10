@@ -169,7 +169,8 @@
                 "business-rules.js",
                 "all-bus-run.js",
                 "business-rules-all.js",
-                "security-settings-all.js"
+                "security-settings-all.js",
+                "all-bus-both.js"
             ],
             "css": [
                 "editor-codemirror.css",

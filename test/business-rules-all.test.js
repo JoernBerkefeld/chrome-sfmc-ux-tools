@@ -11,6 +11,8 @@ const scripts = [
     'business-rules.js',
     'all-bus-run.js',
     'business-rules-all.js',
+    'security-settings-all.js',
+    'all-bus-both.js',
 ].map((file) => read(file));
 const backgroundScript = read('background.js');
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -27,8 +29,20 @@ const STATE = 'sfmc-ux-tools:mc-run:state';
 const RUN_SHOW = 'sfmc-ux-tools:mc-run:show';
 const ASK = 'sfmc-ux-tools:mc-run:ask';
 const FOCUS = 'sfmc-ux-tools:mc-run:focus';
-const RUN = 'sfmcUxToolsRulesRun';
+// one run reads the business rules and the Security Settings (all-bus-both.js)
+const RUN = 'sfmcUxToolsCompareRun';
 const RESULT = 'sfmcUxToolsRulesCompared';
+const SECURITY = 'sfmcUxToolsSecurityCompared';
+// made-up Security Settings, the same in each business unit
+const SETTINGS = {
+    sections: [
+        {
+            id: 'ExampleSection',
+            title: 'Example Section',
+            rows: [{ key: 'lblExample', label: 'Example Setting', value: 'Made-up value' }],
+        },
+    ],
+};
 const MENU = `<ul class="mc-user-info-menu-item-list mc-user-info-menu-apps">
     <li class="mc-user-info-menu-item-header">Settings</li>
     <li class="mc-user-info-menu-app"><a href="/cloud/#app/Setup">Setup</a></li>
@@ -91,6 +105,8 @@ function browser({
     more = [],
     isPaged = false,
     hold,
+    securityError,
+    brokenRules = new Set(),
 } = {}) {
     const units = [...UNITS, ...more];
     const state = {
@@ -103,6 +119,7 @@ function browser({
         other: undefined,
         listeners: [],
         page: undefined,
+        securityReads: 0,
     };
 
     /**
@@ -188,7 +205,13 @@ function browser({
                 });
             }
             await hold?.();
-            return reply(answerOf(RULES[state.current] ?? RULES[CHILD.mid]));
+            return brokenRules.has(state.current)
+                ? {
+                      ok: false,
+                      status: 500,
+                      json: async () => ({ message: 'Made-up rules failure.' }),
+                  }
+                : reply(answerOf(RULES[state.current] ?? RULES[CHILD.mid]));
         };
         const keep = () => {
             state.storage = {};
@@ -201,9 +224,18 @@ function browser({
             window.eval(script);
         }
         // the switch itself: kept here, and followed by the test
-        window.sfmcUxToolsBusinessRulesAll.go = (address) => {
+        window.sfmcUxToolsAllBus.go = (address) => {
             keep();
             state.gone.push(address);
+        };
+        // the Security Settings, read in the same run, made up: their frame is tested in
+        // security-settings-all.test.js
+        window.sfmcUxToolsSecuritySettingsAll.read = async () => {
+            state.securityReads++;
+            if (securityError) {
+                throw new Error(securityError);
+            }
+            return SETTINGS;
         };
         state.page = window;
         pages.push(window);
@@ -282,7 +314,7 @@ test('the comparison warns about other Marketing Cloud tabs, with a button to ea
     // the access note names the business unit without access
     assert.equal(
         tab.texts('access')[0],
-        'Only business units your user has access to can be compared: SFMC UX Tools cannot read the business rules of the others, 1 in this account.',
+        'Only business units your user has access to can be compared: SFMC UX Tools cannot read the business rules and the Security Settings of the others, 1 in this account.',
     );
     // nothing switched before Start
     assert.deepEqual(tab.state.gone, []);
@@ -308,8 +340,15 @@ test('the comparison reads each business unit with access, goes back, and shows 
         `${ORIGIN}/cloud/context-switch.html?m=${PARENT.mid}&h=${encodeURIComponent(`${ORIGIN}/cloud/`)}`,
     );
     assert.equal(tab.panel().getAttribute('open'), '');
+    // one run read the Security Settings too: they have a tab of their own
     const views = tab.texts('view');
-    assert.deepEqual(views, ['This business unit', 'All business units (2)']);
+    assert.deepEqual(views, [
+        'This business unit',
+        'Business rules of all business units (2)',
+        'Security Settings of all business units (2)',
+    ]);
+    assert.equal(tab.state.securityReads, 2);
+    assert.equal(JSON.parse(tab.state.storage[SECURITY]).units.length, 2);
     assert.match(tab.texts('kept')[0], /until you close it/u);
     // only the rules that differ, at first
     const names = () => tab.texts('name').filter((name) => name !== 'Rule');
@@ -485,7 +524,11 @@ test('a business unit the switch does not reach is named, and the run goes on', 
     assert.deepEqual(tab.texts('warning'), [
         'Not read: Made-up Parent (MID 100000001). Marketing Cloud did not switch to this business unit.',
     ]);
-    assert.deepEqual(tab.texts('view'), ['This business unit', 'All business units (1)']);
+    assert.deepEqual(tab.texts('view'), [
+        'This business unit',
+        'Business rules of all business units (1)',
+        'Security Settings of all business units (1)',
+    ]);
 });
 
 test('a switch back that does not happen still ends the run, and says so', async () => {
@@ -815,7 +858,7 @@ test('a tab without a run is blocked while another tab runs one, and freed when 
     assert.equal(overlay.getAttribute('open'), '');
     assert.match(
         overlay.textContent,
-        /Another tab is reading the business rules of all business units\. Business unit 2 of 2: Made-up Parent \(MID 100000001\)/u,
+        /Another tab is reading the business rules and Security Settings of all business units\. Business unit 2 of 2: Made-up Parent \(MID 100000001\)/u,
     );
     // Escape does not close it: neither the key nor the request to close
     const escape = new Event('cancel', { cancelable: true });
@@ -980,4 +1023,162 @@ test('the comparison keeps its row of business units and its column of rules in 
         rule('.sfmc-ux-tools-rules-body > .sfmc-ux-tools-rules-scroll'),
         /overflow: auto;/u,
     );
+});
+
+test('one run reads both: a part that fails is "Not read" only on its own tab', async () => {
+    const tab = browser({ securityError: 'Made-up settings failure.' });
+    await tab.prepare();
+    await tab.start();
+    await tab.follow();
+    // the business rules of both business units are kept, with no word of a failure
+    assert.equal(JSON.parse(tab.state.storage[RESULT]).units.length, 2);
+    assert.deepEqual(tab.texts('warning'), []);
+    const security = JSON.parse(tab.state.storage[SECURITY]);
+    assert.deepEqual(security.units, []);
+    assert.deepEqual(
+        security.failed.map((item) => [item.mid, item.reason]),
+        [
+            [CHILD.mid, 'Made-up settings failure.'],
+            [PARENT.mid, 'Made-up settings failure.'],
+        ],
+    );
+    // the Security Settings have no descriptions; the business rules keep theirs
+    assert.equal('descriptions' in security, false);
+    assert.ok(JSON.parse(tab.state.storage[RESULT]).descriptions.ExampleOff);
+    // their tab says why, in place of a comparison
+    const views = [...tab.panel().querySelectorAll(':scope .sfmc-ux-tools-rules-view')];
+    assert.equal(views[2].hidden, false);
+    views[2].click();
+    await settle();
+    assert.deepEqual(tab.texts('warning'), [
+        `Not read: ${CHILD.name} (MID ${CHILD.mid}). Made-up settings failure.`,
+        `Not read: ${PARENT.name} (MID ${PARENT.mid}). Made-up settings failure.`,
+    ]);
+});
+
+test('a business unit fails as a whole only when both reads fail, each tab with its own reason', async () => {
+    const tab = browser({
+        securityError: 'Made-up settings failure.',
+        brokenRules: new Set([PARENT.mid]),
+    });
+    await tab.prepare();
+    await tab.start();
+    await tab.follow();
+    const rules = JSON.parse(tab.state.storage[RESULT]);
+    assert.deepEqual(
+        rules.units.map((unit) => unit.mid),
+        [CHILD.mid],
+    );
+    assert.deepEqual(rules.failed, [
+        { mid: PARENT.mid, name: PARENT.name, reason: 'Made-up rules failure.' },
+    ]);
+    const security = JSON.parse(tab.state.storage[SECURITY]).failed;
+    assert.deepEqual(
+        security.map((item) => [item.mid, item.reason]),
+        [
+            [PARENT.mid, 'Made-up settings failure.'],
+            [CHILD.mid, 'Made-up settings failure.'],
+        ],
+    );
+    assert.deepEqual(tab.texts('warning'), [
+        `Not read: ${PARENT.name} (MID ${PARENT.mid}). Made-up rules failure.`,
+    ]);
+});
+
+test('a part too large for the tab is said on its tab; the other part is kept', async () => {
+    const tab = browser({ refuse: (key) => key === SECURITY });
+    await tab.prepare();
+    await tab.start();
+    await tab.follow();
+    assert.equal(tab.state.storage[SECURITY], undefined);
+    assert.equal(JSON.parse(tab.state.storage[RESULT]).units.length, 2);
+    // the business rules are shown, with no word of it
+    assert.deepEqual(tab.texts('warning'), []);
+    assert.deepEqual(tab.texts('view'), [
+        'This business unit',
+        'Business rules of all business units (2)',
+        'Security Settings of all business units',
+    ]);
+    tab.panel().querySelectorAll(':scope .sfmc-ux-tools-rules-view')[2].click();
+    await settle();
+    assert.deepEqual(tab.texts('warning'), [
+        'The Security Settings of all business units are more than this browser tab can keep, so there is no comparison. The tab is back in the business unit you started in.',
+    ]);
+});
+
+test('a run too large for both comparisons says so once, over the page', async () => {
+    const tab = browser({ refuse: (key) => key === RESULT || key === SECURITY });
+    await tab.prepare();
+    await tab.start();
+    await tab.follow();
+    assert.equal(tab.state.storage[RESULT], undefined);
+    assert.equal(tab.state.storage[SECURITY], undefined);
+    assert.match(
+        tab.texts('warning').at(-1),
+        /^The business rules and the Security Settings of all business units are more than this browser tab can keep/u,
+    );
+});
+
+test('the Cancel of the start step goes back to the business rules of this business unit', async () => {
+    const tab = browser();
+    await tab.prepare();
+    tab.panel().querySelector('.sfmc-ux-tools-rules-back').click();
+    await settle();
+    assert.equal(tab.panel().getAttribute('open'), '');
+    assert.equal(tab.texts('prepare-head').length, 0);
+    assert.deepEqual(tab.state.gone, []);
+});
+
+test('both comparisons stay while the tab is open: closing the panel drops neither, reopening reads nothing', async () => {
+    const tab = browser();
+    await tab.prepare();
+    await tab.start();
+    await tab.follow();
+    const switched = tab.state.gone.length;
+    const reads = tab.state.securityReads;
+    const { page } = tab.state;
+    tab.panel().querySelector(':scope .sfmc-ux-tools-rules-close').click();
+    assert.equal(tab.panel().hasAttribute('open'), false);
+    // from the menu entry: this business unit first, the two comparisons on their tabs
+    const entry = page.document.querySelector('[data-sfmc-ux-tools-rules]');
+    entry.querySelector(':scope a').click();
+    await settle();
+    const views = () => [...tab.panel().querySelectorAll(':scope .sfmc-ux-tools-rules-view')];
+    assert.deepEqual(
+        views().map((view) => [view.textContent, view.hidden]),
+        [
+            ['This business unit', false],
+            ['Business rules of all business units (2)', false],
+            ['Security Settings of all business units (2)', false],
+        ],
+    );
+    views()[1].click();
+    await settle();
+    assert.match(tab.texts('compared')[0], /: 2 business units\.$/u);
+    views()[2].click();
+    await settle();
+    assert.match(tab.texts('compared')[0], /: 2 business units\.$/u);
+    assert.ok(tab.panel().querySelector(':scope tbody'));
+    assert.equal(tab.texts('prepare-head').length, 0);
+    // from the button on the Security Settings page: their tab, with no start step
+    tab.panel().close();
+    page.dispatchEvent(
+        new page.MessageEvent('message', {
+            data: { type: 'sfmc-ux-tools:security:compare' },
+            origin: 'https://members.s7.exacttarget.com',
+        }),
+    );
+    await settle();
+    assert.equal(tab.panel().getAttribute('open'), '');
+    assert.equal(
+        tab.panel().querySelector(':scope [aria-selected="true"]').textContent,
+        'Security Settings of all business units (2)',
+    );
+    assert.match(tab.texts('compared')[0], /: 2 business units\.$/u);
+    assert.equal(tab.texts('prepare-head').length, 0);
+    // nothing was read or switched again
+    assert.equal(tab.state.gone.length, switched);
+    assert.equal(tab.state.securityReads, reads);
+    assert.ok(tab.state.page.sessionStorage.getItem(RESULT));
+    assert.ok(tab.state.page.sessionStorage.getItem(SECURITY));
 });

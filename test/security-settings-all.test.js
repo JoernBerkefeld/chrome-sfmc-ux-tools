@@ -9,7 +9,9 @@ const scripts = [
     'business-rules-map.js',
     'business-rules.js',
     'all-bus-run.js',
+    'business-rules-all.js',
     'security-settings-all.js',
+    'all-bus-both.js',
 ].map((file) => read(file));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
@@ -26,9 +28,13 @@ const READY = 'sfmc-ux-tools:security:ready';
 // Marketing Cloud's own Init.aspx frame, which sets the session of the classic host
 const MC_INIT = `${MEMBERS}/Init.aspx?hub=1&context=made-up`;
 const OWN = 'iframe[data-sfmc-ux-tools="security-settings"]';
-const RUN = 'sfmcUxToolsSecurityRun';
+// one run reads the business rules and the Security Settings (all-bus-both.js), into the panel
+// "Business Rules and Security"
+const RUN = 'sfmcUxToolsCompareRun';
 const RESULT = 'sfmcUxToolsSecurityCompared';
-const PANEL = 'dialog.sfmc-ux-tools-security-panel';
+const RULES = 'sfmcUxToolsRulesCompared';
+const PANEL = 'dialog.sfmc-ux-tools-rules-panel';
+const BR_API = '/cloud/fuelapi/internal/v1/access/businessrules';
 
 // made-up business units and settings: no value here is a real one
 const PARENT = { mid: '200000001', name: 'Made-up Parent', type: 'ENTERPRISE_2' };
@@ -129,6 +135,12 @@ function browser({ isAnswering = true, isAddingInit = true } = {}) {
             if (url.endsWith('/accounts/@current')) {
                 return reply({ accountId: Number(state.current) });
             }
+            if (url === BR_API) {
+                // a made-up rule, for each business unit
+                return reply({
+                    exampleRule: { name: 'ExampleRule', data: 1, quality: '', description: '' },
+                });
+            }
             return reply({
                 count: UNITS.length,
                 items: UNITS.map((unit) => ({
@@ -204,7 +216,7 @@ function browser({ isAnswering = true, isAddingInit = true } = {}) {
             window.eval(script);
         }
         // the switch itself: kept here, and followed by the test
-        window.sfmcUxToolsSecuritySettingsAll.go = (address) => {
+        window.sfmcUxToolsAllBus.go = (address) => {
             keep();
             state.gone.push(address);
         };
@@ -266,17 +278,14 @@ test('the compare message opens the prepare block only from the members host of 
     tab.state.answer({ type: COMPARE });
     await settle();
     assert.equal(tab.panel().getAttribute('open'), '');
-    assert.equal(
-        tab.panel().querySelector(':scope h2').textContent,
-        'Security Settings of all business units',
-    );
+    assert.equal(tab.panel().querySelector(':scope h2').textContent, 'Business Rules and Security');
     assert.match(
         tab.panel().querySelector(':scope .sfmc-ux-tools-rules-made-by').textContent,
         /SFMC UX Tools/u,
     );
     assert.match(
         tab.texts('prepare-told')[0],
-        /reads the Security Settings of each of the 3 business units/u,
+        /reads the business rules and the Security Settings of each of the 3 business units/u,
     );
     // nothing was read and nothing switched before Start
     assert.deepEqual(tab.state.asked, []);
@@ -470,7 +479,13 @@ test('a run reads each business unit, names the one that failed, and marks what 
     assert.equal(tab.state.current, CHILD.mid);
     assert.equal(tab.state.storage[RUN], undefined);
     assert.ok(tab.state.storage[RESULT]);
+    // the same run read the business rules, of all three: only the Security Settings failed in one
+    assert.equal(JSON.parse(tab.state.storage[RULES]).units.length, 3);
+    assert.deepEqual(JSON.parse(tab.state.storage[RULES]).failed, []);
     assert.equal(tab.panel().getAttribute('open'), '');
+    // the panel opens on the tab it was started from
+    const selected = tab.panel().querySelector(':scope [aria-selected="true"]');
+    assert.equal(selected.textContent, 'Security Settings of all business units (2)');
     assert.match(tab.texts('compared')[0], /: 2 business units\.$/u);
     assert.deepEqual(tab.texts('warning'), [
         `Not read: ${BROKEN.name} (MID ${BROKEN.mid}). Made-up reason the page could not be read.`,
@@ -747,4 +762,16 @@ test('the CSV has the entries of the Login IP Allowlist on one line', async () =
             '198.51.100.7 – 198.51.100.8',
         ],
     );
+});
+
+test('the Cancel of the start step closes the panel while no comparison of the Security Settings is kept', async () => {
+    const tab = browser();
+    tab.load();
+    await settle();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    tab.panel().querySelector('.sfmc-ux-tools-rules-back').click();
+    await settle();
+    assert.equal(tab.panel().hasAttribute('open'), false);
+    assert.deepEqual(tab.state.gone, []);
 });

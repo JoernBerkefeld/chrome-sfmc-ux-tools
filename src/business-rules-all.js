@@ -1,15 +1,16 @@
 /*
  * SFMC UX Tools — compares the business rules of all business units, for the panel "Business
- * Rules" (business-rules.js).
+ * Rules and Security" (business-rules.js).
  *
  * Marketing Cloud hands out the business rules of the business unit the session is in only. So
  * the button "Compare all business units" lets the run of all-bus-run.js switch this tab to each
- * business unit the user has access to, one after another, read its rules, and switch back to the
- * business unit it started in. Each switch reloads Marketing Cloud, in every tab of it, so the
- * panel first says which other tabs show Marketing Cloud and offers to bring each to the front.
+ * business unit the user has access to, one after another, read its rules and its Security
+ * Settings (all-bus-both.js), and switch back to the business unit it started in. Each switch
+ * reloads Marketing Cloud, in every tab of it, so the panel first says which other tabs show
+ * Marketing Cloud and offers to bring each to the front.
  *
- * The comparison stays in the tab's session storage, for the panel's tab "All business units",
- * until the browser tab is closed. Nothing is kept anywhere else.
+ * The comparison stays in the tab's session storage, for the panel's tab "Business rules of all
+ * business units", until the browser tab is closed. Nothing is kept anywhere else.
  */
 (() => {
     'use strict';
@@ -29,10 +30,7 @@
         legend,
         folded,
     } = shared;
-    // the kind of the run (all-bus-run.js), and where the run and the comparison are kept, in the
-    // tab's session storage
-    const KIND = 'business-rules';
-    const RUN = 'sfmcUxToolsRulesRun';
+    // where the comparison is kept, in the tab's session storage (written by all-bus-both.js)
     const RESULT = 'sfmcUxToolsRulesCompared';
     // what a business unit that does not send a rule shows for it
     const NOT_SENT = 'not sent';
@@ -44,17 +42,19 @@
     // the search and the choice "Show only differences" of the comparison
     let text = '';
     let isOnlyDiffering = true;
+    // what is said in place of the comparison when the last run read more than the tab can keep
+    let tooLarge;
 
     /**
-     * Keeps the rules of one business unit in the run: their values, and each description once.
+     * The rules of one business unit as the comparison keeps them: their values; each description
+     * goes once into the descriptions of all business units.
      *
-     * @param {object} run the run
-     * @param {string} mid the MID of the business unit
      * @param {object[]} rules the rules as Marketing Cloud sends them
+     * @param {object} descriptions the descriptions so far, by rule; added to
+     * @returns {object} the values, by rule
      */
-    function record(run, mid, rules) {
+    function valuesOf(rules, descriptions) {
         const values = {};
-        run.extra.descriptions ??= {};
         for (const rule of rules) {
             const name = String(rule.name);
             const kept = { data: rule.data, quality: rule.quality };
@@ -64,21 +64,16 @@
                 kept.qualityDefault = rule.qualityDefault;
             }
             values[name] = kept;
-            run.extra.descriptions[name] ??= plain(rule.description);
+            descriptions[name] ??= plain(rule.description);
         }
-        run.results[mid] = values;
+        return values;
     }
 
     /**
-     * Shows, in the panel, what the comparison does, and warns about the other tabs of Marketing
-     * Cloud, with a button to bring each to the front. Nothing switches before "Start".
+     * Shows, in the panel, the start of a run that reads all business units (all-bus-both.js).
      */
     function prepare() {
-        const { body, say, unitLine, about } = shared.panel();
-        // the line on the rules of this business unit does not fit what follows
-        unitLine.hidden = true;
-        about.hidden = true;
-        engine.prepare(body, KIND, { say, onCancel: () => shared.open('one') });
+        globalThis.sfmcUxToolsAllBusBoth.prepare('all');
     }
 
     /**
@@ -258,10 +253,14 @@
      * Shows the comparison kept in this tab in the panel.
      */
     function show() {
-        const result = engine.loadResult(KIND);
+        const result = engine.loadResult(RESULT);
         const { body } = shared.panel();
         if (!result) {
-            shared.open('one');
+            if (tooLarge) {
+                body.replaceChildren(make('p', 'warning', tooLarge));
+            } else {
+                shared.open('one');
+            }
             return;
         }
         const lines = compared(result);
@@ -296,7 +295,8 @@
         download.title = 'Saves the comparison on show as a CSV file';
         const again = make('button', 'compare', 'Read again');
         again.type = 'button';
-        again.title = 'Reads the business rules of all business units anew';
+        again.title =
+            'Reads the business rules and the Security Settings of all business units anew';
         again.addEventListener('click', () => prepare());
         bar.append(search, only, download, again);
         const count = make('p', 'count');
@@ -333,40 +333,39 @@
      * @returns {number} them; 0 when there is none
      */
     function count() {
-        return engine.countResult(KIND);
+        return engine.countResult(RESULT);
     }
 
-    // what business-rules.js uses of this script; go is the switch itself, replaced by the tests
+    /**
+     * Whether there is anything to show: a comparison, or why the last one could not be kept.
+     *
+     * @returns {boolean} whether there is
+     */
+    function hasComparison() {
+        return Boolean(tooLarge) || engine.loadResult(RESULT) !== undefined;
+    }
+
+    /**
+     * A new run ended: the search starts empty and shows only differences again.
+     *
+     * @param {string} [where] when the comparison was too large to keep: where the tab is now,
+     * said after that
+     */
+    function renew(where) {
+        text = '';
+        isOnlyDiffering = true;
+        tooLarge = where === undefined ? undefined : `${TOO_LARGE} ${where}`;
+    }
+
+    // what business-rules.js and all-bus-both.js use of this script
     const api = {
         prepare,
         show,
         count,
-        go: (address) => engine.go(address),
+        hasComparison,
+        renew,
+        valuesOf,
     };
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
     globalThis.sfmcUxToolsBusinessRulesAll = api;
-
-    // the run (all-bus-run.js); a run of the business rules that this tab holds goes on here
-    engine.register(KIND, {
-        texts: {
-            running: 'Comparing the business rules of all business units',
-            about: 'compares the business rules of all business units.',
-            otherTab: 'Another tab is reading the business rules of all business units.',
-            tooLarge: TOO_LARGE,
-            what: 'the business rules',
-        },
-        keys: { run: RUN, result: RESULT },
-        read: () => shared.ask(),
-        store: record,
-        go: (address) => api.go(address),
-        onFinished: () => {
-            text = '';
-            isOnlyDiffering = true;
-            shared.open('all');
-        },
-        onStartFailed: (message) => {
-            shared.open('one');
-            shared.panel().say(message, true);
-        },
-    });
 })();

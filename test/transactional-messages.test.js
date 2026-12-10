@@ -4909,6 +4909,8 @@ test('the manifest runs the script on the Marketing Cloud page only, in its top 
         'all-bus-run.js',
         'business-rules-all.js',
         'security-settings-all.js',
+        // the one run that reads the business rules and the Security Settings
+        'all-bus-both.js',
     ]);
     // the menu is in the page itself, not in the frames of the apps
     assert.equal(entry.all_frames, undefined);

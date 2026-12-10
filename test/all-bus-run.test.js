@@ -245,3 +245,84 @@ test('the background script passes the kind of a run on to the other tabs', asyn
     await settle();
     assert.equal('kind' in kept.mcRun, false);
 });
+
+/**
+ * A made-up view that keeps its comparison itself (save), and reads nothing.
+ *
+ * @param {object} window the page
+ * @param {boolean} isSaving what its save answers
+ * @returns {object} what was asked of it
+ */
+function saving(window, isSaving) {
+    const { client, asked } = view('saving');
+    asked.saved = [];
+    window.sfmcUxToolsAllBus.register('saving', {
+        ...client,
+        read: async () => {
+            const failure = new Error('Made-up both failed.');
+            failure.parts = { one: 'Made-up one failed.', two: 'Made-up two failed.' };
+            throw failure;
+        },
+        save: (result) => {
+            asked.saved.push(result);
+            return isSaving;
+        },
+    });
+    return asked;
+}
+
+const savingRun = (overrides) => ({
+    kind: 'saving',
+    start: CHILD,
+    enterprise: PARENT.mid,
+    units: [CHILD, PARENT],
+    results: { [CHILD.mid]: { value: 'saving' } },
+    extra: {},
+    failed: [],
+    pending: PARENT.mid,
+    isFinishing: false,
+    since: new Date().toISOString(),
+    ...overrides,
+});
+
+test('a failed read keeps why each part failed, when the view says so', async () => {
+    const page = load({ storage: { savingRun: savingRun() } });
+    saving(page.window, true);
+    await settle();
+    const kept = JSON.parse(page.window.sessionStorage.getItem('savingRun'));
+    assert.deepEqual(kept.failed, [
+        {
+            mid: PARENT.mid,
+            name: PARENT.name,
+            reason: 'Made-up both failed.',
+            parts: { one: 'Made-up one failed.', two: 'Made-up two failed.' },
+        },
+    ]);
+});
+
+test('a view with save keeps the comparison itself, in place of its result key', async () => {
+    const finishing = savingRun({ start: PARENT, units: [PARENT, CHILD], isFinishing: true });
+    const page = load({ storage: { savingRun: finishing } });
+    const asked = saving(page.window, true);
+    await settle();
+    assert.equal(asked.saved.length, 1);
+    assert.equal(asked.saved[0].isHome, true);
+    assert.equal(asked.finished.length, 1);
+    assert.equal(page.window.sessionStorage.getItem('savingResult'), null);
+    assert.equal(page.window.sessionStorage.getItem('savingRun'), null);
+
+    // nothing kept: the run says it was too large
+    const refused = load({ storage: { savingRun: finishing } });
+    const none = saving(refused.window, false);
+    await settle();
+    assert.equal(none.saved.length, 1);
+    assert.equal(none.finished.length, 0);
+    const overlay = refused.window.document.querySelector('dialog.made-run');
+    assert.match(overlay.textContent, /Too large: saving\. The tab is back/u);
+
+    // a run too large on the way: save is told with nothing
+    const large = load({ storage: { savingRun: { ...finishing, isTooLarge: true } } });
+    const told = saving(large.window, false);
+    await settle();
+    assert.deepEqual(told.saved, [undefined]);
+});

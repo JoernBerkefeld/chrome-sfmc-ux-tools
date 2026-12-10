@@ -20,8 +20,8 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **No more "New Journey - 18 November…":** Journey Builder asks you for a real name before a new journey is saved.
 - **Transactional SMS, push and OTT messages in a list:** a new entry in the Mobile Studio menu shows them, and lets you create, change and delete them. Transactional emails are there too, to look at only. Marketing Cloud itself has no place for this.
 - **The Audit Trail on screen:** a new entry **Audit Trail** in your user menu, below **Setup**, lists what was changed in the account and who signed in. Marketing Cloud records this but has no screen for it.
-- **Business rules on screen:** a new entry **Business Rules** in your user menu lists the switches and limits of your account, such as which features are on, in plain words. Marketing Cloud has no screen for them.
-- **Security Settings of all business units side by side:** a button on Marketing Cloud's Security Settings page compares session, login and password settings and the Login IP Allowlist of every business unit you can open. Marketing Cloud shows them one business unit at a time.
+- **Business rules on screen:** a new entry **Business Rules and Security** in your user menu lists the switches and limits of your account, such as which features are on, in plain words. Marketing Cloud has no screen for them.
+- **Security Settings of all business units side by side:** the same panel, or a button on Marketing Cloud's Security Settings page, compares session, login and password settings and the Login IP Allowlist of every business unit you can open. Marketing Cloud shows them one business unit at a time.
 - **Delete in Mobile Studio:** MobileConnect and MobilePush get what they lack, a way to delete one message or many, after a question that names each of them.
 - **Links to a Content Builder asset:** the address shows which asset is open, and in which business unit, so you can send it to a coworker who also has the extension. In another business unit, the link offers to switch first.
 - **Links into Email Studio:** the same for data extensions and lists, and for folders of data extensions, lists, groups and data filters.
@@ -661,7 +661,8 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
 
 ![The Business Rules panel of a made-up business unit, Demo Business Unit with MID 100000001: a table of five rules with their state, default, date of the last change and description; states changed from the default in yellow, LIBRARY_UPLOAD_METHOD in grey as not decoded, the extension's notes marked with its icon, What Salesforce says folded away and Improve this description below each rule; above it the search box, the filter, Download CSV and Compare all business units](images/business-rules.png)
 
-- **A new entry in the menu:** click your name at the top right of Marketing Cloud. Below **Setup** (and **Audit Trail**) you find **Business Rules**. The small icon behind it is this extension's, to show who added the entry.
+- **A new entry in the menu:** click your name at the top right of Marketing Cloud. Below **Setup** (and **Audit Trail**) you find **Business Rules and Security**. The small icon behind it is this extension's, to show who added the entry.
+- **One panel, three tabs:** **This business unit** (the business rules of the business unit you are in), **Business rules of all business units** and **Security Settings of all business units**. The two comparison tabs show once business units were compared in this browser tab.
 - **Which business unit:** the panel names the business unit the rules belong to, with its MID.
 - **One table of all rules**, sorted by name:
     - **Rule:** its name, as Marketing Cloud spells it.
@@ -681,6 +682,8 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
     - The column of the state is titled with the MID and the name of your business unit, on two lines in one cell, and the MID is in the file name too. Salesforce Support knows business units by their MID.
     - A value that a spreadsheet would take for a formula gets an apostrophe in front, so opening the file runs nothing.
 - **Compare all business units:** business rules can differ from one business unit to the next. Marketing Cloud only hands out those of the business unit you are in, so the button **Compare all business units** reads them one business unit after another.
+    - **One run reads both:** the same run also reads the Security Settings of each business unit (see [Security Settings: all business units side by side](#security-settings-all-business-units-side-by-side)). The tab switches to each business unit only once.
+    - **How long:** about 8–10 seconds per business unit, so about 3 minutes for 20 business units.
     - **Before it starts,** the panel says how many business units you have access to and that this tab switches to each of them and back. Nothing happens before you click **Start**.
     - **Save open work first:** a warning in red says so. Each switch reloads every Marketing Cloud tab, and changes not saved by then are lost.
     - **Only business units you have access to:** a note says so. Business units of the account that your user cannot open cannot be read, and the note says how many there are.
@@ -689,10 +692,11 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
         - It shows which business unit is read, such as **Business unit 3 of 8**, with a turning wheel and the time so far.
         - **Cancel** stops and switches back to where you started.
     - **In the other Marketing Cloud tabs** of the same Chrome profile, a box covers the page too, while the comparison runs. They reload with each switch, so work there would be lost anyway.
-        - It says that another tab reads the business rules of all business units, how far it is, and that the box goes away by itself.
+        - It says that another tab reads the business rules and Security Settings of all business units, how far it is, and that the box goes away by itself.
         - **Go to that tab** brings the tab that compares to the front.
         - The box also goes away when that tab is closed.
-    - **At the end** the tab is back in the business unit you started in, and the panel has two tabs: **This business unit** and **All business units**.
+    - **At the end** the tab is back in the business unit you started in, and the panel shows **Business rules of all business units**. The tab **Security Settings of all business units** has the other half of the same run.
+    - **If one part cannot be read** in a business unit, only its tab says that business unit was not read. The other tab keeps what was read there.
     - **The comparison:** one row per rule, sorted by name, and one column per business unit with its name and MID: the parent first, then the others sorted by name. The name of the business unit you are in is bold. Then come the default and the description.
         - **Show only differences** is ticked at first: only the rules whose value is not the same in every business unit are listed. Untick it to see all rules.
         - A value that differs from what most business units have is blue and bold. A short legend above the table says so.
@@ -705,8 +709,8 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
         - **Full screen** puts the browser into full screen and the panel on the whole screen. **Exit full screen**, Esc or closing the panel ends it.
         - The search box works here too.
     - **Download CSV** saves the comparison on show: the rule, one column per business unit titled with its MID and name on two lines, the default, Salesforce's description and the extension's note. The file name has the MID of the top parent, such as `business-rules-all-bus-123456789-2026-12-06.csv`.
-    - **Read again** starts a new comparison.
-    - **Kept only in this tab:** the comparison stays until you close this browser tab, then it is gone. It is stored nowhere else.
+    - **Read again** starts a new run, which replaces both comparisons.
+    - **Kept only in this tab:** both comparisons stay until you close this browser tab, also when you close the panel. Open it again from the menu entry and they are there, without a new run. Once the browser tab is closed, they are gone. They are stored nowhere else.
     - **What it cannot see:** Marketing Cloud tabs opened before the extension was installed or updated, until they are reloaded, and tabs of sites where Chrome lets the extension run only on click. Other browsers and other Chrome profiles have their own sessions and are not switched.
 - **Read only:** the panel only reads. Only Salesforce Support can change business rules.
 - **Honest about what is not known:**
@@ -721,7 +725,7 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
     - The text of the issue names the rule and, where there is one, quotes the note. It asks what the rule does and where that knowledge comes from.
     - None of your account's values go along.
     - What you share there becomes a note in a later version, for everyone.
-- **Nothing is kept:** the rules are read each time you open the panel and are gone when you close it.
+- **Nothing is kept of this business unit:** its rules are read each time you open the panel and are gone when you close it. The comparisons of all business units are kept in the browser tab, see above.
 - **What it relies on:** Marketing Cloud's apps read the rules from an address of Marketing Cloud's own server that Salesforce has not documented. The panel reads that same address through the page you are logged in to. Salesforce may change it at any time; the panel then says that it could not read the rules.
 - **A clear message instead of an empty table:**
     - **When Marketing Cloud refuses** to hand out the rules to your user, the panel says so. Which role this needs is not documented; it is likely one of the administrator roles. After a role was added, log out of Marketing Cloud and in again.
@@ -735,13 +739,16 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
 
 Each business unit has its own **security settings**: session timeout, when logins expire, how many wrong passwords lock a user out, password rules, export and audit settings. Marketing Cloud shows them only for the business unit you are in. The extension reads them in every business unit and puts them in one table, so you see at once where they differ.
 
-- **Where:** **Setup > Security > Security Settings**. Next to Marketing Cloud's own **Edit** there is a new button **Compare business units**, with this extension's small icon. Point at the icon to read what it does.
-- **Before it starts,** a panel says how many business units you have access to and that this tab switches to each of them and back. Nothing happens before you click **Start**.
+- **Where:** in the panel **Business Rules and Security** of the user menu, on its tab **Security Settings of all business units**. Also from **Setup > Security > Security Settings**: next to Marketing Cloud's own **Edit** there is a new button **Compare business units**, with this extension's small icon. Point at the icon to read what it does. The button opens that tab of the same panel.
+- **One run for both:** the comparison of the Security Settings and that of the business rules are read in the same run. The tab switches to each business unit only once, and both tabs of the panel are filled.
+- **How long:** about 8–10 seconds per business unit, so about 3 minutes for 20 business units.
+- **Before it starts,** the panel says how many business units you have access to, that it reads the business rules and the Security Settings, and that this tab switches to each of them and back. Nothing happens before you click **Start**.
     - **Save open work first:** each switch reloads every Marketing Cloud tab, and changes not saved by then are lost.
     - **Other Marketing Cloud tabs** are listed, each with a **Go to tab** button.
     - **Only business units you have access to** can be read.
-- **While it runs,** a box covers the page with the business unit being read, the time so far and **Cancel**. Other Marketing Cloud tabs show a box too. It works exactly like **Compare all business units** of the business rules.
-- **At the end** the tab is back in the business unit you started in, on Marketing Cloud's start page, and the comparison opens.
+- **While it runs,** a box covers the page with the business unit being read, the time so far and **Cancel**. Other Marketing Cloud tabs show a box too. It is the same run as **Compare all business units** of the business rules.
+- **At the end** the tab is back in the business unit you started in, on Marketing Cloud's start page, and the panel opens on the tab you started from.
+- **If one part cannot be read** in a business unit, only its tab says that business unit was not read. The other tab keeps what was read there.
 - **The comparison:**
     - One row per setting, grouped and named as on Marketing Cloud's page.
     - One column per business unit with its name and MID: the parent first, then the others by name. The business unit you are in is bold.
@@ -749,16 +756,17 @@ Each business unit has its own **security settings**: session timeout, when logi
     - **not shown** means the page of that business unit has no such row.
     - **Show only differences** is ticked at first. The search box finds settings and values.
     - **Download CSV** saves the comparison on show.
-    - **Read again** starts a new comparison.
+    - **Read again** starts a new run, which replaces both comparisons.
 - **Login IP Allowlist:** after the settings, one more row **Entries** shows which IP addresses each business unit allows for logins (**Setup > Security > Login IP Allowlist**).
     - Each allowed range on its own line: start and end address, description and login source, sorted by address. **No entries** when the list is empty.
     - Only where the business unit uses **its own list**. Where it uses the enterprise list, the cell says **Uses the enterprise list** in grey, because its own list does not apply then.
     - If Marketing Cloud has more entries than the extension could read, the cell says how many of how many were read.
     - If the list cannot be read, the cell says why; the settings are still shown.
     - The extension only reads the list. It never adds, changes or removes an entry.
+    - **Why it helps:** admins can check in one run that every business unit follows the agreed IP allowlist rules, instead of clicking through each business unit by hand.
 - **Same value does not mean inherited:** a business unit takes the settings of its parent until someone changes one of its own, and after that it keeps its own for good. The same value in two business units can also be copied by hand, so the table does not say which business units inherit.
 - **Read only:** the extension never clicks **Edit** and never saves. Changing security settings stays on Marketing Cloud's own page.
-- **Kept only in this tab:** the comparison stays until you close this browser tab. It is stored nowhere else.
+- **Kept only in this tab:** the comparison stays until you close this browser tab, also when you close the panel. Open it again from the menu entry or the button and it is there, without a new run. It is stored nowhere else.
 - **What it relies on:** the extension reads the same Security Settings page that Marketing Cloud shows you, in a small hidden frame it adds to the Marketing Cloud page while it reads, once Marketing Cloud has opened that business unit. If Salesforce changes that page, the comparison says which business units it could not read.
 
 ### Delete in Mobile Studio

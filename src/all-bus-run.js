@@ -512,9 +512,14 @@
             failed: run.failed,
             isHome,
         };
-        const isSaved = !run.isTooLarge && isKept(client.keys.result, result);
+        // a view that keeps its comparison itself (save) is told of a run too large, with nothing
+        const isSaved = client.save
+            ? client.save(run.isTooLarge ? undefined : result)
+            : !run.isTooLarge && isKept(client.keys.result, result);
         if (!isSaved) {
-            isKept(client.keys.result);
+            if (!client.save) {
+                isKept(client.keys.result);
+            }
             tell(
                 client,
                 isHome
@@ -533,10 +538,16 @@
      *
      * @param {object} run the run
      * @param {string} reason why
+     * @param {object} [parts] why, by each part the view reads, when it reads more than one thing
      */
-    function fail(run, reason) {
+    function fail(run, reason, parts) {
         const unit = run.units.find((item) => item.mid === run.pending);
-        run.failed.push({ mid: run.pending, name: unit?.name ?? '', reason });
+        run.failed.push({
+            mid: run.pending,
+            name: unit?.name ?? '',
+            reason,
+            ...(parts && { parts }),
+        });
     }
 
     /**
@@ -567,7 +578,7 @@
             try {
                 record(run, here, await client.read());
             } catch (ex) {
-                fail(run, ex.message);
+                fail(run, ex.message, ex.parts);
             }
         } else {
             fail(run, 'Marketing Cloud did not switch to this business unit.');
@@ -718,24 +729,23 @@
     }
 
     /**
-     * The comparison of one kind kept in this tab.
+     * A comparison kept in this tab.
      *
-     * @param {string} kind the kind
+     * @param {string} key where it is kept in the tab's session storage
      * @returns {object|undefined} it; nothing when there is none
      */
-    function loadResult(kind) {
-        const client = clients.get(kind);
-        return client ? load(client.keys.result) : undefined;
+    function loadResult(key) {
+        return load(key);
     }
 
     /**
-     * How many business units the comparison of one kind kept in this tab holds.
+     * How many business units a comparison kept in this tab holds.
      *
-     * @param {string} kind the kind
+     * @param {string} key where it is kept in the tab's session storage
      * @returns {number} them; 0 when there is none
      */
-    function countResult(kind) {
-        return loadResult(kind)?.units?.length ?? 0;
+    function countResult(key) {
+        return loadResult(key)?.units?.length ?? 0;
     }
 
     /**
@@ -743,12 +753,14 @@
      * goes on at once.
      *
      * @param {string} kind its kind, kept in its runs
-     * @param {{texts: {running: string, about: string, otherTab: string, tooLarge: string, what: string}, keys: {run: string, result: string}, read: function(): Promise.<object>, store?: function(object, string, object): void, go?: function(string): void, onFinished: function(object): void, onStartFailed: function(string): void}} client
+     * @param {{texts: {running: string, about: string, otherTab: string, tooLarge: string, what: string}, keys: {run: string, result?: string}, read: function(): Promise.<object>, store?: function(object, string, object): void, save?: function(object=): boolean, go?: function(string): void, onFinished: function(object): void, onStartFailed: function(string): void}} client
      * the view: the overlay's heading and its icon's text, the line other tabs show, what is said
      * when the run is too large for the tab, what is read ("the business rules"); where its run
      * and its comparison are kept in the tab's session storage; how to read the business unit the
-     * session is in; how to keep what was read (in run.results[mid] and run.extra, which goes
-     * into the comparison); the switch, when the view takes it over; what to do with the
+     * session is in (an error with parts, by what it reads, says why each part failed); how to
+     * keep what was read (in run.results[mid] and run.extra, which goes into the comparison); how
+     * to keep the comparison itself, in place of keys.result (nothing when the run was too large;
+     * true when anything was kept); the switch, when the view takes it over; what to do with the
      * comparison; and what to do when the first read failed
      */
     function register(kind, client) {

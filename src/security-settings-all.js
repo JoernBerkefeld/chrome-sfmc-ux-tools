@@ -3,12 +3,12 @@
  * Security Settings). Read only: nothing is changed in any business unit.
  *
  * The button "Compare business units" on Marketing Cloud's own Security Settings page
- * (security-settings.js) asks this page, the Marketing Cloud page around it, to open a panel. Its
- * "Start" lets the run of all-bus-run.js switch this tab to each business unit the user has
- * access to, one after another, read its Security Settings, and switch back to the business unit
- * it started in. The settings are read by security-settings.js in the hidden Init.aspx frame that
- * Marketing Cloud always keeps in this page: it is on the members host of the stack, where the
- * Security Settings page lives.
+ * (security-settings.js) asks this page, the Marketing Cloud page around it, to open the panel
+ * "Business Rules and Security" (business-rules.js) on its tab of the Security Settings. A run of
+ * all-bus-run.js (all-bus-both.js) switches this tab to each business unit the user has access
+ * to, one after another, reads its business rules and its Security Settings, and switches back to
+ * the business unit it started in. The settings are read by security-settings.js in a hidden
+ * Init.aspx frame on the members host of the stack, where the Security Settings page lives.
  *
  * The comparison stays in the tab's session storage until the browser tab is closed. Nothing is
  * kept anywhere else.
@@ -35,13 +35,9 @@
 
     const shared = globalThis.sfmcUxToolsBusinessRules;
     const engine = globalThis.sfmcUxToolsAllBus;
-    const { NAME, MADE_BY, make, icon, legend } = shared;
-    // the kind of the run (all-bus-run.js), and where the run and the comparison are kept, in the
-    // tab's session storage
-    const KIND = 'security';
-    const RUN = 'sfmcUxToolsSecurityRun';
+    const { NAME, make, legend } = shared;
+    // where the comparison is kept, in the tab's session storage (written by all-bus-both.js)
     const RESULT = 'sfmcUxToolsSecurityCompared';
-    const TITLE = 'Security Settings of all business units';
     // what a business unit whose page has no such row shows for it
     const NOT_SHOWN = 'not shown';
     const TOO_LARGE =
@@ -62,13 +58,11 @@
     // what is shown grey: a value the business unit has no own row or list for
     const GREY = new Set([NOT_SHOWN, ENTERPRISE_LIST]);
 
-    // the panel, built once, with its line that says something and its body
-    let dialog;
-    let note;
-    let body;
     // the search and the choice "Show only differences" of the comparison
     let text = '';
     let isOnlyDiffering = true;
+    // what is said in place of the comparison when the last run read more than the tab can keep
+    let tooLarge;
     // each request gets its own number, so that a late answer to an earlier one is not taken
     let asked = 0;
     // watched from the start of this page, so the load of Marketing Cloud's Init.aspx frame is seen
@@ -187,61 +181,10 @@
     sessionReady = sessionSet();
 
     /**
-     * Shows a line above the body, or none.
-     *
-     * @param {string} [said] what to say
-     * @param {boolean} [isError] true when it tells why nothing can be shown
-     */
-    function say(said, isError = false) {
-        note.textContent = said ?? '';
-        note.hidden = !said;
-        note.classList.toggle(`${NAME}-error`, isError);
-    }
-
-    /**
-     * Opens the panel, built once, in the look of the panel "Business Rules".
-     */
-    function open() {
-        if (!dialog) {
-            dialog = make('dialog', 'panel');
-            dialog.classList.add('sfmc-ux-tools-security-panel');
-            dialog.setAttribute('aria-label', TITLE);
-            const head = make('header', 'head');
-            const close = make('button', 'close', '×');
-            close.type = 'button';
-            close.title = 'Close';
-            close.setAttribute('aria-label', 'Close');
-            close.addEventListener('click', () => dialog.close());
-            const madeBy = make('span', 'made-by');
-            madeBy.append(
-                icon(
-                    'added this panel, which compares the Security Settings of all business units.',
-                ),
-                MADE_BY,
-            );
-            head.append(make('h2', undefined, TITLE), madeBy, close);
-            note = make('p', 'note');
-            note.setAttribute('role', 'status');
-            body = make('div', 'body');
-            dialog.append(head, note, body);
-            document.body.append(dialog);
-        }
-        if (!dialog.open) {
-            dialog.showModal();
-        }
-        say();
-    }
-
-    /**
-     * Shows, in the panel, what the comparison does, and warns about the other tabs of Marketing
-     * Cloud. Nothing switches before "Start".
+     * Shows, in the panel, the start of a run that reads all business units (all-bus-both.js).
      */
     function prepare() {
-        open();
-        engine.prepare(body, KIND, {
-            say,
-            onCancel: () => (engine.loadResult(KIND) ? show() : dialog.close()),
-        });
+        globalThis.sfmcUxToolsAllBusBoth.prepare('security');
     }
 
     /**
@@ -464,15 +407,20 @@
     }
 
     /**
-     * Shows the comparison kept in this tab in the panel; the prepare block when there is none.
+     * Shows the comparison kept in this tab in the panel "Business Rules and Security"; why it
+     * could not be kept, or the start of a run when there is none.
      */
     function show() {
-        const result = engine.loadResult(KIND);
+        const result = engine.loadResult(RESULT);
+        const { body } = shared.panel();
         if (!result) {
-            prepare();
+            if (tooLarge) {
+                body.replaceChildren(make('p', 'warning', tooLarge));
+            } else {
+                prepare();
+            }
             return;
         }
-        open();
         const lines = compared(result);
         const at = new Date(result.at);
         const when = Number.isNaN(at.getTime()) ? '' : ` on ${at.toLocaleString()}`;
@@ -505,7 +453,8 @@
         download.title = 'Saves the comparison on show as a CSV file';
         const again = make('button', 'compare', 'Read again');
         again.type = 'button';
-        again.title = 'Reads the Security Settings of all business units anew';
+        again.title =
+            'Reads the business rules and the Security Settings of all business units anew';
         again.addEventListener('click', () => prepare());
         bar.append(search, only, download, again);
         const count = make('p', 'count');
@@ -536,46 +485,52 @@
         search.focus();
     }
 
-    // what the tests use of this script; go is the switch itself, replaced by the tests
+    /**
+     * How many business units the comparison kept in this tab holds.
+     *
+     * @returns {number} them; 0 when there is none
+     */
+    function count() {
+        return engine.countResult(RESULT);
+    }
+
+    /**
+     * Whether there is anything to show: a comparison, or why the last one could not be kept.
+     *
+     * @returns {boolean} whether there is
+     */
+    function hasComparison() {
+        return Boolean(tooLarge) || engine.loadResult(RESULT) !== undefined;
+    }
+
+    /**
+     * A new run ended: the search starts empty and shows only differences again.
+     *
+     * @param {string} [where] when the comparison was too large to keep: where the tab is now,
+     * said after that
+     */
+    function renew(where) {
+        text = '';
+        isOnlyDiffering = true;
+        tooLarge = where === undefined ? undefined : `${TOO_LARGE} ${where}`;
+    }
+
+    // what business-rules.js, all-bus-both.js and the tests use of this script
     const api = {
         show,
         read,
-        go: (address) => engine.go(address),
+        count,
+        hasComparison,
+        renew,
     };
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
     globalThis.sfmcUxToolsSecuritySettingsAll = api;
 
-    // the button on the Security Settings page only opens the panel: the run starts on its Start
+    // the button on the Security Settings page opens the panel on the tab of the Security Settings:
+    // the run starts on its Start
     window.addEventListener('message', (event) => {
         if (event.origin === MEMBERS && event.data?.type === COMPARE) {
-            show();
+            shared.open('security');
         }
-    });
-
-    // the run (all-bus-run.js); a run of the Security Settings that this tab holds goes on here
-    engine.register(KIND, {
-        texts: {
-            running: 'Comparing the Security Settings of all business units',
-            about: 'compares the Security Settings of all business units.',
-            otherTab: 'Another tab is reading the Security Settings of all business units.',
-            tooLarge: TOO_LARGE,
-            what: 'the Security Settings',
-        },
-        keys: { run: RUN, result: RESULT },
-        read: () => api.read(),
-        go: (address) => api.go(address),
-        onFinished: () => {
-            text = '';
-            isOnlyDiffering = true;
-            show();
-        },
-        onStartFailed: (message) => {
-            open();
-            const again = make('button', 'compare', 'Read again');
-            again.type = 'button';
-            again.addEventListener('click', () => prepare());
-            body.replaceChildren(again);
-            say(message, true);
-        },
     });
 })();

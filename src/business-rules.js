@@ -3,10 +3,12 @@
  *
  * Marketing Cloud's business rules are the switches and limits of an account: which features are
  * on, how many users or business units it may have. Only Salesforce Support can change them, and
- * Marketing Cloud shows them nowhere. This adds an entry "Business Rules" to the user menu, below
- * "Setup" and the extension's "Audit Trail", which opens a panel that lists them with their state
- * in plain words, their default, when they were changed and Marketing Cloud's own description,
- * with a search and a filter. The list comes from Marketing Cloud's own server, through the page's
+ * Marketing Cloud shows them nowhere. This adds an entry "Business Rules and Security" to the user
+ * menu, below "Setup" and the extension's "Audit Trail", which opens a panel that lists them with
+ * their state in plain words, their default, when they were changed and Marketing Cloud's own
+ * description, with a search and a filter. Its other tabs compare the business rules and the
+ * Security Settings of all business units (business-rules-all.js, security-settings-all.js), read
+ * in one run (all-bus-both.js). The list comes from Marketing Cloud's own server, through the page's
  * session, by a call that Marketing Cloud's apps make themselves but that is not documented, so
  * it may change. It is read again each time the panel opens, and nothing is kept once it closes.
  * How to read the rules whose values are not a plain on or off comes from
@@ -16,7 +18,7 @@
 (() => {
     'use strict';
 
-    const TITLE = 'Business Rules';
+    const TITLE = 'Business Rules and Security';
     // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
     const MADE_BY = 'SFMC UX Tools';
     const ICON = chrome.runtime.getURL('icons/icon.svg');
@@ -28,6 +30,11 @@
     const SETUP = '.mc-user-info-menu-apps a[href$="#app/Setup"]';
     const AUDIT_TRAIL = '[data-sfmc-ux-tools-audit]';
     const NO_DEFAULT = '–';
+    // the tabs of the comparisons of all business units, by view
+    const TABS = {
+        all: 'Business rules of all business units',
+        security: 'Security Settings of all business units',
+    };
     // what the background script asks every tab (see background.js), and the path of the page
     // that answers it
     const PING = 'sfmc-ux-tools:mc-tabs:ping';
@@ -440,7 +447,7 @@
             const compare = make('button', 'compare', 'Compare all business units');
             compare.type = 'button';
             compare.title =
-                'Reads the business rules of every business unit you have access to, to compare them';
+                'Reads the business rules and the Security Settings of every business unit you have access to, to compare them';
             compare.addEventListener('click', () => all.prepare());
             bar.append(compare);
         }
@@ -712,7 +719,9 @@
         });
         const madeBy = make('span', 'made-by');
         madeBy.append(
-            icon('added this panel, which lists the business rules of Marketing Cloud.'),
+            icon(
+                'added this panel, which lists the business rules of Marketing Cloud and compares the business rules and Security Settings of all business units.',
+            ),
             MADE_BY,
         );
         head.append(make('h2', undefined, TITLE), madeBy, full, close);
@@ -722,13 +731,10 @@
             'The switches and limits of the business unit you are in, as Marketing Cloud hands them out. Only Salesforce Support can change them. Marketing Cloud’s descriptions are not always right; the notes of SFMC UX Tools below some of them say what is known.',
         );
         unitLine = make('p', 'unit');
-        // the two views, once business units were compared in this tab
+        // the three views, once business units were compared in this tab
         views = make('div', 'views');
         views.setAttribute('role', 'tablist');
-        for (const [id, title] of [
-            ['one', 'This business unit'],
-            ['all', 'All business units'],
-        ]) {
+        for (const [id, title] of [['one', 'This business unit'], ...Object.entries(TABS)]) {
             const tab = make('button', 'view', title);
             tab.type = 'button';
             tab.dataset.view = id;
@@ -753,35 +759,44 @@
     }
 
     /**
-     * Shows one of the two views: the rules of the business unit the user is in, read anew, or
-     * the comparison of all business units (business-rules-all.js). The tabs to switch between
-     * them show only once business units were compared in this tab.
+     * Shows one of the three views: the rules of the business unit the user is in, read anew, the
+     * comparison of the business rules of all business units (business-rules-all.js), or that of
+     * their Security Settings (security-settings-all.js), which shows the start of a run while
+     * none is kept. The tabs to switch between them show only once business units were compared
+     * in this tab, each once there is something to show in it.
      *
-     * @param {'one'|'all'} id the view
+     * @param {'one'|'all'|'security'} id the view
      */
     function showView(id) {
-        const all = globalThis.sfmcUxToolsBusinessRulesAll;
-        const compared = all?.count() ?? 0;
-        const shown = id === 'all' && compared ? 'all' : 'one';
-        views.hidden = !compared;
+        const compared = {
+            all: globalThis.sfmcUxToolsBusinessRulesAll,
+            security: globalThis.sfmcUxToolsSecuritySettingsAll,
+        };
+        const has = (view) => compared[view]?.hasComparison() ?? false;
+        const shown =
+            (id === 'all' && has('all')) || (id === 'security' && compared.security) ? id : 'one';
+        views.hidden = !has('all') && !has('security');
         for (const tab of views.children) {
-            const isShown = tab.dataset.view === shown;
-            tab.setAttribute('aria-selected', String(isShown));
-            if (tab.dataset.view === 'all') {
-                tab.textContent = `All business units (${compared})`;
+            const { view } = tab.dataset;
+            tab.setAttribute('aria-selected', String(view === shown));
+            if (view === 'one') {
+                continue;
             }
+            const count = compared[view]?.count() ?? 0;
+            tab.hidden = !has(view);
+            tab.textContent = `${TABS[view]}${count ? ` (${count})` : ''}`;
         }
-        about.hidden = shown === 'all';
-        // the comparison is wide: it can take the whole screen
-        full.hidden = shown !== 'all';
-        if (shown !== 'all') {
+        about.hidden = shown !== 'one';
+        // a comparison is wide: it can take the whole screen
+        full.hidden = shown === 'one' || !has(shown);
+        if (full.hidden) {
             setFull(false);
         }
-        if (shown === 'all') {
+        if (shown !== 'one') {
             asked++;
             unitLine.hidden = true;
             say();
-            all.show();
+            compared[shown].show();
             return;
         }
         read();
@@ -829,8 +844,8 @@
     /**
      * Opens the panel.
      *
-     * @param {'one'|'all'} [id] the view to show; the rules of the business unit the user is in
-     * unless told otherwise
+     * @param {'one'|'all'|'security'} [id] the view to show; the rules of the business unit the
+     * user is in unless told otherwise
      */
     function open(id = 'one') {
         if (!dialog) {
@@ -866,7 +881,7 @@
             TITLE,
             ' ',
             icon(
-                'added this menu entry, which opens the extension’s list of the business rules of Marketing Cloud: its switches and limits.',
+                'added this menu entry, which opens the extension’s list of the business rules of Marketing Cloud, its switches and limits, and the comparison of the business rules and Security Settings of all business units.',
             ),
         );
         link.addEventListener('click', (clicked) => {

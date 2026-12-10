@@ -4,19 +4,22 @@
 
 ### Added
 
-- **Security Settings of all business units side by side**: each business unit has its own security settings, such as session timeout, lockout and password rules. Marketing Cloud shows them only for the business unit you are in. A new button **Compare business units** on Marketing Cloud's own page **Setup > Security > Security Settings**, next to **Edit**, reads them in every business unit you have access to and lists them in one table.
-    - **The same run as the business rules:** before it starts, a panel says what happens, warns to save open work and lists the other Marketing Cloud tabs. Nothing happens before you click **Start**. The tab then switches to each business unit and back, with a box over the page, the time so far and **Cancel**.
+- **Security Settings of all business units side by side**: each business unit has its own security settings, such as session timeout, lockout and password rules. Marketing Cloud shows them only for the business unit you are in. They are now read in every business unit you have access to and listed in one table, on a new tab **Security Settings of all business units** of the panel in the user menu. A new button **Compare business units** on Marketing Cloud's own page **Setup > Security > Security Settings**, next to **Edit**, opens that tab too.
+    - **One run for both:** one run reads the business rules and the Security Settings of every business unit. The tab switches to each business unit only once. Before it starts, the panel says what happens, warns to save open work and lists the other Marketing Cloud tabs. Nothing happens before you click **Start**. The tab then switches to each business unit and back, with a box over the page, the time so far and **Cancel**.
+    - **How long:** about 8–10 seconds per business unit, so about 3 minutes for 20 business units.
+    - **If one part cannot be read** in a business unit, only its tab says that business unit was not read. The other tab keeps what was read there.
     - **One table:** one row per setting, grouped as on Marketing Cloud's page, one column per business unit, the parent first. Values that differ from what most business units have are marked; **not shown** means that business unit's page has no such row.
-    - **Show only differences** (on at first), search, **Download CSV** and **Read again**.
-    - **Login IP Allowlist too:** one more row after the settings lists the allowed IP address ranges of each business unit (**Setup > Security > Login IP Allowlist**), one per line with its description and login source, or **No entries**. It shows them only where the business unit uses its own list; where it uses the enterprise list it says so in grey. If Marketing Cloud has more entries than it could read, it says how many of how many. If the list cannot be read, the settings are still shown and the cell says why.
+    - **Show only differences** (on at first), search, **Download CSV** and **Read again**, which reads both again.
+    - **Login IP Allowlist too:** one more row after the settings lists the allowed IP address ranges of each business unit (**Setup > Security > Login IP Allowlist**), one per line with its description and login source, or **No entries**. It shows them only where the business unit uses its own list; where it uses the enterprise list it says so in grey. If Marketing Cloud has more entries than it could read, it says how many of how many. If the list cannot be read, the settings are still shown and the cell says why. This way admins can check in one run that every business unit follows the agreed IP allowlist rules, instead of clicking through each business unit by hand.
     - **No claim about inheritance:** the same value in two business units does not show that one inherits it from the other, and the panel says so.
     - **Read only:** it never opens **Edit** and never saves.
-    - **Kept only in this browser tab,** until it is closed.
+    - **Kept only in this browser tab,** until it is closed. Closing the panel keeps both comparisons; opening it again shows them without a new run.
     - The extension runs one more script on Marketing Cloud's own Security Settings page and in a hidden frame of the Marketing Cloud page. It needs no new permission.
 
 ### Changed
 
-- The way **Compare all business units** of the business rules switches through the business units is now shared with the Security Settings comparison. It works as before.
+- **One panel for business rules and Security Settings:** the user menu entry **Business Rules** is now called **Business Rules and Security**, and so is its panel. It has three tabs: **This business unit**, **Business rules of all business units** (before: **All business units**) and **Security Settings of all business units**.
+- **Compare all business units** now reads the business rules and the Security Settings in the same run. Otherwise it works as before.
 
 ### Fixed
 

@@ -156,7 +156,12 @@ const rules = (list = RULES) => ({ body: answerOf(list) });
 test('adds the entry below Setup in the user menu, once, with an icon that says what it is', async () => {
     const tab = page(rules);
     const items = [...tab.document.querySelectorAll('li')].map((item) => item.textContent.trim());
-    assert.deepEqual(items, ['Settings', 'Setup', 'Business Rules', 'Cloud Preferences']);
+    assert.deepEqual(items, [
+        'Settings',
+        'Setup',
+        'Business Rules and Security',
+        'Cloud Preferences',
+    ]);
     const icon = tab.entry().querySelector('img');
     assert.match(icon.title, /^SFMC UX Tools: .*business rules/);
     tab.document.body.append(tab.document.createElement('div'));
@@ -173,7 +178,7 @@ test('comes after the Audit Trail entry, also when the menu is drawn anew', asyn
         'Settings',
         'Setup',
         'Audit Trail',
-        'Business Rules',
+        'Business Rules and Security',
         'Cloud Preferences',
     ]);
     tab.document.querySelector('ul').remove();
@@ -183,7 +188,7 @@ test('comes after the Audit Trail entry, also when the menu is drawn anew', asyn
         'Settings',
         'Setup',
         'Audit Trail',
-        'Business Rules',
+        'Business Rules and Security',
         'Cloud Preferences',
     ]);
 });

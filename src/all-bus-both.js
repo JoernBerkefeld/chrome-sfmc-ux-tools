@@ -1,0 +1,232 @@
+/*
+ * SFMC UX Tools — the one run that reads the business rules and the Security Settings of all
+ * business units, for the panel "Business Rules and Security" (business-rules.js). Read only:
+ * nothing is changed in any business unit.
+ *
+ * The run of all-bus-run.js switches this tab to each business unit the user has access to, once,
+ * and reads both there at the same time: the business rules through the page (business-rules.js),
+ * the Security Settings through a hidden frame (security-settings-all.js). A business unit fails
+ * as a whole only when both reads fail; when one fails, its tab says that business unit was not
+ * read, and the other tab keeps what was read.
+ *
+ * At the end, each part is kept as its own comparison, in the tab's session storage, in the shape
+ * its tab shows (business-rules-all.js, security-settings-all.js), until the browser tab is
+ * closed. Nothing is kept anywhere else.
+ */
+(() => {
+    'use strict';
+
+    const shared = globalThis.sfmcUxToolsBusinessRules;
+    const engine = globalThis.sfmcUxToolsAllBus;
+    // the kind of the run (all-bus-run.js), and where the run is kept, in the tab's session storage
+    const KIND = 'both';
+    const RUN = 'sfmcUxToolsCompareRun';
+    const BACK = 'The tab is back in the business unit you started in.';
+    const NO_SECURITY = 'SFMC UX Tools cannot read the Security Settings on this page.';
+    // what one run reads: each part, where its comparison is kept, its tab, and how it is read
+    const PARTS = [
+        {
+            id: 'rules',
+            key: 'sfmcUxToolsRulesCompared',
+            view: () => globalThis.sfmcUxToolsBusinessRulesAll,
+            read: () => shared.ask(),
+        },
+        {
+            id: 'security',
+            key: 'sfmcUxToolsSecurityCompared',
+            view: () => globalThis.sfmcUxToolsSecuritySettingsAll,
+            read: () => {
+                const view = globalThis.sfmcUxToolsSecuritySettingsAll;
+                if (!view) {
+                    throw new Error(NO_SECURITY);
+                }
+                return view.read();
+            },
+        },
+    ];
+
+    // the tab of the panel the start of the run was opened from
+    let from = 'one';
+
+    /**
+     * Reads the business rules and the Security Settings of the business unit the session is in,
+     * at the same time.
+     *
+     * @returns {Promise.<{rules?: object[], security?: object, errors: object}>} what was read, and
+     * why a part could not be read, by part; an error with both reasons when neither was read
+     */
+    async function read() {
+        const outcomes = await Promise.allSettled(PARTS.map(async (part) => part.read()));
+        const data = {};
+        const errors = {};
+        for (const [index, outcome] of outcomes.entries()) {
+            const { id } = PARTS[index];
+            if (outcome.status === 'fulfilled') {
+                data[id] = outcome.value;
+            } else {
+                errors[id] = String(outcome.reason?.message ?? outcome.reason);
+            }
+        }
+        if (Object.keys(data).length === 0) {
+            const failure = new Error([...new Set(Object.values(errors))].join(' '));
+            failure.parts = errors;
+            throw failure;
+        }
+        return { ...data, errors };
+    }
+
+    /**
+     * Keeps what was read in one business unit in the run: the values of the rules (each
+     * description once), the settings, and why a part could not be read.
+     *
+     * @param {object} run the run
+     * @param {string} mid the MID of the business unit
+     * @param {{rules?: object[], security?: object, errors?: object}} data what was read
+     */
+    function store(run, mid, data) {
+        run.extra.from ??= from;
+        run.extra.descriptions ??= {};
+        run.extra.errors ??= [];
+        const kept = {};
+        if (data.rules) {
+            kept.rules = PARTS[0].view().valuesOf(data.rules, run.extra.descriptions);
+        }
+        if (data.security) {
+            kept.security = data.security;
+        }
+        run.results[mid] = kept;
+        if (Object.keys(data.errors ?? {}).length === 0) {
+            return;
+        }
+        const unit = run.units.find((item) => item.mid === mid);
+        run.extra.errors.push({ mid, name: unit?.name ?? '', parts: data.errors });
+    }
+
+    /**
+     * Keeps a comparison in the tab's session storage.
+     *
+     * @param {string} key where
+     * @param {object} value the comparison
+     * @returns {boolean} true when it was kept; false when the storage refused it as full
+     */
+    function isKept(key, value) {
+        try {
+            sessionStorage.setItem(key, JSON.stringify(value));
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * The comparison of one part, in the shape its tab shows.
+     *
+     * @param {object} result the comparison of the run
+     * @param {string} id the part
+     * @returns {object} the comparison of the part
+     */
+    function partOf(result, id) {
+        const units = result.units.filter((unit) => result.results[unit.mid]?.[id] !== undefined);
+        const failed = [
+            ...result.failed.map((item) => ({
+                mid: item.mid,
+                name: item.name,
+                reason: item.parts?.[id] ?? item.reason,
+            })),
+            ...(result.errors ?? [])
+                .filter((item) => item.parts[id] !== undefined)
+                .map((item) => ({ mid: item.mid, name: item.name, reason: item.parts[id] })),
+        ];
+        return {
+            at: result.at,
+            enterprise: result.enterprise,
+            start: result.start,
+            units,
+            results: Object.fromEntries(
+                units.map((unit) => [unit.mid, result.results[unit.mid][id]]),
+            ),
+            // Marketing Cloud's descriptions only for the rules
+            ...(id === 'rules' && { descriptions: result.descriptions ?? {} }),
+            failed,
+            isHome: result.isHome,
+        };
+    }
+
+    /**
+     * Keeps the comparison of each part in place of the one before; one too large for the tab is
+     * said on its tab instead.
+     *
+     * @param {object} [result] the comparison of the run; nothing when the run was too large
+     * @returns {boolean} true when the comparison of any part was kept
+     */
+    function hasKept(result) {
+        // the comparisons before go first, so that they take no room from the new ones
+        for (const part of PARTS) {
+            sessionStorage.removeItem(part.key);
+        }
+        let isAnyKept = false;
+        for (const part of PARTS) {
+            const isSaved = Boolean(result) && isKept(part.key, partOf(result, part.id));
+            // a run too large as a whole is told by the engine; a part too large, on its tab
+            part.view()?.renew(
+                isSaved || !result ? undefined : result.isHome ? BACK : engine.notHome(result),
+            );
+            isAnyKept ||= isSaved;
+        }
+        return isAnyKept;
+    }
+
+    /**
+     * Shows, in the panel, what the run does, and warns about the other tabs of Marketing Cloud,
+     * with a button to bring each to the front. Nothing switches before "Start".
+     *
+     * @param {'one'|'all'|'security'} view the tab of the panel it was opened from
+     */
+    function prepare(view) {
+        from = view;
+        const { body, say, unitLine, about, close } = shared.panel();
+        // the line on the rules of this business unit does not fit what follows
+        unitLine.hidden = true;
+        about.hidden = true;
+        engine.prepare(body, KIND, {
+            say,
+            // back to where it was opened from: the Security Settings only while one is kept
+            onCancel: () => {
+                if (view !== 'security') {
+                    shared.open('one');
+                } else if (PARTS[1].view()?.hasComparison()) {
+                    shared.open('security');
+                } else {
+                    close();
+                }
+            },
+        });
+    }
+
+    // what the views use of this script
+    // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
+    globalThis.sfmcUxToolsAllBusBoth = { prepare };
+
+    // the run (all-bus-run.js); a run that this tab holds goes on here
+    engine.register(KIND, {
+        texts: {
+            running: 'Comparing the business rules and Security Settings of all business units',
+            about: 'compares the business rules and Security Settings of all business units.',
+            otherTab:
+                'Another tab is reading the business rules and Security Settings of all business units.',
+            tooLarge:
+                'The business rules and the Security Settings of all business units are more than this browser tab can keep, so there is no comparison.',
+            what: 'the business rules and the Security Settings',
+        },
+        keys: { run: RUN },
+        read,
+        store,
+        save: hasKept,
+        // the tab the run was started from: the Security Settings, else the business rules
+        onFinished: (result) => shared.open(result.from === 'security' ? 'security' : 'all'),
+        onStartFailed: (message) => {
+            shared.open('one');
+            shared.panel().say(message, true);
+        },
+    });
+})();

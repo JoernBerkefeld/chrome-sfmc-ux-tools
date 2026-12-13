@@ -166,7 +166,7 @@ const BACKGROUND = { id: EXTENSION };
 /**
  * Runs the shell script on the Marketing Cloud page.
  *
- * @param {string} [hash] the route the page is loaded with
+ * @param {string} hash the route the page is loaded with; empty for none
  * @param {object} [has] what the account and the browser hold; the test may change it later
  * @param {object[]} [has.units] the business units of the account, as the API lists them
  * @param {string|null} [has.current] id of the business unit the user is in; null when it cannot be read
@@ -185,7 +185,7 @@ const BACKGROUND = { id: EXTENSION };
  * @param {boolean} [has.hasNavigation] true for a browser that tells a step through its history before the address changes
  * @returns {object} the page, a way to send the script a message as the background script does, what it asked, kept and showed, and the script's functions
  */
-function shell(hash = '', has = {}) {
+function shell(hash, has = {}) {
     const account = { units: UNITS, current: MID, ...has };
     const { window } = new JSDOM('<!doctype html><body></body>', {
         runScripts: 'outside-only',
@@ -656,7 +656,7 @@ function background(page = () => ({})) {
 const plain = (value) => (value ? structuredClone(value) : value);
 
 test('an address names an asset only as two ids of digits after Content Builder’s own route', () => {
-    const { parse, isContentBuilderHash } = shell().helpers;
+    const { parse, isContentBuilderHash } = shell('').helpers;
     assert.deepEqual(plain(parse(`${MARKER}123`)), { mid: MID, asset: '123' });
     assert.deepEqual(plain(parse(`${MARKER}123/`)), { mid: MID, asset: '123' });
     assert.deepEqual(plain(parse('#app/Content Builder/ux-tools/7/asset/123')), {
@@ -736,7 +736,7 @@ test('an address names an asset only as two ids of digits after Content Builder�
 });
 
 test('the address of an asset keeps the path and the query, and takes nothing but digits', () => {
-    const { address, switchAddress } = shell().helpers;
+    const { address, switchAddress } = shell('').helpers;
     assert.equal(address('/cloud/', '', MID, '123'), `/cloud/${MARKER}123`);
     assert.equal(address('/cloud/', '?x=1', MID, '123'), `/cloud/?x=1${MARKER}123`);
     assert.equal(address('/cloud/', '?x=1', MID, null), `/cloud/?x=1${APP}`);
@@ -1204,7 +1204,7 @@ test('a link pasted into the open page is checked the same way when Content Buil
 });
 
 test('the business units of an account are added to those the browser has seen', () => {
-    const { merge } = shell().helpers;
+    const { merge } = shell('').helpers;
     const germany = { mid: '500', name: 'Northwind Germany', parent: '100' };
     const france = { mid: '600', name: 'Northwind France', parent: '100' };
     const top = { mid: '100', name: 'Northwind', parent: null };
@@ -1257,7 +1257,7 @@ test('the business units of an account are added to those the browser has seen',
 });
 
 test('the page reads the business units once when it is loaded and keeps their names in the browser only', async () => {
-    const at = shell();
+    const at = shell('');
     await settle();
     // and, as every load of the page does, the business unit the user is in
     assert.deepEqual(at.calls, [
@@ -1325,7 +1325,7 @@ test('every load of the Marketing Cloud page reads the business unit the user is
         assert.equal(at.waits(), 0);
     }
     // nothing was kept before
-    const first = shell();
+    const first = shell('');
     await settle();
     assert.equal(first.remembered(), MID);
     // the API does not answer: the header of the page, which is right while the page is loaded
@@ -1834,7 +1834,7 @@ test('a link is carried across a switch of the business unit, taken by the Marke
 });
 
 test('the address that the page was handed to open is read only from its marked base64 form', () => {
-    const { arrival } = shell().helpers;
+    const { arrival } = shell('').helpers;
     const ASSET_LINK = link(MID, '123');
     const VIEW_LINK = emailLink(MID, VIEW);
     assert.equal(arrival(handed(ASSET_LINK)), ASSET_LINK);
@@ -1915,7 +1915,7 @@ test('a link that only the address handed to the page holds is decided as any ot
 });
 
 test('the link kept for a switch is written into the address that the page was handed, or into its route, before the page reads it', async () => {
-    const { arrival, withArrival } = shell().helpers;
+    const { arrival, withArrival } = shell('').helpers;
     const KEPT = 'content-builder/600/123';
     const KEPT_VIEW = `email-studio/600/${VIEW}`;
     const KEPT_FOLDER = `email-studio/600/${FOLDER}`;
@@ -2130,7 +2130,7 @@ test('the link of the address that the page was handed is no new link when the p
 });
 
 test('a kept link that is not whole names no address, and nothing is written', async () => {
-    const { landing } = shell().helpers;
+    const { landing } = shell('').helpers;
     assert.equal(landing({ app: 'content-builder', mid: OTHER, what: '123' }), link(OTHER, '123'));
     assert.equal(landing({ app: 'email-studio', mid: OTHER, what: VIEW }), emailLink(OTHER, VIEW));
     assert.equal(
@@ -2198,7 +2198,7 @@ test('a kept link that is not whole names no address, and nothing is written', a
 });
 
 test('“Switch and open” goes to the plain address of the app, for both apps: the link itself travels in the tab’s session storage', async () => {
-    const { switchAddress, emailSwitchAddress } = shell().helpers;
+    const { switchAddress, emailSwitchAddress } = shell('').helpers;
     // whatever the link names, the address is the same for one business unit and app
     for (const asset of ['1', '123', '123456789012345']) {
         assert.equal(switchAddress(ORIGIN, OTHER, asset), switchTo(PLAIN_CONTENT_BUILDER));
@@ -2238,7 +2238,7 @@ test('“Switch and open” goes to the plain address of the app, for both apps:
 });
 
 test('an address names a view of Email Studio only as one field of a fixed form in the address of its frame', () => {
-    const { parseEmail, isEmailHash } = shell().helpers;
+    const { parseEmail, isEmailHash } = shell('').helpers;
     const toView = parseEmail(emailLink(MID, VIEW));
     assert.deepEqual(plain(toView), { mid: MID, target: VIEW });
     const inFolder = parseEmail(emailLink(MID, FOLDER, 'Subscribers/CustomObjects/4711'));
@@ -2306,7 +2306,7 @@ test('an address names a view of Email Studio only as one field of a fixed form 
 });
 
 test('the address of a view of Email Studio keeps everything else of the address, and takes nothing but the fixed form', () => {
-    const { emailAddress, emailSwitchAddress } = shell().helpers;
+    const { emailAddress, emailSwitchAddress } = shell('').helpers;
     const PAGE = '#app/Email/C12/Default.aspx';
     const INNER = 'Subscribers/customobject/1';
     assert.equal(
@@ -2660,7 +2660,7 @@ const SAID_OTHER =
 
 test('an address names a route of Contact Builder with its business unit only in Marketing Cloud’s own form with one field', () => {
     const { parseContact, isContactBuilderHash, contactAddress, contactSwitchAddress } =
-        shell().helpers;
+        shell('').helpers;
     const WHOLE = contactLink(MID, OPENED);
     assert.deepEqual(plain(parseContact(WHOLE)), { mid: MID, route: OPENED });
     const LONGEST_MID = contactLink('123456789012345', 'a');
@@ -3076,7 +3076,7 @@ test('a link into Contact Builder that is pasted into the open page is decided t
 
 test('“Switch and open” carries a link into Contact Builder as a route, and the page after the switch writes it back', async () => {
     const KEPT = `contact-builder/600/${OPENED}`;
-    const { landing } = shell().helpers;
+    const { landing } = shell('').helpers;
     const at = shell(contactLink(OTHER, OPENED));
     await settle();
     assert.equal(at.kept(), null);

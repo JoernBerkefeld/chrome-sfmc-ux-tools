@@ -39,11 +39,12 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 200));
 /**
  * Creates a page of Automation Studio that has Ace the way the app ships it.
  *
- * @param {string} [route] the hash of the page's address
- * @param {{hasAce?: boolean}} [options] whether the page has Ace at all
+ * @param {object} [has] what the page is like
+ * @param {string} [has.route] the hash of the page's address
+ * @param {boolean} [has.hasAce] whether the page has Ace at all
  * @returns {object} the page's window
  */
-function page(route = SCRIPT_ROUTE, { hasAce = true } = {}) {
+function page({ route = SCRIPT_ROUTE, hasAce = true } = {}) {
     const { window } = new JSDOM('<!doctype html><body></body>', {
         runScripts: 'outside-only',
         pretendToBeVisual: true,
@@ -148,7 +149,7 @@ test('the editor of a script activity gets the mode of the extension and its cla
     assert.equal(editor.session.getMode().createWorker(editor.session), null, 'no worker');
     assert.equal(editor.getValue(), SAMPLE.join('\r\n'), 'the content is untouched');
     // the route may also name an existing activity
-    const existing = page('#ActivityModal/423/0b1c2d3e-0000-4000-8000-123456789abc');
+    const existing = page({ route: '#ActivityModal/423/0b1c2d3e-0000-4000-8000-123456789abc' });
     t.after(() => existing.close());
     const other = addEditor(existing);
     runExtension(existing);
@@ -483,7 +484,7 @@ test('editors that appear later are found, the read-only summary editor included
 });
 
 test('Ace editors of other activities are left untouched, also once a script activity is opened next to them', async (t) => {
-    const window = page('#ActivityModal/300/new');
+    const window = page({ route: '#ActivityModal/300/new' });
     t.after(() => window.close());
     const editor = addEditor(window);
     const mode = editor.session.getMode();
@@ -576,7 +577,7 @@ test('once the dialog shows another activity, an editor that changes its mode ke
 });
 
 test('a page without Ace is left alone and nothing is thrown or reported', async (t) => {
-    const window = page(SCRIPT_ROUTE, { hasAce: false });
+    const window = page({ hasAce: false });
     t.after(() => window.close());
     const calls = consoleCalls(window);
     assert.doesNotThrow(() => runExtension(window));

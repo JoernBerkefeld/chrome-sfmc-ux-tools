@@ -51,16 +51,15 @@ const DEFINITION = {
  * Runs the script in a page with the given content.
  *
  * @param {string} html content of the page
- * @param {(path: string, method: string) => {status?: number, body?: unknown, isDown?: boolean}} [answer] what the API answers to a path below the API of transactional messages; isDown lets the request fail without an answer
- * @param {Object.<string, string>} [stored] saved settings of the extension
- * @param {object} [kept] what the extension's local storage holds; changed by the script
+ * @param {object} [has] what the page has
+ * @param {(path: string, method: string) => {status?: number, body?: unknown, isDown?: boolean}} [has.answer] what the API answers to a path below the API of transactional messages; isDown lets the request fail without an answer
+ * @param {Object.<string, string>} [has.stored] saved settings of the extension
+ * @param {object} [has.kept] what the extension's local storage holds; changed by the script
  * @returns {{window: Window, document: Document, asked: string[], looked: string[], written: string[], calls: object[], entry: () => Element, open: () => Promise.<void>, panel: () => Element, text: () => string}} the page, what was read of the messages, what was read for the lists of a form, what was sent to change something, and every request as it was made
  */
 function page(
     html,
-    answer = () => ({ body: { definitions: [], count: 0 } }),
-    stored = {},
-    kept = {},
+    { answer = () => ({ body: { definitions: [], count: 0 } }), stored = {}, kept = {} } = {},
 ) {
     const { window } = new JSDOM(`<!doctype html><body>${html}</body>`, {
         runScripts: 'outside-only',
@@ -286,7 +285,7 @@ test('a page without the Mobile Studio menu is left alone', async () => {
 test('the entry is there without any setting: it is no preview feature and cannot be switched off', async () => {
     // a setting left over from when the entry was a preview feature is not looked at
     for (const stored of [{}, { transactionalMessages: 'off' }, { isBroken: true }]) {
-        const at = page(MENU, undefined, stored);
+        const at = page(MENU, { stored });
         // at once, without waiting for anything
         assert.ok(at.entry());
         await tick();
@@ -396,11 +395,13 @@ test('a click opens the panel on the SMS list and does not reach the page', asyn
 });
 
 test('each tab reads its own list and shows the rows', async () => {
-    const at = page(MENU, (path) => ({
-        body: path.startsWith('push/')
-            ? { definitions: [ROW('receipt'), ROW('alert')], count: 2 }
-            : { definitions: [], count: 0 },
-    }));
+    const at = page(MENU, {
+        answer: (path) => ({
+            body: path.startsWith('push/')
+                ? { definitions: [ROW('receipt'), ROW('alert')], count: 2 }
+                : { definitions: [], count: 0 },
+        }),
+    });
     await at.open();
     await tab(at, 'push');
     assert.ok(at.asked.includes('push/definitions?$page=1&$pageSize=100'));
@@ -448,11 +449,13 @@ function pagesRead(at) {
  * @returns {Promise.<object>} the page
  */
 async function paged(answer) {
-    const at = page(MENU, (path) => ({
-        body: path.startsWith('ott/')
-            ? answer(Number(/\$page=(\d+)/.exec(path)[1]))
-            : { definitions: [] },
-    }));
+    const at = page(MENU, {
+        answer: (path) => ({
+            body: path.startsWith('ott/')
+                ? answer(Number(/\$page=(\d+)/.exec(path)[1]))
+                : { definitions: [] },
+        }),
+    });
     await at.open();
     await tab(at, 'ott');
     return at;
@@ -532,7 +535,7 @@ test('what Marketing Cloud refuses is shown with its message', async () => {
         push: { status: 502 },
         ott: { body: 'not an object' },
     };
-    const at = page(MENU, (path) => answers[path.split('/', 1)[0]]);
+    const at = page(MENU, { answer: (path) => answers[path.split('/', 1)[0]] });
     await at.open();
     assert.match(at.text(), /did not work: Your Marketing Cloud user may not read/);
     assert.match(at.text(), /\(Marketing Cloud said: Insufficient privileges, error 20\.\)/);
@@ -548,7 +551,7 @@ test('a refusal for rights says what the user may not do, and the permission onl
         push: { status: 403 },
         ott: { status: 403, body: { message: 'No', errorcode: 20_002 } },
     };
-    const at = page(MENU, (path) => answers[path.split('/', 1)[0]]);
+    const at = page(MENU, { answer: (path) => answers[path.split('/', 1)[0]] });
     await at.open();
     const said = at.text();
     assert.match(said, /may not read transactional SMS messages/);
@@ -572,7 +575,7 @@ test('a business rule that is not set, and a session that ended, are not told as
         sms: { status: 403, body: { message: 'Business Rule Not Set', errorcode: 20_001 } },
         push: { status: 401, body: { message: 'Not Authorized', errorcode: 0 } },
     };
-    const at = page(MENU, (path) => answers[path.split('/', 1)[0]] ?? { body: [] });
+    const at = page(MENU, { answer: (path) => answers[path.split('/', 1)[0]] ?? { body: [] } });
     await at.open();
     assert.match(at.text(), /business rule this needs is not set for this business unit/);
     assert.doesNotMatch(at.text(), /may not read|log out/);
@@ -608,9 +611,9 @@ test('a refused create, save or delete names what was refused and the permission
     );
     assert.match(saved.text(), /Create & Edit/);
 
-    const deleted = await details((path, method) =>
-        method === 'DELETE' ? refused : { body: DEFINITION },
-    );
+    const deleted = await details({
+        answer: (path, method) => (method === 'DELETE' ? refused : { body: DEFINITION }),
+    });
     await deleted.press('Delete');
     await deleted.press('Delete it');
     assert.match(
@@ -621,12 +624,14 @@ test('a refused create, save or delete names what was refused and the permission
 });
 
 test('a row opens the details of its definition, and the way back shows the list again', async () => {
-    const at = page(MENU, (path) => ({
-        body:
-            path === 'sms/definitions/we%2Flcome'
-                ? DEFINITION
-                : { definitions: [ROW('we/lcome'), { name: 'no key' }], count: 2 },
-    }));
+    const at = page(MENU, {
+        answer: (path) => ({
+            body:
+                path === 'sms/definitions/we%2Flcome'
+                    ? DEFINITION
+                    : { definitions: [ROW('we/lcome'), { name: 'no key' }], count: 2 },
+        }),
+    });
     await at.open();
     const [row, keyless] = rows(at);
     // a row without a key cannot be opened
@@ -655,11 +660,12 @@ test('a row opens the details of its definition, and the way back shows the list
 });
 
 test('details that cannot be read say why', async () => {
-    const at = page(MENU, (path) =>
-        path.includes('/definitions/')
-            ? { status: 500, body: { message: 'Internal error reading gone' } }
-            : { body: { definitions: [ROW('gone')], count: 1 } },
-    );
+    const at = page(MENU, {
+        answer: (path) =>
+            path.includes('/definitions/')
+                ? { status: 500, body: { message: 'Internal error reading gone' } }
+                : { body: { definitions: [ROW('gone')], count: 1 } },
+    });
     await at.open();
     rows(at)[0].click();
     await tick();
@@ -771,11 +777,13 @@ async function click(at, part) {
 }
 
 test('a list that was read is shown again without another request: on its tab, on the way back from the details and when the panel opens again', async () => {
-    const at = page(MENU, (path) => ({
-        body: path.includes('/definitions/')
-            ? DEFINITION
-            : { definitions: [ROW('welcome')], count: 1 },
-    }));
+    const at = page(MENU, {
+        answer: (path) => ({
+            body: path.includes('/definitions/')
+                ? DEFINITION
+                : { definitions: [ROW('welcome')], count: 1 },
+        }),
+    });
     await at.open();
     await tab(at, 'push');
     await tab(at, 'sms');
@@ -829,11 +837,13 @@ test('a list whose reading was stopped is not kept, and is read from its start t
 
 test('"Refresh" reads the list again and says when it was read', async () => {
     let reads = 0;
-    const at = page(MENU, (path) => {
-        if (!path.startsWith('sms/')) {
-            return { body: { definitions: [] } };
-        }
-        return { body: { definitions: ++reads === 1 ? [ROW('a')] : [ROW('a'), ROW('b')] } };
+    const at = page(MENU, {
+        answer: (path) => {
+            if (!path.startsWith('sms/')) {
+                return { body: { definitions: [] } };
+            }
+            return { body: { definitions: ++reads === 1 ? [ROW('a')] : [ROW('a'), ROW('b')] } };
+        },
     });
     await at.open();
     assert.equal(rows(at).length, 1);
@@ -926,9 +936,11 @@ const SORTED = [
  * @returns {Promise.<object>} the page, with the names of the rows shown, the search field, a way to type into it and one to click the head of a column
  */
 async function listing(definitions) {
-    const at = page(MENU, (path) => ({
-        body: { definitions: path.startsWith('sms/') ? definitions : [ROW('other')] },
-    }));
+    const at = page(MENU, {
+        answer: (path) => ({
+            body: { definitions: path.startsWith('sms/') ? definitions : [ROW('other')] },
+        }),
+    });
     await at.open();
     at.names = () => rows(at).map((row) => row.cells[0].textContent);
     at.search = () => at.panel().querySelector('.sfmc-ux-tools-transactional-search');
@@ -1173,11 +1185,13 @@ test('a click on the head of a column sorts by it, another one turns the order a
 });
 
 test('a date is written in the language and time zone given, and left as it is when it is none', async () => {
-    const at = page(MENU, (path) => ({
-        body: path.includes('/definitions/')
-            ? { ...DEFINITION, modifiedDate: 'some day', content: { createdDate: 7 } }
-            : { definitions: [{ ...ROW('welcome'), modifiedDate: 'some day' }] },
-    }));
+    const at = page(MENU, {
+        answer: (path) => ({
+            body: path.includes('/definitions/')
+                ? { ...DEFINITION, modifiedDate: 'some day', content: { createdDate: 7 } }
+                : { definitions: [{ ...ROW('welcome'), modifiedDate: 'some day' }] },
+        }),
+    });
     const format = at.window.sfmcUxToolsFormatDate;
     assert.equal(format('2026-01-02T03:04:00Z', 'en-GB', 'Europe/Berlin'), '2 Jan 2026, 04:04');
     assert.equal(format('2026-01-02T23:04:05.123Z', 'en-GB', 'Asia/Tokyo'), '3 Jan 2026, 08:04');
@@ -1219,22 +1233,25 @@ test('a date is written in the language and time zone given, and left as it is w
 /**
  * Opens the panel on the details of the SMS definition "welcome".
  *
- * @param {(path: string, method: string) => object} [answer] what the API answers to anything but the list, what the list reads for its columns before the row is clicked and the first read of the details
- * @param {object} [definition] what the first read of the details returns
+ * @param {object} [has] what the API holds
+ * @param {(path: string, method: string) => object} [has.answer] what the API answers to anything but the list, what the list reads for its columns before the row is clicked and the first read of the details
+ * @param {object} [has.definition] what the first read of the details returns
  * @returns {Promise.<object>} the page, with a way to click a button of the details by its text
  */
-async function details(answer = () => ({ body: DEFINITION }), definition = DEFINITION) {
+async function details({ answer = () => ({ body: DEFINITION }), definition = DEFINITION } = {}) {
     // counts the reads from the click on the row
     let reads;
-    const at = page(MENU, (path, method) => {
-        if (path.startsWith('sms/definitions?')) {
-            return { body: { definitions: [ROW('welcome')], count: 1 } };
-        }
-        // the list reads the details for its columns, and the first read after the click fills
-        // the details; what comes after is the test's business
-        return reads === undefined || (method === 'GET' && reads++ === 0)
-            ? { body: definition }
-            : answer(path, method);
+    const at = page(MENU, {
+        answer: (path, method) => {
+            if (path.startsWith('sms/definitions?')) {
+                return { body: { definitions: [ROW('welcome')], count: 1 } };
+            }
+            // the list reads the details for its columns, and the first read after the click fills
+            // the details; what comes after is the test's business
+            return reads === undefined || (method === 'GET' && reads++ === 0)
+                ? { body: definition }
+                : answer(path, method);
+        },
     });
     await at.open();
     reads = 0;
@@ -1293,9 +1310,9 @@ test('a confirmed delete is sent once, and the list comes back saying what was d
         { status: 204 },
     ];
     for (const answerToDelete of answers) {
-        const at = await details((path, method) =>
-            method === 'DELETE' ? answerToDelete : { body: DEFINITION },
-        );
+        const at = await details({
+            answer: (path, method) => (method === 'DELETE' ? answerToDelete : { body: DEFINITION }),
+        });
         await at.press('Delete');
         const yes = [...at.panel().querySelectorAll('button')].find(
             (item) => item.textContent === 'Delete it',
@@ -1318,11 +1335,12 @@ test('a confirmed delete is sent once, and the list comes back saying what was d
 });
 
 test('a refused delete says why and leaves the details', async () => {
-    const at = await details((path, method) =>
-        method === 'DELETE'
-            ? { status: 400, body: { message: 'Definition is in use', errorcode: 1 } }
-            : { body: DEFINITION },
-    );
+    const at = await details({
+        answer: (path, method) =>
+            method === 'DELETE'
+                ? { status: 400, body: { message: 'Definition is in use', errorcode: 1 } }
+                : { body: DEFINITION },
+    });
     await at.press('Delete');
     await at.press('Delete it');
     assert.deepEqual(at.written, ['DELETE sms/definitions/welcome']);
@@ -1334,7 +1352,9 @@ test('a refused delete says why and leaves the details', async () => {
 
 test('what is no longer the message shown is not deleted', async () => {
     // the same key now holds something else, as after a change of the business unit in another tab
-    const other = await details(() => ({ body: { ...DEFINITION, definitionId: 'another' } }));
+    const other = await details({
+        answer: () => ({ body: { ...DEFINITION, definitionId: 'another' } }),
+    });
     await other.press('Delete');
     await other.press('Delete it');
     assert.deepEqual(other.written, []);
@@ -1343,24 +1363,27 @@ test('what is no longer the message shown is not deleted', async () => {
         /Not deleted: what Marketing Cloud holds under this key is no longer/,
     );
     // the key is gone altogether
-    const gone = await details(() => ({ status: 404, body: { message: 'Unable to find it' } }));
+    const gone = await details({
+        answer: () => ({ status: 404, body: { message: 'Unable to find it' } }),
+    });
     await gone.press('Delete');
     await gone.press('Delete it');
     assert.deepEqual(gone.written, []);
     assert.match(gone.text(), /Not deleted: Unable to find it/);
     // the request id differs with every read and does not count
-    const same = await details((path, method) =>
-        method === 'DELETE' ? { status: 200 } : { body: { ...DEFINITION, requestId: 'r-2' } },
-    );
+    const same = await details({
+        answer: (path, method) =>
+            method === 'DELETE' ? { status: 200 } : { body: { ...DEFINITION, requestId: 'r-2' } },
+    });
     await same.press('Delete');
     await same.press('Delete it');
     assert.deepEqual(same.written, ['DELETE sms/definitions/welcome']);
 });
 
 test('a delete without an answer says that the outcome is unknown, and shows the list', async () => {
-    const at = await details((path, method) =>
-        method === 'DELETE' ? { isDown: true } : { body: DEFINITION },
-    );
+    const at = await details({
+        answer: (path, method) => (method === 'DELETE' ? { isDown: true } : { body: DEFINITION }),
+    });
     await at.press('Delete');
     await at.press('Delete it');
     await tick();
@@ -1374,11 +1397,13 @@ test('a delete without an answer says that the outcome is unknown, and shows the
 
 test('what became of a delete stays in view when the list cannot be read afterwards', async () => {
     // deleted, but the list fails
-    const done = await details((path, method) => {
-        if (method === 'DELETE') {
-            return { status: 204 };
-        }
-        return path.includes('?') ? { status: 500 } : { body: DEFINITION };
+    const done = await details({
+        answer: (path, method) => {
+            if (method === 'DELETE') {
+                return { status: 204 };
+            }
+            return path.includes('?') ? { status: 500 } : { body: DEFINITION };
+        },
     });
     // the list that follows the delete is the second one read
     let lists = 0;
@@ -1417,7 +1442,7 @@ test('what became of a delete stays in view when the list cannot be read afterwa
 });
 
 test('a check that gets no answer deletes nothing and says so', async () => {
-    const at = await details(() => ({ isDown: true }));
+    const at = await details({ answer: () => ({ isDown: true }) });
     await at.press('Delete');
     await at.press('Delete it');
     assert.deepEqual(at.written, []);
@@ -1448,7 +1473,7 @@ test('leaving the details before the check has come back sends no delete', async
 });
 
 test('a list that cannot be reached says so in plain words', async () => {
-    const at = page(MENU, () => ({ isDown: true }));
+    const at = page(MENU, { answer: () => ({ isDown: true }) });
     await at.open();
     assert.match(
         at.text(),
@@ -1505,7 +1530,7 @@ function face(input) {
  * @returns {Promise.<object>} the page, with ways to fill a field, to tick one, to read one and to send the form
  */
 async function form(kind, answer, stored) {
-    const at = page(MENU, answer, stored);
+    const at = page(MENU, { answer, stored });
     await at.open();
     await tab(at, kind);
     at.panel().querySelector('.sfmc-ux-tools-transactional-new').click();
@@ -1535,11 +1560,13 @@ async function form(kind, answer, stored) {
 }
 
 test('every list of SMS, push and OTT offers a new message of its kind, also when it is empty', async () => {
-    const at = page(MENU, (path) => ({
-        body: path.startsWith('push/')
-            ? { definitions: [ROW('receipt')], count: 1 }
-            : { definitions: [], count: 0 },
-    }));
+    const at = page(MENU, {
+        answer: (path) => ({
+            body: path.startsWith('push/')
+                ? { definitions: [ROW('receipt')], count: 1 }
+                : { definitions: [], count: 0 },
+        }),
+    });
     await at.open();
     const offer = () => at.panel().querySelector('.sfmc-ux-tools-transactional-new').textContent;
     assert.equal(offer(), 'New SMS message');
@@ -1845,11 +1872,13 @@ test('the content field works without its list, and the rest of the list is not 
         name: `Message ${index}`,
         availableViews: ['push'],
     }));
-    const at = page(MENU, (path) => {
-        if (path.startsWith(CONTENTS)) {
-            return { body: { count: 100, items: full } };
-        }
-        return { body: path.startsWith('push/v1/') ? [] : { definitions: [] } };
+    const at = page(MENU, {
+        answer: (path) => {
+            if (path.startsWith(CONTENTS)) {
+                return { body: { count: 100, items: full } };
+            }
+            return { body: path.startsWith('push/v1/') ? [] : { definitions: [] } };
+        },
     });
     await at.open();
     await tab(at, 'push');
@@ -2078,7 +2107,7 @@ test('a chosen code and keyword are sent as the typed ones were, and a form with
 
 test('what was typed before the lists came is kept when the fields become lists', async () => {
     const pending = Promise.withResolvers();
-    const at = page(MENU, offering());
+    const at = page(MENU, { answer: offering() });
     await at.open();
     const answering = at.window.fetch;
     at.window.fetch = async (url, options) => {
@@ -2236,14 +2265,16 @@ test('a keyword that names no code is offered with every code', async () => {
 });
 
 test('the details call the fields by readable names, with the name of the API to be read on them', async () => {
-    const at = await details(undefined, {
-        ...DEFINITION,
-        definitionId: 'id-1',
-        somethingNew: 'x',
-        subscriptions: { ...DEFINITION.subscriptions, unknownPart: 1 },
-        options: {
-            isReconcilable: false,
-            urlShortenerOptions: { isLinkShorteningEnabled: true, shortenerType: 'SFMC' },
+    const at = await details({
+        definition: {
+            ...DEFINITION,
+            definitionId: 'id-1',
+            somethingNew: 'x',
+            subscriptions: { ...DEFINITION.subscriptions, unknownPart: 1 },
+            options: {
+                isReconcilable: false,
+                urlShortenerOptions: { isLinkShorteningEnabled: true, shortenerType: 'SFMC' },
+            },
         },
     });
     const names = [...at.panel().querySelectorAll('dt')].map((item) => [
@@ -2293,11 +2324,12 @@ const PUSH = {
  * @returns {Promise.<object>} the page, with the names shown next to the values of the details
  */
 async function pushDetails(definition = PUSH, down = []) {
-    const at = page(MENU, (path, method) =>
-        path.startsWith('push/definitions?')
-            ? { body: { definitions: [ROW('receipt')] } }
-            : offering(definition, down)(path, method),
-    );
+    const at = page(MENU, {
+        answer: (path, method) =>
+            path.startsWith('push/definitions?')
+                ? { body: { definitions: [ROW('receipt')] } }
+                : offering(definition, down)(path, method),
+    });
     await at.open();
     await tab(at, 'push');
     rows(at)[0].click();
@@ -2824,11 +2856,14 @@ test('"Cancel" leaves the form without sending anything', async () => {
  */
 async function editing(definition = DEFINITION, answer = () => ({ body: definition })) {
     let reads = 0;
-    const at = await details((path, method) => {
-        // the lists the form offers are read too, and do not count
-        reads += method === 'GET' && path.endsWith('definitions/welcome') ? 1 : 0;
-        return answer(path, method, reads);
-    }, definition);
+    const at = await details({
+        answer: (path, method) => {
+            // the lists the form offers are read too, and do not count
+            reads += method === 'GET' && path.endsWith('definitions/welcome') ? 1 : 0;
+            return answer(path, method, reads);
+        },
+        definition,
+    });
     await at.press('Edit');
     at.form = () => at.panel().querySelector('form');
     at.field = (path) => named(at.form(), path);
@@ -3325,9 +3360,12 @@ test('the list is read again after a message was changed, whatever became of the
 });
 
 test('the list is read again after a refused delete, and not after one that was never sent', async () => {
-    const refused = await details((path, method) =>
-        method === 'DELETE' ? { status: 400, body: { message: 'In use' } } : { body: DEFINITION },
-    );
+    const refused = await details({
+        answer: (path, method) =>
+            method === 'DELETE'
+                ? { status: 400, body: { message: 'In use' } }
+                : { body: DEFINITION },
+    });
     await refused.press('Delete');
     await refused.press('Delete it');
     assert.deepEqual(refused.written, ['DELETE sms/definitions/welcome']);
@@ -3335,7 +3373,9 @@ test('the list is read again after a refused delete, and not after one that was 
     await click(refused, 'back');
     assert.equal(listReads(refused), 2);
     // the check before the delete failed: nothing went out
-    const unsent = await details(() => ({ body: { ...DEFINITION, definitionId: 'another' } }));
+    const unsent = await details({
+        answer: () => ({ body: { ...DEFINITION, definitionId: 'another' } }),
+    });
     await unsent.press('Delete');
     await unsent.press('Delete it');
     assert.deepEqual(unsent.written, []);
@@ -3437,9 +3477,8 @@ const NUMBERED = (count) =>
  */
 async function messages(kind, definitions, { isHeld = false, down = [], kept = {} } = {}) {
     const lists = offering(undefined, down);
-    const at = page(
-        MENU,
-        (path, method) => {
+    const at = page(MENU, {
+        answer: (path, method) => {
             if (!path.startsWith(`${kind}/definitions`)) {
                 return path.includes('/definitions')
                     ? { body: { definitions: [] } }
@@ -3462,9 +3501,9 @@ async function messages(kind, definitions, { isHeld = false, down = [], kept = {
                 ? { status: 500, body: { message: 'No' } }
                 : { body: { requestId: 'r', ...at.held.get(key) } };
         },
-        {},
+        stored: {},
         kept,
-    );
+    });
     Object.assign(at, {
         gone: new Set(),
         held: new Map(definitions.map((definition) => [definition.definitionKey, definition])),
@@ -4048,16 +4087,15 @@ test('the rows kept out are at most 200, the oldest go first, and what another t
 
 test('a storage that cannot be read leaves every message in the list it reads', async () => {
     const kept = {};
-    const at = page(
-        MENU,
-        (path) => ({
+    const at = page(MENU, {
+        answer: (path) => ({
             body: path.includes('/definitions/')
                 ? { requestId: 'r', ...DEFINITION }
                 : { definitions: path.startsWith('sms') ? [ROW('a')] : [], count: 1 },
         }),
-        {},
+        stored: {},
         kept,
-    );
+    });
     at.window.chrome.storage.local.get = async () => {
         throw new Error('broken');
     };
@@ -4710,11 +4748,12 @@ test('a field whose list cannot be read is a plain text field with a note', asyn
 test('a list that is still being read says so, and keeps what was typed and stays open when its entries come', async () => {
     const gate = Promise.withResolvers();
     // no message is listed, so nothing but the form asks for the apps
-    const at = page(MENU, (path, method) =>
-        path.startsWith('push/definitions?')
-            ? { body: { definitions: [] } }
-            : offering()(path, method),
-    );
+    const at = page(MENU, {
+        answer: (path, method) =>
+            path.startsWith('push/definitions?')
+                ? { body: { definitions: [] } }
+                : offering()(path, method),
+    });
     await at.open();
     await tab(at, 'push');
     const quick = at.window.fetch;
@@ -5591,36 +5630,38 @@ async function pushing({
     unit = { accountId: MID },
 } = {}) {
     let isSent = false;
-    const at = page(MENU, (path, method) => {
-        if (down.some((start) => path.startsWith(start))) {
-            return { status: 500, body: { message: 'No' } };
-        }
-        if (path === UNIT) {
-            return { body: unit };
-        }
-        if (path === APPS) {
-            return { body: apps };
-        }
-        if (path.startsWith(`${INTERNAL_APPS}?`)) {
-            return { body: { count: internal.length, items: internal } };
-        }
-        if (path.startsWith(`${CONTENTS}?$page=`)) {
-            return { body: { count: contents.length, items: contents } };
-        }
-        if (path.startsWith(`${CONTENTS}?$filter=`)) {
-            return { body: asset };
-        }
-        if (path.startsWith(FOLDERS)) {
-            return { body: { count: folders.length, items: folders } };
-        }
-        if (path.startsWith('push/definitions?')) {
-            return { body: { definitions: [ROW('receipt')] } };
-        }
-        if (method !== 'GET') {
-            isSent = true;
-            return { status: 200, body: {} };
-        }
-        return { body: isSent && after ? after : definition };
+    const at = page(MENU, {
+        answer: (path, method) => {
+            if (down.some((start) => path.startsWith(start))) {
+                return { status: 500, body: { message: 'No' } };
+            }
+            if (path === UNIT) {
+                return { body: unit };
+            }
+            if (path === APPS) {
+                return { body: apps };
+            }
+            if (path.startsWith(`${INTERNAL_APPS}?`)) {
+                return { body: { count: internal.length, items: internal } };
+            }
+            if (path.startsWith(`${CONTENTS}?$page=`)) {
+                return { body: { count: contents.length, items: contents } };
+            }
+            if (path.startsWith(`${CONTENTS}?$filter=`)) {
+                return { body: asset };
+            }
+            if (path.startsWith(FOLDERS)) {
+                return { body: { count: folders.length, items: folders } };
+            }
+            if (path.startsWith('push/definitions?')) {
+                return { body: { definitions: [ROW('receipt')] } };
+            }
+            if (method !== 'GET') {
+                isSent = true;
+                return { status: 200, body: {} };
+            }
+            return { body: isSent && after ? after : definition };
+        },
     });
     await at.open();
     await tab(at, 'push');
@@ -6331,16 +6372,18 @@ test('a push list marks a message whose custom keys its app does not define, in 
 test('the mark of a push list comes when the details of the message or the list of apps come late', async () => {
     for (const late of ['push/definitions/receipt', APPS]) {
         const gate = Promise.withResolvers();
-        const at = page(MENU, (path) => {
-            if (path === APPS) {
-                return { body: KEYED_APPS };
-            }
-            if (path.startsWith('push/definitions?')) {
-                return { body: { definitions: [ROW('receipt')] } };
-            }
-            return {
-                body: path.includes('/definitions/') ? KEYED : { definitions: [], items: [] },
-            };
+        const at = page(MENU, {
+            answer: (path) => {
+                if (path === APPS) {
+                    return { body: KEYED_APPS };
+                }
+                if (path.startsWith('push/definitions?')) {
+                    return { body: { definitions: [ROW('receipt')] } };
+                }
+                return {
+                    body: path.includes('/definitions/') ? KEYED : { definitions: [], items: [] },
+                };
+            },
         });
         await at.open();
         const quick = at.window.fetch;
@@ -6437,7 +6480,7 @@ test('the details of an SMS message lead to its code in MobileConnect, once the 
         ...DEFINITION,
         subscriptions: { shortCode: '3197010240', keyword: 'ORDER' },
     };
-    const at = await details(coded(stored), stored);
+    const at = await details({ answer: coded(stored), definition: stored });
     await settle();
     // next to the code
     const link = [...at.panel().querySelectorAll('dt')]
@@ -6455,7 +6498,7 @@ test('the details of an SMS message lead to its code in MobileConnect, once the 
         [DEFINITION, {}],
         [stored, { down: [CODES] }],
     ]) {
-        const none = await details(coded(definition, has), definition);
+        const none = await details({ answer: coded(definition, has), definition });
         await settle();
         assert.equal(none.panel().querySelector(LINK), null);
         assert.equal(none.panel().querySelector('.sfmc-ux-tools-transactional-error'), null);
@@ -7441,24 +7484,26 @@ const OTT = {
  * @returns {Promise.<object>} the page, with ways to click a button, to reach the form and its fields, to send it and to read what was sent
  */
 async function stored(kind, definition, { folders = [] } = {}) {
-    const at = page(MENU, (path, method) => {
-        if ([APPS, CODES, KEYWORDS].includes(path)) {
-            return { body: OFFERED[path] };
-        }
-        if (path.startsWith(`${CONTENTS}?$page=`)) {
-            return { body: { items: MIXED } };
-        }
-        if (path.startsWith(FOLDERS)) {
-            return { body: { items: folders } };
-        }
-        if (path.startsWith(`${kind}/definitions?`)) {
-            return { body: { definitions: [ROW(definition.definitionKey)] } };
-        }
-        if (path.endsWith(`definitions/${definition.definitionKey}`)) {
-            return method === 'GET' ? { body: definition } : { status: 200, body: {} };
-        }
-        // the other lists have nothing
-        return { body: { items: [], definitions: [] } };
+    const at = page(MENU, {
+        answer: (path, method) => {
+            if ([APPS, CODES, KEYWORDS].includes(path)) {
+                return { body: OFFERED[path] };
+            }
+            if (path.startsWith(`${CONTENTS}?$page=`)) {
+                return { body: { items: MIXED } };
+            }
+            if (path.startsWith(FOLDERS)) {
+                return { body: { items: folders } };
+            }
+            if (path.startsWith(`${kind}/definitions?`)) {
+                return { body: { definitions: [ROW(definition.definitionKey)] } };
+            }
+            if (path.endsWith(`definitions/${definition.definitionKey}`)) {
+                return method === 'GET' ? { body: definition } : { status: 200, body: {} };
+            }
+            // the other lists have nothing
+            return { body: { items: [], definitions: [] } };
+        },
     });
     await at.open();
     await tab(at, kind);
@@ -7599,11 +7644,12 @@ test('a name that is typed in full stands for its entry; a name that two entries
 
 test('a name that was typed before the list came stands for its entry once the list is there', async () => {
     const gate = Promise.withResolvers();
-    const at = page(MENU, (path, method) =>
-        path.startsWith('push/definitions?')
-            ? { body: { definitions: [] } }
-            : offering()(path, method),
-    );
+    const at = page(MENU, {
+        answer: (path, method) =>
+            path.startsWith('push/definitions?')
+                ? { body: { definitions: [] } }
+                : offering()(path, method),
+    });
     await at.open();
     await tab(at, 'push');
     const quick = at.window.fetch;
@@ -7799,7 +7845,9 @@ function messageCell(at) {
 
 test('the details show the message of an SMS in the code editor of the form, to read and not to change', async () => {
     const coded = { ...DEFINITION, content: { message: 'Hi %%=Lookup("a","b","c",d)=%%\nBye' } };
-    const at = await withEditor(() => details(() => ({ body: coded }), coded));
+    const at = await withEditor(() =>
+        details({ answer: () => ({ body: coded }), definition: coded }),
+    );
     assert.deepEqual(
         at.imported,
         EDITOR_FILES.map((file) => EXTENSION + file),
@@ -7889,7 +7937,9 @@ test('without the code editor the details show the message as the text it is, an
     assert.equal(waiting.imported.length, 1);
     // a message that is no text is shown as what it is, and asks for no editor
     const odd = { ...DEFINITION, content: { message: { not: 'text' } } };
-    const none = await withEditor(() => details(() => ({ body: odd }), odd));
+    const none = await withEditor(() =>
+        details({ answer: () => ({ body: odd }), definition: odd }),
+    );
     assert.equal(none.editor(), undefined);
     assert.deepEqual(none.imported, []);
     // nor do the details of the other kinds
@@ -8029,11 +8079,12 @@ const JOURNEY_LIST =
     'interaction/v1/interactions?$page=2&$pageSize=50&extras=activities&mostRecentVersionOnly=false';
 
 test('a request of MobilePush opens the panel on the details of one push message, without reading a list', async () => {
-    const at = page(MENU, (path) =>
-        path.startsWith('push/definitions/')
-            ? { body: { ...DEFINITION, definitionKey: 'my key', name: 'a push' } }
-            : { status: 500 },
-    );
+    const at = page(MENU, {
+        answer: (path) =>
+            path.startsWith('push/definitions/')
+                ? { body: { ...DEFINITION, definitionKey: 'my key', name: 'a push' } }
+                : { status: 500 },
+    });
     await tick();
     // another extension, another kind of message, no key
     assert.equal(
@@ -8098,19 +8149,22 @@ const SINGLES = { body: { count: 3, page: 1, pageSize: 1, items: [] } };
  * Runs the script in a page whose API answers the second page of the journeys.
  *
  * @param {object} list what the list of journeys answers
- * @param {object|null} [context] what the API says of the business unit; null when it fails
- * @param {object} [singles] what the count of the journeys that send once answers
+ * @param {object} [has] what else the API answers
+ * @param {object|null} [has.context] what the API says of the business unit; null when it fails
+ * @param {object} [has.singles] what the count of the journeys that send once answers
  * @returns {object} the page
  */
-const journeyPage = (list, context = ORGANIZATION, singles = SINGLES) =>
-    page(MENU, (path) => {
-        if (path === 'platform/v1/tokenContext') {
-            return context ? { body: context } : { status: 500 };
-        }
-        if (path === SINGLE_SENDS) {
-            return singles;
-        }
-        return path === JOURNEY_LIST ? list : { status: 500 };
+const journeyPage = (list, { context = ORGANIZATION, singles = SINGLES } = {}) =>
+    page(MENU, {
+        answer: (path) => {
+            if (path === 'platform/v1/tokenContext') {
+                return context ? { body: context } : { status: 500 };
+            }
+            if (path === SINGLE_SENDS) {
+                return singles;
+            }
+            return path === JOURNEY_LIST ? list : { status: 500 };
+        },
     });
 
 test('a page of journeys is handed out with the business unit, and only in the expected shape', async () => {
@@ -8193,12 +8247,12 @@ test('a page of journeys is handed out with the business unit, and only in the e
     }
     // the business unit: not in the answer, and not read at all
     for (const context of [{}, null]) {
-        const answer = await journeyPage(good, context).hear({ type: JOURNEYS, page: 2 });
+        const answer = await journeyPage(good, { context }).hear({ type: JOURNEYS, page: 2 });
         assert.deepEqual(answer, { isOk: false }, JSON.stringify(context));
     }
     // the journeys that send once: not counted, and not read at all
     for (const singles of [{ body: { items: [] } }, { status: 403 }]) {
-        const answer = await journeyPage(good, ORGANIZATION, singles).hear({
+        const answer = await journeyPage(good, { singles }).hear({
             type: JOURNEYS,
             page: 2,
         });
@@ -8207,9 +8261,9 @@ test('a page of journeys is handed out with the business unit, and only in the e
 });
 
 test('closing the panel after a delete tells the apps of Mobile Studio, once per channel', async () => {
-    const done = await details((path, method) =>
-        method === 'DELETE' ? { status: 200 } : { body: DEFINITION },
-    );
+    const done = await details({
+        answer: (path, method) => (method === 'DELETE' ? { status: 200 } : { body: DEFINITION }),
+    });
     await done.press('Delete');
     await done.press('Delete it');
     assert.deepEqual(done.sent, []);
@@ -8223,9 +8277,9 @@ test('closing the panel after a delete tells the apps of Mobile Studio, once per
     assert.equal(done.sent.length, 1);
 
     // a delete that got no answer may have been carried out
-    const unknown = await details((path, method) =>
-        method === 'DELETE' ? { isDown: true } : { body: DEFINITION },
-    );
+    const unknown = await details({
+        answer: (path, method) => (method === 'DELETE' ? { isDown: true } : { body: DEFINITION }),
+    });
     await unknown.press('Delete');
     await unknown.press('Delete it');
     unknown.panel().close();
@@ -8234,9 +8288,9 @@ test('closing the panel after a delete tells the apps of Mobile Studio, once per
 
     // a delete that is answered after the panel was closed is told at once
     const waited = Promise.withResolvers();
-    const late = await details((path, method) =>
-        method === 'DELETE' ? { status: 200 } : { body: DEFINITION },
-    );
+    const late = await details({
+        answer: (path, method) => (method === 'DELETE' ? { status: 200 } : { body: DEFINITION }),
+    });
     late.window.fetch = ((fetch) => async (url, options) => {
         if (options.method === 'DELETE') {
             await waited.promise;
@@ -8254,9 +8308,12 @@ test('closing the panel after a delete tells the apps of Mobile Studio, once per
     assert.deepEqual(late.sent, [{ type: PANEL_CLOSED, kind: 'sms' }]);
 
     // a refused one was not, and one that was never sent neither
-    const refused = await details((path, method) =>
-        method === 'DELETE' ? { status: 400, body: { message: 'in use' } } : { body: DEFINITION },
-    );
+    const refused = await details({
+        answer: (path, method) =>
+            method === 'DELETE'
+                ? { status: 400, body: { message: 'in use' } }
+                : { body: DEFINITION },
+    });
     await refused.press('Delete');
     await refused.press('Delete it');
     refused.panel().close();
@@ -8310,7 +8367,7 @@ async function emailTab(
               : { definitions: [], count: 0 },
     }),
 ) {
-    const at = page(MENU, answer);
+    const at = page(MENU, { answer });
     await at.open();
     await tab(at, 'email');
     return at;
@@ -8505,9 +8562,12 @@ test('the ID of a definition is shown greyed out in the details, for every kind 
     await tick();
     assert.equal(cellAt(at, 'definitionId').className, 'sfmc-ux-tools-transactional-id');
     assert.equal(cellAt(at, 'name').className, '');
-    const sms = await details(() => ({ body: { ...DEFINITION, definitionId: 'id-1' } }), {
-        ...DEFINITION,
-        definitionId: 'id-1',
+    const sms = await details({
+        answer: () => ({ body: { ...DEFINITION, definitionId: 'id-1' } }),
+        definition: {
+            ...DEFINITION,
+            definitionId: 'id-1',
+        },
     });
     assert.equal(cellAt(sms, 'definitionId').className, 'sfmc-ux-tools-transactional-id');
 });

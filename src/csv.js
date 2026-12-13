@@ -9,6 +9,9 @@
 (() => {
     'use strict';
 
+    // tells a spreadsheet that the file is UTF-8
+    const BYTE_ORDER_MARK = '\u{FEFF}';
+
     /**
      * One value as a field of a CSV file.
      *
@@ -32,7 +35,7 @@
         for (const row of rows) {
             table.push(columns.map((column) => field(String(column.value(row)))).join(','));
         }
-        const file = new Blob([`\u{FEFF}${table.join('\r\n')}\r\n`], {
+        const file = new Blob([`${BYTE_ORDER_MARK}${table.join('\r\n')}\r\n`], {
             type: 'text/csv;charset=utf-8',
         });
         const link = document.createElement('a');

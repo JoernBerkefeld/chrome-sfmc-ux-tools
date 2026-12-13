@@ -35,27 +35,27 @@
     "dependencies": {
         "ampscript-data": "^4.5.2",
         "codemirror": "5.65.21",
-        "prettier": "^3.10.1",
+        "prettier": "^3.10.2",
         "prettier-plugin-sfmc": "^2.4.0",
-        "sfmc-language-lsp": "^4.8.3",
+        "sfmc-language-lsp": "^4.8.4",
         "ssjs-data": "^2.2.1",
         "typescript": "6.0.3"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
         "ace-builds": "1.4.12",
-        "acorn": "^8.19.0",
+        "acorn": "^8.19.2",
         "esbuild": "^0.28.2",
-        "eslint": "^10.15.0",
-        "eslint-config-prettier": "^10.1.8",
-        "eslint-plugin-jsdoc": "^65.5.5",
+        "eslint": "^10.17.0",
+        "eslint-config-prettier": "^10.2.0",
+        "eslint-plugin-jsdoc": "^65.8.2",
         "eslint-plugin-prettier": "^5.5.7",
-        "eslint-plugin-unicorn": "^79.0.0",
-        "fflate": "^0.8.3",
+        "eslint-plugin-unicorn": "^81.0.2",
+        "fflate": "^0.8.4",
         "gifenc": "^1.0.3",
-        "globals": "^17.14.0",
+        "globals": "^17.15.0",
         "husky": "^9.1.7",
-        "jsdom": "^31.0.1",
-        "puppeteer-core": "^25.19.0"
+        "jsdom": "^31.3.0",
+        "puppeteer-core": "^26.1.0"
     }
 }

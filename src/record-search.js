@@ -355,9 +355,8 @@
      * @returns {unknown[]} what the request is opened with
      */
     function prepare(request, parameters) {
-        if (translations.has(request)) {
+        if (translations.delete(request)) {
             // the request is used for something else
-            translations.delete(request);
             delete request.responseText;
             delete request.response;
         }

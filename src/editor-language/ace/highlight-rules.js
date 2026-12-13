@@ -298,8 +298,8 @@ function scriptTagTokens(tag) {
  * @param {string[]} [names] identifiers
  * @returns {string} the alternatives; empty without names
  */
-function alternatives(names) {
-    return (names ?? []).filter((name) => NAME.test(name)).join('|');
+function alternatives(names = []) {
+    return names.filter((name) => NAME.test(name)).join('|');
 }
 
 /**

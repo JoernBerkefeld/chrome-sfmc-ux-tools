@@ -35,7 +35,7 @@
     "dependencies": {
         "ampscript-data": "^4.5.2",
         "codemirror": "5.65.21",
-        "prettier": "^3.10.1",
+        "prettier": "^3.10.2",
         "prettier-plugin-sfmc": "^2.4.0",
         "sfmc-language-lsp": "^4.8.3",
         "ssjs-data": "^2.2.1",

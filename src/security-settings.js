@@ -1,16 +1,17 @@
 /*
- * SFMC UX Tools - content script for Setup > Security Settings, on the members host of
- * Marketing Cloud (members.<stack>.exacttarget.com). Read only: it never clicks Edit or Save, and
- * the only requests it sends are GETs of the Security Settings page and of the Login IP Allowlist
- * page.
+ * SFMC UX Tools - content script for Setup > Security Settings, Login IP Allowlist and Account
+ * Settings, on the members host of Marketing Cloud (members.<stack>.exacttarget.com). Read only: it
+ * never clicks Edit or Save, and the only requests it sends are GETs of the Security Settings page,
+ * the Login IP Allowlist page and the Account Settings page.
  *
  * - parse(document) reads the settings that the page shows, by section.
  * - parseAllowlist(document) reads the entries of the Login IP Allowlist page, from the data its
  *   grid gets in an inline script.
  * - In the hidden Init.aspx frame that the Marketing Cloud page always holds, it answers the
  *   Marketing Cloud page's request for the settings of the business unit the session is in.
- * - On the Security Settings page inside Setup, it adds "Compare business units" to the page's
- *   toolbar, which asks the Marketing Cloud page to open the comparison.
+ * - parseAccount(document) reads the compared settings of the Account Settings page.
+ * - On these three pages inside Setup, it adds "Compare business units" to the page's toolbar,
+ *   which asks the Marketing Cloud page to open the comparison.
  */
 (() => {
     'use strict';
@@ -22,7 +23,8 @@
     const PAGE = '/Content/Administration/SecuritySettings.aspx';
     const MARK = 'data-sfmc-ux-tools-security-compare';
     const LABEL = 'Compare business units';
-    const HINT = 'SFMC UX Tools: compares the security settings of all business units you can open';
+    const HINT =
+        'SFMC UX Tools: compares the business rules and settings of all business units you can open';
     const NOT_READ = 'Security Settings could not be read in this business unit.';
     const FAILED = 'Security Settings could not be read, because the request failed.';
     const HEADING = 'Section_heading';
@@ -31,6 +33,9 @@
     const VALUE_SPANS = 'span[id^="lbl"], span[id$="ConnectionTypeState"]';
     const VALUE_CELL = 'div.form-element.info-text';
     const ALLOWLIST_PAGE = '/Content/Administration/NetworkAccessListing.aspx?a=na';
+    // the setting "IP Allowlisting List Source": which list the business unit uses
+    const SOURCE_KEY = 'lblMemberIpWhitelistSource';
+    const ENTERPRISE_SOURCE = /enterprise/i;
     const ALLOWLIST_NOT_READ = 'The Login IP Allowlist could not be read in this business unit.';
     const ALLOWLIST_FAILED =
         'The Login IP Allowlist could not be read, because the request failed.';
@@ -42,6 +47,51 @@
         description: 'Description',
         source: 'AffectedSource',
     };
+    // Setup > Company Settings > Account Settings: the settings of the business unit itself
+    const ACCOUNT_PAGE = '/Content/Administration/AccountMaintain.aspx';
+    const ACCOUNT_NOT_READ = 'Account Settings could not be read in this business unit.';
+    const ACCOUNT_FAILED = 'Account Settings could not be read, because the request failed.';
+    // its sections get this before their id, apart from those of the Security Settings page
+    const ACCOUNT_PREFIX = 'account-';
+    // the values compared, by the id of the element that holds each; the others (name, ID, SOAP
+    // addresses, Modified By, product alerts, Social Studio) are the same everywhere or say nothing
+    const ACCOUNT_VALUES = [
+        'lblHideAllAppsOption',
+        'EmailDisplayName',
+        'lblEmailReplyAddress',
+        'PortfolioBaseURL',
+        'lblTimeZone',
+        'lblCulture',
+        'lblCompanyName',
+        'lblStreet',
+        'lblCity',
+        'lblState',
+        'lblZip',
+        'lblCountry',
+        'lblSAPDomain',
+    ];
+    // what a reply address can carry next to it
+    const VERIFY_STATUS = 'VerifyStatusLabel';
+    // the section of the headers and footers: they are in an inline script, not in the page
+    const HEADER_FOOTER_SECTION = 'HeaderFooterSection';
+    const HEADER_FOOTER = 'HeaderFooterInfo';
+    const HEADERS_FOOTERS = [
+        { name: 'HtmlHeader', label: 'HTML Header', isHtml: true },
+        { name: 'HtmlFooter', label: 'HTML Footer', isHtml: true },
+        { name: 'TextHeader', label: 'Text Header' },
+        { name: 'TextFooter', label: 'Text Footer' },
+    ];
+    const NONE = 'None';
+    const EMPTY = '(empty)';
+    // a longer text is shown by its length and fingerprint, so that the comparison stays small
+    const SHOWN_TEXT = 200;
+    // the pages that get the button "Compare business units", and the toolbar item it goes after
+    const BUTTON_PAGES = [
+        { path: PAGE, after: 'Edit' },
+        { path: ACCOUNT_PAGE, after: 'Edit' },
+        { path: '/Content/Administration/NetworkAccessListing.aspx' },
+    ];
+    const MORE = 'More';
     const MEMBERS_HOST = /^members\.([a-z\d-]+)\.exacttarget\.com$/i;
     const INIT_PAGE = /\/init\.aspx$/i;
 
@@ -350,8 +400,186 @@
         }
     }
 
+    /**
+     * Reads the literal that a script assigns to a name, such as HeaderFooterInfo.HtmlHeader = '…';
+     *
+     * @param {string} source the script
+     * @param {string} name the name
+     * @returns {unknown} the value, or nothing when the script assigns no literal to it
+     */
+    function literalOf(source, name) {
+        const escaped = name.replaceAll(/[.$]/g, String.raw`\$&`);
+        const found = new RegExp(String.raw`(?:^|[^\w.$])${escaped}\s*=\s*`).exec(source);
+        let value;
+        try {
+            value = found ? parseLiteral(source, found.index + found[0].length).value : undefined;
+        } catch {
+            // no literal there: the value is not known
+        }
+        return value;
+    }
+
+    /**
+     * A short fingerprint of a text (FNV-1a), so that two long texts can be told apart without
+     * showing them.
+     *
+     * @param {string} text the text
+     * @returns {string} eight hexadecimal digits
+     */
+    function fingerprint(text) {
+        let hash = 2_166_136_261;
+        for (const char of text) {
+            hash = Math.imul(hash ^ char.codePointAt(0), 16_777_619) >>> 0;
+        }
+        return hash.toString(16).padStart(8, '0');
+    }
+
+    /**
+     * Reads the headers and footers of an Account Settings page, from its inline script: the page
+     * fills its previews by script.
+     *
+     * @param {Document} page the page
+     * @returns {{key: string, label: string, value: string}[]} one row for each the script names
+     */
+    function headersFooters(page) {
+        const source = [...page.querySelectorAll('script')]
+            .map((script) => script.textContent)
+            .find((text) => text.includes(`${HEADER_FOOTER}.`));
+        if (!source) {
+            return [];
+        }
+        const rows = [];
+        for (const { name, label, isHtml } of HEADERS_FOOTERS) {
+            const type = literalOf(source, `${HEADER_FOOTER}.${name}Type`);
+            const content = literalOf(source, `${HEADER_FOOTER}.${name}`);
+            if (type === undefined && content === undefined) {
+                continue;
+            }
+            const text = typeof content === 'string' ? content.replaceAll('\r\n', '\n').trim() : '';
+            let value;
+            if (typeof type !== 'string' || !type.trim()) {
+                value = NONE;
+            } else if (type !== 'Custom') {
+                // any other type the page may know, as it names it
+                value = type;
+            } else if (!text) {
+                value = 'Custom, empty';
+            } else if (isHtml || text.length > SHOWN_TEXT) {
+                value = `Custom, ${text.length.toLocaleString('en-US')} characters, fingerprint ${fingerprint(text)}`;
+            } else {
+                value = text;
+            }
+            rows.push({ key: name, label, value });
+        }
+        return rows;
+    }
+
+    /**
+     * Reads the compared values of one section of an Account Settings page, in its order.
+     *
+     * @param {Element} content the section's content
+     * @returns {{key: string, label: string, value: string}[]} the rows
+     */
+    function accountRows(content) {
+        const rows = [];
+        for (const row of content.querySelectorAll('tr')) {
+            const label = labelOf(row);
+            if (!label || label.closest('tr') !== row) {
+                continue;
+            }
+            const name = clean(label.textContent).replace(/\s*\(optional\)$/i, '');
+            const held = ACCOUNT_VALUES.map((id) =>
+                row.querySelector(`[id="${CSS.escape(id)}"]`),
+            ).find(Boolean);
+            if (held) {
+                const status =
+                    held.id === 'lblEmailReplyAddress'
+                        ? clean(
+                              row.querySelector(`[id="${CSS.escape(VERIFY_STATUS)}"]`)?.textContent,
+                          )
+                        : '';
+                const value = clean(held.textContent) || EMPTY;
+                rows.push({
+                    key: held.id,
+                    label: name,
+                    value: status ? `${value} (${status})` : value,
+                });
+                continue;
+            }
+            // a list, such as the additional private domains: one item per line
+            const list = row.querySelector('textarea');
+            if (!list) {
+                continue;
+            }
+            const items = list.value
+                .split(/\r?\n/)
+                .map((item) => item.trim())
+                .filter(Boolean);
+            rows.push({
+                key: list.id || name,
+                label: name,
+                value: items.length ? items.join('\n') : NONE,
+            });
+        }
+        return rows;
+    }
+
+    /**
+     * Reads the settings of an Account Settings page that are compared, by section.
+     *
+     * @param {Document} page the page
+     * @returns {{sections: {id: string, title: string, rows: {key: string, label: string, value: string}[]}[]}}
+     * the sections that have at least one such value, in the order of the page; their ids start
+     * with "account-"
+     */
+    function parseAccount(page) {
+        const sections = [];
+        for (const heading of page.querySelectorAll(`[id$="${CSS.escape(HEADING)}"]`)) {
+            const id = heading.id.slice(0, -'_heading'.length);
+            const content = page.querySelector(`[id="${CSS.escape(id)}_content"]`);
+            if (!content) {
+                continue;
+            }
+            const title = clean(
+                (heading.querySelector('.section-heading-text') ?? heading).textContent,
+            );
+            const rows = id === HEADER_FOOTER_SECTION ? headersFooters(page) : accountRows(content);
+            if (rows.length) {
+                sections.push({ id: `${ACCOUNT_PREFIX}${id}`, title, rows });
+            }
+        }
+        return { sections };
+    }
+
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the tests reach parse only through the global object
-    globalThis.sfmcUxToolsSecuritySettings = { parse, parseLiteral, parseAllowlist };
+    globalThis.sfmcUxToolsSecuritySettings = { parse, parseLiteral, parseAllowlist, parseAccount };
+
+    /**
+     * Reads the Account Settings of the business unit the session is in. A failure here never
+     * fails the read of the settings.
+     *
+     * @returns {Promise.<{sections?: object[], accountError?: string}>} its sections, or why they
+     * were not read
+     */
+    async function readAccount() {
+        try {
+            const response = await fetch(ACCOUNT_PAGE, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+            });
+            if (response.status !== 200) {
+                return {
+                    accountError: `Account Settings could not be read: Marketing Cloud answered with status ${response.status}.`,
+                };
+            }
+            const { sections } = parseAccount(
+                new DOMParser().parseFromString(await response.text(), 'text/html'),
+            );
+            return sections.length ? { sections } : { accountError: ACCOUNT_NOT_READ };
+        } catch {
+            return { accountError: ACCOUNT_FAILED };
+        }
+    }
 
     /**
      * Reads the Login IP Allowlist of the business unit the session is in. A failure here never
@@ -382,7 +610,7 @@
 
     /**
      * Reads the Security Settings of the business unit the session is in, and then its Login IP
-     * Allowlist.
+     * Allowlist and its Account Settings, side by side.
      *
      * @returns {Promise.<{data?: object, error?: string}>} the settings, or why they were not read
      */
@@ -399,9 +627,27 @@
         } catch {
             return { error: FAILED };
         }
-        return data.sections.length
-            ? { data: { ...data, ...(await readAllowlist()) } }
-            : { error: NOT_READ };
+        if (!data.sections.length) {
+            return { error: NOT_READ };
+        }
+        // a business unit on the enterprise's list does not use its own: it is not read
+        const source = data.sections
+            .flatMap((section) => section.rows)
+            .find((row) => row.key === SOURCE_KEY);
+        const [allowlist, account] = await Promise.all([
+            source && ENTERPRISE_SOURCE.test(source.value)
+                ? { allowlistSkipped: true }
+                : readAllowlist(),
+            readAccount(),
+        ]);
+        return {
+            data: {
+                ...data,
+                sections: [...data.sections, ...(account.sections ?? [])],
+                ...allowlist,
+                ...(account.accountError && { accountError: account.accountError }),
+            },
+        };
     }
 
     /**
@@ -428,15 +674,27 @@
     }
 
     /**
-     * On the Security Settings page inside Setup: adds "Compare business units" after Edit in the
-     * page's own toolbar, once.
+     * The text of an item of a page's toolbar.
+     *
+     * @param {Element} item the item
+     * @returns {string} its text
+     */
+    const toolbarText = (item) => clean(item.querySelector(':scope td.ca_tb_txt')?.textContent);
+
+    /**
+     * On a page inside Setup that is compared: adds "Compare business units" to the page's own
+     * toolbar, once: after the item it names, else after the last one shown before "More".
      *
      * @param {string} mcOrigin origin of the Marketing Cloud page of the same stack
+     * @param {string} [after] the text of the item it goes after
      */
-    function addCompare(mcOrigin) {
-        const edit = [...document.querySelectorAll('#toolbar1 td.ToolbarItem')].find(
-            (item) => clean(item.querySelector(':scope td.ca_tb_txt')?.textContent) === 'Edit',
+    function addCompare(mcOrigin, after) {
+        const items = [...document.querySelectorAll('#toolbar1 td.ToolbarItem')].filter(
+            (item) => !isHidden(item),
         );
+        const edit =
+            (after && items.find((item) => toolbarText(item) === after)) ??
+            items.findLast((item) => toolbarText(item) !== MORE);
         if (!edit || document.querySelector(`[${CSS.escape(MARK)}]`)) {
             return;
         }
@@ -465,9 +723,14 @@
         answerReads(shellOrigin);
     } else if (
         shellOrigin &&
-        location.pathname.toLowerCase().endsWith(PAGE.toLowerCase()) &&
-        new URLSearchParams(location.search).get('hostApp') === 'mcsetup'
+        // the Setup app frames these pages with different query strings, so the frame's parent decides
+        location.ancestorOrigins?.[0] === `https://mc-setup.${stack}.marketingcloudapps.com`
     ) {
-        addCompare(shellOrigin);
+        const page = BUTTON_PAGES.find(({ path }) =>
+            location.pathname.toLowerCase().endsWith(path.toLowerCase()),
+        );
+        if (page) {
+            addCompare(shellOrigin, page.after);
+        }
     }
 })();

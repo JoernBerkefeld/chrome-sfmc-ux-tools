@@ -61,6 +61,8 @@
         {
             "matches": [
                 "https://*.exacttarget.com/Content/Administration/SecuritySettings.aspx*",
+                "https://*.exacttarget.com/Content/Administration/AccountMaintain.aspx*",
+                "https://*.exacttarget.com/Content/Administration/NetworkAccessListing.aspx*",
                 "https://*.exacttarget.com/*Init.aspx*"
             ],
             "js": ["security-settings.js"],

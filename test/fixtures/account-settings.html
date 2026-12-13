@@ -1,0 +1,159 @@
+<!doctype html>
+<!-- made-up copy of the structure of Setup > Company Settings > Account Settings
+     (AccountMaintain.aspx); no value is a real one, the domains are reserved for examples -->
+<html>
+    <head>
+        <title>Account Settings</title>
+    </head>
+    <body>
+        <form id="form1">
+            <div id="toolbar1">
+                <table>
+                    <tbody>
+                        <tr>
+                            <td id="toolbar1_0" class="ToolbarItem">
+                                <table>
+                                    <tbody>
+                                        <tr>
+                                            <td class="ca_tb_img"><img src="/images/edit.gif" alt="" /></td>
+                                            <td class="ca_tb_txt"><nobr>Edit</nobr></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="MCSettingsSection_heading"><span class="section-heading-text">Marketing Cloud Settings</span></div>
+            <div id="MCSettingsSection_content">
+                <table>
+                    <tbody>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="HideAllAppsOptionLabel">Hide All Apps Option</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="lblHideAllAppsOption">off</span><span id="lblHideAllAppsOptionInitialValue" style="display:none">off</span></td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="ReceiveProductAlertsLabel">Receive Product Alerts</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="lblReceiveProductAlerts">on</span></td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="SubHeaderSection_heading"><span class="section-heading-text">General Settings</span></div>
+            <div id="SubHeaderSection_content">
+                <table>
+                    <tbody>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="AccountNameLabel">Account Name</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="AccountName">Example Unit</span></td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="EmailDisplayNameLabel">Email Display Name</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="EmailDisplayName">Example   Sender</span></td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="EmailReplyAddressLabel">Email Reply Address</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="EmailAddressValidation" style="display:none">*</span><span id="lblEmailReplyAddress">reply@example.com</span> <span id="VerifyStatusLabel">Not Verified</span></td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="PortfolioBaseURLLabel">Portfolio Base URL</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="PortfolioBaseURL">https://image.example.com/lib/made-up/m/1/</span></td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="SoapEndpointLabel">SOAP Service Endpoint</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="SoapEndpoint">https://example.invalid/Service.asmx</span></td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="TimeZoneLabel">Time Zone</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="lblTimeZone">(GMT+01:00) Example Time</span><br /><span id="NoteIndicatesLabel">Note: * Indicates Daylight Saving Observance</span></td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="DateFormatLabel">Date Format</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="lblCulture">English (Example)</span><br /><span id="ExampleLabel">Example:</span> <span id="lblDateFormat">1/2/2026 3:04</span></td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="CompanyInformationSection_heading"><span class="section-heading-text">Company Information</span></div>
+            <div id="CompanyInformationSection_content">
+                <table>
+                    <tbody>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="CompanyNameLabel">Company Name</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="CompanyNameRequiredFieldValidator_rfv" style="display:none">*</span><span id="lblCompanyName">Example Company</span></td>
+                        </tr>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="CityLabel">City</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="lblCity">Example City</span></td>
+                        </tr>
+                        <tr>
+                            <td><div class="form-element-label-wide"><span id="CountryLabel">Country</span> <span id="OptionalLabel">(Optional)</span></div></td>
+                            <td class="dashed-spacer"></td>
+                            <td><span id="lblCountry">XX</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="AuthenicatedDomainSection_heading"><span class="section-heading-text">Authenticated Domains</span></div>
+            <div id="AuthenicatedDomainSection_content">
+                <div id="AuthDomainPanel">
+                    <table>
+                        <tbody>
+                            <tr>
+                                <td><div class="form-element-label-wide"><span id="SAPDomainLabel">Sender Authentication Domain</span></div></td>
+                                <td class="dashed-spacer"></td>
+                                <td><span id="lblSAPDomain">news.example.com</span></td>
+                            </tr>
+                            <tr>
+                                <td><div class="form-element-label-wide">Additional Private Domains</div></td>
+                                <td class="dashed-spacer"></td>
+                                <td><textarea id="txtPrivateDomains" readonly="readonly">example.org
+example.net</textarea></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="HeaderFooterSection_heading"><span class="section-heading-text">Headers and Footers</span></div>
+            <div id="HeaderFooterSection_content">
+                <div class="form-element-section">
+                    <div class="form-element-label"><span id="HTMLHeaderLabel">HTML Header</span></div>
+                    <div class="preview-content-wrapper"><iframe id="HTMLHeaderIframe" class="preview-content"></iframe></div>
+                </div>
+                <div class="form-element-section">
+                    <div class="form-element-label"><span id="TextFooterLabel">Text Footer</span></div>
+                    <div><textarea id="TextFooter">made-up footer</textarea></div>
+                </div>
+            </div>
+        </form>
+        <script type="text/javascript">
+            var accntType = 'BUSINESS_UNIT';HeaderFooterInfo = {}; HeaderFooterInfo.HtmlHeaderType = 'Custom'; HeaderFooterInfo.HtmlFooterType = 'None'; HeaderFooterInfo.TextHeaderType = 'None'; HeaderFooterInfo.TextFooterType = 'Custom'; HeaderFooterInfo.HtmlHeader = '<div class=\'top\'>Made-up header</div>'; HeaderFooterInfo.HtmlFooter = ''; HeaderFooterInfo.TextHeader = ''; HeaderFooterInfo.TextFooter = 'Made-up footer\r\nline two'; HeaderFooterInfo.ApplyToChildren = false;
+        </script>
+    </body>
+</html>

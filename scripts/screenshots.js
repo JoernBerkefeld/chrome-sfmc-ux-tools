@@ -34,6 +34,9 @@ const SERVED = [
 // pages. The demo page of that editor is opened under this one, and every request to it is answered
 // with the file of the local server; nothing goes to Salesforce
 const NEXT_ORIGIN = 'https://demo.lightning.force.com';
+// the comparison of the settings of all business units starts only under an address of Marketing
+// Cloud's own page; the demo page of the panel is opened under this one, answered the same way
+const MC_ORIGIN = 'https://mc.demo.exacttarget.com';
 // the address of Email Studio's page, where the demo page of an open data extension is served
 const EMAIL_STUDIO = 'C12/Default.aspx';
 const TYPES = {
@@ -41,6 +44,7 @@ const TYPES = {
     '.js': 'text/javascript; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
     '.png': 'image/png',
+    '.svg': 'image/svg+xml',
     '.json': 'application/json',
 };
 // pictures are taken at twice the size, so that they stay sharp on a high-resolution screen;
@@ -160,8 +164,9 @@ async function openPage(browser, origin, problems, scale) {
             request.continue();
             return;
         }
-        if (url.startsWith(`${NEXT_ORIGIN}/`)) {
-            answerLocally(request, `${origin}${url.slice(NEXT_ORIGIN.length)}`, problems);
+        const mapped = [NEXT_ORIGIN, MC_ORIGIN].find((other) => url.startsWith(`${other}/`));
+        if (mapped) {
+            answerLocally(request, `${origin}${url.slice(mapped.length)}`, problems);
             return;
         }
         problems.push(`a request to ${url} was refused`);
@@ -1466,7 +1471,7 @@ async function businessRules(context) {
     // the dates in the table follow the browser's time zone; the pictures show UTC
     await page.emulateTimezone('UTC');
     await page.goto(`${context.origin}/demo/business-rules.html`);
-    await expect(page, 'the menu entry Business Rules', () =>
+    await expect(page, 'the menu entry Business Rules & Settings', () =>
         document.querySelector('[data-sfmc-ux-tools-rules] a'),
     );
     await page.click('[data-sfmc-ux-tools-rules] a');
@@ -1481,6 +1486,73 @@ async function businessRules(context) {
     await pause(200);
     await picture(page, 'business-rules.png', await regionOf(page, [PANEL], { margin: 0 }));
     await page.close();
+}
+
+/**
+ * One comparison of all business units in the panel "Business Rules & Settings", kept in the
+ * tab from a made-up run.
+ *
+ * @param {object} context browser, origin and problems
+ * @param {string} view the panel's tab: 'all' for the business rules, 'security' for the
+ * Security Settings
+ * @param {string} file the picture
+ * @param {string} shows what the picture must show, in the words of the check
+ * @param {function(): boolean} isShown whether the comparison is drawn
+ */
+async function compared(context, view, file, shows, isShown) {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.emulateTimezone('UTC');
+    await page.goto(`${MC_ORIGIN}/demo/business-rules.html?compared`);
+    await expect(page, 'the menu entry Business Rules & Settings', () =>
+        document.querySelector('[data-sfmc-ux-tools-rules] a'),
+    );
+    await page.click('[data-sfmc-ux-tools-rules] a');
+    await expect(page, 'the tabs of the comparisons', () =>
+        document.querySelector('dialog [role="tab"][data-view="security"]:not([hidden])'),
+    );
+    await page.click(`dialog [role="tab"][data-view="${view}"]`);
+    await expect(page, shows, isShown);
+    // the icon comes through the made-up address, which is answered a little later
+    await expect(page, 'the icon of the panel', () =>
+        [...document.querySelectorAll('dialog img')].every((image) => image.naturalWidth > 0),
+    );
+    await pause(200);
+    await picture(page, file, await regionOf(page, [PANEL], { margin: 0 }));
+    await page.close();
+}
+
+/**
+ * The business rules of all business units side by side.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function businessRulesAll(context) {
+    await compared(
+        context,
+        'all',
+        'business-rules-all.png',
+        'the rules that differ, one column per business unit',
+        () =>
+            document.querySelectorAll('dialog thead th').length > 4 &&
+            document.querySelector('dialog')?.textContent.includes('WrapHttpGetUrls'),
+    );
+}
+
+/**
+ * The Security Settings of all business units side by side, with the Login IP Allowlist.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function securitySettingsAll(context) {
+    await compared(
+        context,
+        'security',
+        'security-settings-all.png',
+        'the settings that differ and the allowlist entries',
+        () =>
+            document.querySelector('dialog')?.textContent.includes('Session Timeout') &&
+            document.querySelector('dialog')?.textContent.includes('192.0.2.0'),
+    );
 }
 
 const CAPTURES = {
@@ -1503,6 +1575,8 @@ const CAPTURES = {
     dataRetention,
     syncedDataExtension,
     businessRules,
+    businessRulesAll,
+    securitySettingsAll,
     readableKeys,
     journeyKey,
     journeyName,

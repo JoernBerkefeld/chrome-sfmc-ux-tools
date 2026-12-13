@@ -1,5 +1,5 @@
 /*
- * SFMC UX Tools — demo page of the panel "Business Rules": answers the request the panel makes to
+ * SFMC UX Tools — demo page of the panel "Business Rules & Settings": answers the request the panel makes to
  * Marketing Cloud's API with made-up values, so that the built script runs on a plain page. No
  * request leaves the page. The rule names are those the extension has notes on, and each
  * description is Marketing Cloud's own text for that rule, as its API sends it. The values and
@@ -75,6 +75,126 @@
             '2026-07-21T08:00:00Z',
         ),
     ];
+
+    // `?compared` on the address: comparisons of all business units, as if a run had read them
+    // in this tab; made-up business units, settings and addresses (from the ranges kept for
+    // documentation)
+    if (new URLSearchParams(location.search).has('compared')) {
+        const units = [
+            { mid: '100000001', name: 'Demo Business Unit', type: 'ENTERPRISE_2' },
+            { mid: '100000002', name: 'Demo Brand North' },
+            { mid: '100000003', name: 'Demo Brand South' },
+            { mid: '100000004', name: 'Demo Testing' },
+        ];
+        const at = '2026-12-10T09:30:00Z';
+        const common = {
+            at,
+            enterprise: '100000001',
+            start: '100000001',
+            units,
+            failed: [],
+            isHome: true,
+        };
+        const values = (changes) =>
+            Object.fromEntries(
+                RULES.map((one) => [
+                    one.name,
+                    {
+                        data: one.data,
+                        quality: one.quality,
+                        dataDefault: one.dataDefault,
+                        qualityDefault: one.qualityDefault,
+                        ...changes[one.name],
+                    },
+                ]),
+            );
+        const rules = {
+            ...common,
+            results: {
+                100000001: values({}),
+                100000002: values({}),
+                100000003: values({ WrapHttpGetUrls: { quality: '10' } }),
+                100000004: values({ ForwardToAFriend: { data: 0 } }),
+            },
+            descriptions: Object.fromEntries(RULES.map((one) => [one.name, one.description])),
+        };
+        const row = (key, label, value) => ({ key, label, value });
+        const settings = (timeout, lockout, source, minimum, zone = '(GMT+01:00) Demo Time') => ({
+            sections: [
+                {
+                    id: 'SubHeaderSection',
+                    title: 'Session Settings',
+                    rows: [
+                        row('lblSessionTimeout', 'Session Timeout', timeout),
+                        row(
+                            'lblRequireSecureConnections',
+                            'Require Secure Connections (https)',
+                            'Yes',
+                        ),
+                    ],
+                },
+                {
+                    id: 'LoginSection',
+                    title: 'Username and Logins',
+                    rows: [
+                        row('lblLoginExpires', 'Login Expires After Inactivity', 'Never Expires'),
+                        row('lblInvalidLogins', 'Invalid Logins Before Lockout', lockout),
+                        row(
+                            'lblMemberIpWhitelistSource',
+                            'IP Allowlisting List Source',
+                            source
+                                ? 'Defined at Business Unit level'
+                                : 'Defined at Enterprise level',
+                        ),
+                    ],
+                },
+                {
+                    id: 'PasswordSection',
+                    title: 'Password Policies',
+                    rows: [row('lblMinimumPasswordLength', 'Minimum Password Length', minimum)],
+                },
+                {
+                    id: 'account-SubHeaderSection',
+                    title: 'General Settings',
+                    rows: [
+                        row(
+                            'lblEmailReplyAddress',
+                            'Email Reply Address',
+                            'reply@example.com (Verified)',
+                        ),
+                        row('lblTimeZone', 'Time Zone', zone),
+                    ],
+                },
+            ],
+            allowlist: { entries: source ?? [], total: source?.length ?? 0 },
+        });
+        const entry = (start, end, description) => ({ start, end, description, source: 'Any' });
+        const security = {
+            ...common,
+            results: {
+                100000001: settings('2 hours', '3', undefined, '8 characters'),
+                100000002: settings(
+                    '2 hours',
+                    '3',
+                    [
+                        entry('192.0.2.0', '192.0.2.255', 'Demo office'),
+                        entry('198.51.100.10', '198.51.100.10', 'Demo VPN'),
+                    ],
+                    '8 characters',
+                ),
+                100000003: settings(
+                    '30 minutes',
+                    '5',
+                    undefined,
+                    '8 characters',
+                    '(GMT-05:00) Demo Time',
+                ),
+                100000004: settings('2 hours', '3', [], '12 characters'),
+            },
+        };
+        sessionStorage.setItem('sfmcUxToolsRulesCompared', JSON.stringify(rules));
+        sessionStorage.setItem('sfmcUxToolsSecurityCompared', JSON.stringify(security));
+    }
 
     const passOn = fetch;
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the panel's script asks the page's fetch

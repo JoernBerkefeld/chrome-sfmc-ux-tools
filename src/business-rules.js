@@ -3,7 +3,7 @@
  *
  * Marketing Cloud's business rules are the switches and limits of an account: which features are
  * on, how many users or business units it may have. Only Salesforce Support can change them, and
- * Marketing Cloud shows them nowhere. This adds an entry "Business Rules and Security" to the user
+ * Marketing Cloud shows them nowhere. This adds an entry "Business Rules & Settings" to the user
  * menu, below "Setup" and the extension's "Audit Trail", which opens a panel that lists them with
  * their state in plain words, their default, when they were changed and Marketing Cloud's own
  * description, with a search and a filter. Its other tabs compare the business rules and the
@@ -18,7 +18,7 @@
 (() => {
     'use strict';
 
-    const TITLE = 'Business Rules and Security';
+    const TITLE = 'Business Rules & Settings';
     // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
     const MADE_BY = 'SFMC UX Tools';
     const ICON = chrome.runtime.getURL('icons/icon.svg');
@@ -33,7 +33,7 @@
     // the tabs of the comparisons of all business units, by view
     const TABS = {
         all: 'Business rules of all business units',
-        security: 'Security Settings of all business units',
+        security: 'Settings of all business units',
     };
     // what the background script asks every tab (see background.js), and the path of the page
     // that answers it
@@ -447,7 +447,7 @@
             const compare = make('button', 'compare', 'Compare all business units');
             compare.type = 'button';
             compare.title =
-                'Reads the business rules and the Security Settings of every business unit you have access to, to compare them';
+                'Reads the business rules and the settings of every business unit you have access to, to compare them';
             compare.addEventListener('click', () => all.prepare());
             bar.append(compare);
         }
@@ -720,7 +720,7 @@
         const madeBy = make('span', 'made-by');
         madeBy.append(
             icon(
-                'added this panel, which lists the business rules of Marketing Cloud and compares the business rules and Security Settings of all business units.',
+                'added this panel, which lists the business rules of Marketing Cloud and compares the business rules and settings of all business units.',
             ),
             MADE_BY,
         );
@@ -878,11 +878,14 @@
         // the page finds its apps by the address after "#"; this entry must not be taken for one
         link.href = '#';
         link.title = TITLE;
+        // the icon stays behind the name: the menu is a little too narrow for both, and the name
+        // may run into the menu's right padding instead
+        link.style.whiteSpace = 'nowrap';
         link.append(
             TITLE,
             ' ',
             icon(
-                'added this menu entry, which opens the extension’s list of the business rules of Marketing Cloud, its switches and limits, and the comparison of the business rules and Security Settings of all business units.',
+                'added this menu entry, which opens the extension’s list of the business rules of Marketing Cloud, its switches and limits, and the comparison of the business rules and settings of all business units.',
             ),
         );
         link.addEventListener('click', (clicked) => {

@@ -1,6 +1,6 @@
 /*
  * SFMC UX Tools — the one run that reads the business rules and the Security Settings of all
- * business units, for the panel "Business Rules and Security" (business-rules.js). Read only:
+ * business units, for the panel "Business Rules & Settings" (business-rules.js). Read only:
  * nothing is changed in any business unit.
  *
  * The run of all-bus-run.js switches this tab to each business unit the user has access to, once,
@@ -210,13 +210,13 @@
     // the run (all-bus-run.js); a run that this tab holds goes on here
     engine.register(KIND, {
         texts: {
-            running: 'Comparing the business rules and Security Settings of all business units',
-            about: 'compares the business rules and Security Settings of all business units.',
+            running: 'Comparing the business rules and settings of all business units',
+            about: 'compares the business rules and settings of all business units.',
             otherTab:
-                'Another tab is reading the business rules and Security Settings of all business units.',
+                'Another tab is reading the business rules and settings of all business units.',
             tooLarge:
-                'The business rules and the Security Settings of all business units are more than this browser tab can keep, so there is no comparison.',
-            what: 'the business rules and the Security Settings',
+                'The business rules and the settings of all business units are more than this browser tab can keep, so there is no comparison.',
+            what: 'the business rules and the settings',
         },
         keys: { run: RUN },
         read,

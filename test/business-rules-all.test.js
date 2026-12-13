@@ -314,7 +314,7 @@ test('the comparison warns about other Marketing Cloud tabs, with a button to ea
     // the access note names the business unit without access
     assert.equal(
         tab.texts('access')[0],
-        'Only business units your user has access to can be compared: SFMC UX Tools cannot read the business rules and the Security Settings of the others, 1 in this account.',
+        'Only business units your user has access to can be compared: SFMC UX Tools cannot read the business rules and the settings of the others, 1 in this account.',
     );
     // nothing switched before Start
     assert.deepEqual(tab.state.gone, []);
@@ -345,7 +345,7 @@ test('the comparison reads each business unit with access, goes back, and shows 
     assert.deepEqual(views, [
         'This business unit',
         'Business rules of all business units (2)',
-        'Security Settings of all business units (2)',
+        'Settings of all business units (2)',
     ]);
     assert.equal(tab.state.securityReads, 2);
     assert.equal(JSON.parse(tab.state.storage[SECURITY]).units.length, 2);
@@ -527,7 +527,7 @@ test('a business unit the switch does not reach is named, and the run goes on', 
     assert.deepEqual(tab.texts('view'), [
         'This business unit',
         'Business rules of all business units (1)',
-        'Security Settings of all business units (1)',
+        'Settings of all business units (1)',
     ]);
 });
 
@@ -858,7 +858,7 @@ test('a tab without a run is blocked while another tab runs one, and freed when 
     assert.equal(overlay.getAttribute('open'), '');
     assert.match(
         overlay.textContent,
-        /Another tab is reading the business rules and Security Settings of all business units\. Business unit 2 of 2: Made-up Parent \(MID 100000001\)/u,
+        /Another tab is reading the business rules and settings of all business units\. Business unit 2 of 2: Made-up Parent \(MID 100000001\)/u,
     );
     // Escape does not close it: neither the key nor the request to close
     const escape = new Event('cancel', { cancelable: true });
@@ -1097,12 +1097,12 @@ test('a part too large for the tab is said on its tab; the other part is kept', 
     assert.deepEqual(tab.texts('view'), [
         'This business unit',
         'Business rules of all business units (2)',
-        'Security Settings of all business units',
+        'Settings of all business units',
     ]);
     tab.panel().querySelectorAll(':scope .sfmc-ux-tools-rules-view')[2].click();
     await settle();
     assert.deepEqual(tab.texts('warning'), [
-        'The Security Settings of all business units are more than this browser tab can keep, so there is no comparison. The tab is back in the business unit you started in.',
+        'The settings of all business units are more than this browser tab can keep, so there is no comparison. The tab is back in the business unit you started in.',
     ]);
 });
 
@@ -1115,7 +1115,7 @@ test('a run too large for both comparisons says so once, over the page', async (
     assert.equal(tab.state.storage[SECURITY], undefined);
     assert.match(
         tab.texts('warning').at(-1),
-        /^The business rules and the Security Settings of all business units are more than this browser tab can keep/u,
+        /^The business rules and the settings of all business units are more than this browser tab can keep/u,
     );
 });
 
@@ -1149,7 +1149,7 @@ test('both comparisons stay while the tab is open: closing the panel drops neith
         [
             ['This business unit', false],
             ['Business rules of all business units (2)', false],
-            ['Security Settings of all business units (2)', false],
+            ['Settings of all business units (2)', false],
         ],
     );
     views()[1].click();
@@ -1172,7 +1172,7 @@ test('both comparisons stay while the tab is open: closing the panel drops neith
     assert.equal(tab.panel().getAttribute('open'), '');
     assert.equal(
         tab.panel().querySelector(':scope [aria-selected="true"]').textContent,
-        'Security Settings of all business units (2)',
+        'Settings of all business units (2)',
     );
     assert.match(tab.texts('compared')[0], /: 2 business units\.$/u);
     assert.equal(tab.texts('prepare-head').length, 0);

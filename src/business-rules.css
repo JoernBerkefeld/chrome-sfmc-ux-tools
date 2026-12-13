@@ -476,3 +476,7 @@
     color: #5c5c5c;
     font-variant-numeric: tabular-nums;
 }
+/* the description someone gave an entry of the Login IP Allowlist, after its range */
+.sfmc-ux-tools-rules-note-text {
+    color: #706e6b;
+}

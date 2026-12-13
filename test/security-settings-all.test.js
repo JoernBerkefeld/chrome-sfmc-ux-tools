@@ -29,7 +29,7 @@ const READY = 'sfmc-ux-tools:security:ready';
 const MC_INIT = `${MEMBERS}/Init.aspx?hub=1&context=made-up`;
 const OWN = 'iframe[data-sfmc-ux-tools="security-settings"]';
 // one run reads the business rules and the Security Settings (all-bus-both.js), into the panel
-// "Business Rules and Security"
+// "Business Rules & Settings"
 const RUN = 'sfmcUxToolsCompareRun';
 const RESULT = 'sfmcUxToolsSecurityCompared';
 const RULES = 'sfmcUxToolsRulesCompared';
@@ -278,14 +278,14 @@ test('the compare message opens the prepare block only from the members host of 
     tab.state.answer({ type: COMPARE });
     await settle();
     assert.equal(tab.panel().getAttribute('open'), '');
-    assert.equal(tab.panel().querySelector(':scope h2').textContent, 'Business Rules and Security');
+    assert.equal(tab.panel().querySelector(':scope h2').textContent, 'Business Rules & Settings');
     assert.match(
         tab.panel().querySelector(':scope .sfmc-ux-tools-rules-made-by').textContent,
         /SFMC UX Tools/u,
     );
     assert.match(
         tab.texts('prepare-told')[0],
-        /reads the business rules and the Security Settings of each of the 3 business units/u,
+        /reads the business rules and the settings of each of the 3 business units/u,
     );
     // nothing was read and nothing switched before Start
     assert.deepEqual(tab.state.asked, []);
@@ -485,7 +485,7 @@ test('a run reads each business unit, names the one that failed, and marks what 
     assert.equal(tab.panel().getAttribute('open'), '');
     // the panel opens on the tab it was started from
     const selected = tab.panel().querySelector(':scope [aria-selected="true"]');
-    assert.equal(selected.textContent, 'Security Settings of all business units (2)');
+    assert.equal(selected.textContent, 'Settings of all business units (2)');
     assert.match(tab.texts('compared')[0], /: 2 business units\.$/u);
     assert.deepEqual(tab.texts('warning'), [
         `Not read: ${BROKEN.name} (MID ${BROKEN.mid}). Made-up reason the page could not be read.`,
@@ -607,19 +607,19 @@ const ALLOWLIST_RESULTS = {
                     start: '203.0.113.10',
                     end: '203.0.113.20',
                     description: 'Made-up lab',
-                    source: 'Example source',
+                    source: 'Any',
                 },
                 {
                     start: '192.0.2.10',
                     end: '192.0.2.10',
                     description: '',
-                    source: 'Example source',
+                    source: 'User interface',
                 },
                 {
                     start: '192.0.2.9',
                     end: '192.0.2.9',
                     description: 'Made-up office',
-                    source: 'Example other',
+                    source: 'API calls',
                 },
             ],
             total: 5,
@@ -645,10 +645,11 @@ const ALLOWLIST_RESULTS = {
         },
     },
 };
+// where an entry applies, short: Any → API+GUI, User interface → GUI, API calls → API
 const MANY = [
-    '192.0.2.9 – 192.0.2.9 · Made-up office · Example other',
-    '192.0.2.10 – 192.0.2.10 · Example source',
-    '203.0.113.10 – 203.0.113.20 · Made-up lab · Example source',
+    '192.0.2.9 – 192.0.2.9 (API) Made-up office',
+    '192.0.2.10 – 192.0.2.10 (GUI)',
+    '203.0.113.10 – 203.0.113.20 (API+GUI) Made-up lab',
     'Only 3 of 5 entries could be read.',
 ];
 
@@ -683,10 +684,11 @@ test('the Login IP Allowlist comes after the settings, only where the business u
     assert.deepEqual(
         rows.map((row) => [...row.children].map((cell) => cell.textContent)),
         [
-            ['Login IP Allowlist'],
+            ['Login'],
             [
-                'Entries',
-                MANY.join('\n'),
+                'Login IP Allowlist',
+                // an empty line between entries
+                MANY.join('\n\n'),
                 'No entries',
                 'Uses the enterprise list',
                 'The Login IP Allowlist could not be read in this business unit.',
@@ -704,12 +706,34 @@ test('the Login IP Allowlist comes after the settings, only where the business u
         cells.map((cell) => cell.classList.contains('sfmc-ux-tools-rules-lines')),
         [true, false, false, false, false],
     );
+    // the description someone gave an entry is grey, after its range
+    assert.deepEqual(
+        [...cells[0].querySelectorAll('.sfmc-ux-tools-rules-note-text')].map(
+            (note) => note.textContent,
+        ),
+        ['Made-up office', 'Made-up lab'],
+    );
     // all differ: every cell is marked
     assert.equal(cells.filter((cell) => cell.matches('.sfmc-ux-tools-rules-differs')).length, 5);
     // the search finds the entries too
     search.value = 'made-up lab';
     search.dispatchEvent(new tab.state.page.Event('input'));
     assert.equal(tab.panel().querySelectorAll(':scope tbody tr').length, 2);
+});
+
+test('the Login IP Allowlist comes right under the setting that names the list in use', async () => {
+    const tab = await keptAllowlist();
+    const box = tab.panel().querySelector(':scope .sfmc-ux-tools-rules-only input');
+    if (box.checked) {
+        box.click();
+    }
+    const names = [...tab.panel().querySelectorAll(':scope tbody tr')].map(
+        (row) => row.firstElementChild.textContent,
+    );
+    const source = names.indexOf('IP Allowlisting List Source');
+    assert.ok(source > 0);
+    assert.equal(names[source + 1], 'Login IP Allowlist');
+    assert.equal(names.filter((name) => name === 'Login IP Allowlist').length, 1);
 });
 
 test('the same allowlist in most business units is not marked', async () => {
@@ -734,7 +758,7 @@ test('the same allowlist in most business units is not marked', async () => {
             cell.classList.contains('sfmc-ux-tools-rules-differs'),
         ]),
         [
-            ['Entries', false],
+            ['Login IP Allowlist', false],
             ['No entries', false],
             ['No entries', false],
             ['Uses the enterprise list', true],
@@ -753,8 +777,8 @@ test('the CSV has the entries of the Login IP Allowlist on one line', async () =
     assert.deepEqual(
         columns.map((column) => String(column.value(rows.at(-1)))),
         [
+            'Login',
             'Login IP Allowlist',
-            'Entries',
             MANY.join('; '),
             'No entries',
             'Uses the enterprise list',
@@ -795,4 +819,80 @@ test('the Security Settings tab shows when the panel opens on it with only the b
     assert.equal(selected.hidden, false);
     // its start step shows: nothing is read before Start
     assert.ok(tab.panel().querySelector('.sfmc-ux-tools-rules-start'));
+});
+
+test('the Account Settings follow the Security Settings, and say why where they could not be read', async () => {
+    const tab = browser();
+    const withAccount = {
+        ...settings('30 minutes'),
+        sections: [
+            ...settings('30 minutes').sections,
+            {
+                id: 'account-SubHeaderSection',
+                title: 'General Settings',
+                rows: [{ key: 'lblTimeZone', label: 'Time Zone', value: '(GMT) Made-up' }],
+            },
+        ],
+    };
+    tab.state.storage[RESULT] = JSON.stringify({
+        at: '2026-01-02T03:04:05.000Z',
+        isHome: true,
+        start: PARENT,
+        units: [PARENT, CHILD, BROKEN],
+        results: {
+            [PARENT.mid]: withAccount,
+            [CHILD.mid]: withAccount,
+            [BROKEN.mid]: {
+                ...settings('30 minutes'),
+                accountError: 'Account Settings could not be read in this business unit.',
+            },
+        },
+        failed: [],
+    });
+    tab.load();
+    await settle();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    const rows = [...tab.panel().querySelectorAll(':scope tbody tr')].map((row) =>
+        [...row.children].map((cell) => cell.textContent),
+    );
+    assert.deepEqual(rows.at(-2), ['General Settings']);
+    assert.deepEqual(rows.at(-1), [
+        'Time Zone',
+        '(GMT) Made-up',
+        '(GMT) Made-up',
+        'Account Settings could not be read in this business unit.',
+    ]);
+});
+
+test('one line says why where no business unit had its Account Settings read', async () => {
+    const tab = browser();
+    const failed = {
+        ...settings('30 minutes'),
+        accountError:
+            'Account Settings could not be read: Marketing Cloud answered with status 403.',
+    };
+    tab.state.storage[RESULT] = JSON.stringify({
+        at: '2026-01-02T03:04:05.000Z',
+        isHome: true,
+        start: PARENT,
+        units: [PARENT, CHILD],
+        results: { [PARENT.mid]: failed, [CHILD.mid]: failed },
+        failed: [],
+    });
+    tab.load();
+    await settle();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    const box = tab.panel().querySelector(':scope .sfmc-ux-tools-rules-only input');
+    if (box.checked) {
+        box.click();
+    }
+    const rows = [...tab.panel().querySelectorAll(':scope tbody tr')].map((row) =>
+        [...row.children].map((cell) => cell.textContent),
+    );
+    assert.deepEqual(rows.slice(-2), [
+        ['Account Settings'],
+        ['Account Settings', failed.accountError, failed.accountError],
+    ]);
 });

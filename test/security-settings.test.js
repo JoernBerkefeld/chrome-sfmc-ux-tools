@@ -9,6 +9,8 @@ const script = read('../src/security-settings.js');
 const FIXTURE = read('./fixtures/security-settings.html');
 // a made-up Login IP Allowlist page, with its rows and their count put in
 const ALLOWLIST_FIXTURE = read('./fixtures/login-ip-allowlist.html');
+// a made-up Account Settings page
+const ACCOUNT_FIXTURE = read('./fixtures/account-settings.html');
 const allowlistPage = (rows, count) =>
     ALLOWLIST_FIXTURE.replace('/*ROWS*/', () => rows).replace('/*COUNT*/', () => String(count));
 const ONE_ROW = "[[0, 101, '192.0.2.10', '192.0.2.20', 'Made-up office', 'Example source']]";
@@ -22,7 +24,10 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const MC = 'https://mc.s7.exacttarget.com';
 const MEMBERS = 'https://members.s7.exacttarget.com';
 const SETTINGS = `${MEMBERS}/Content/Administration/SecuritySettings.aspx`;
+// the Setup app, which frames the compared pages (one frame below the Marketing Cloud page)
+const SETUP = 'https://mc-setup.s7.marketingcloudapps.com';
 const ALLOWLIST = '/Content/Administration/NetworkAccessListing.aspx?a=na';
+const ACCOUNT = '/Content/Administration/AccountMaintain.aspx';
 const READ = 'sfmc-ux-tools:security:read';
 const VALUES = 'sfmc-ux-tools:security:values';
 const COMPARE = 'sfmc-ux-tools:security:compare';
@@ -78,6 +83,81 @@ const EXPECTED = {
     ],
 };
 
+const ACCOUNT_SECTIONS = [
+    {
+        id: 'account-MCSettingsSection',
+        title: 'Marketing Cloud Settings',
+        rows: [{ key: 'lblHideAllAppsOption', label: 'Hide All Apps Option', value: 'off' }],
+    },
+    {
+        id: 'account-SubHeaderSection',
+        title: 'General Settings',
+        rows: [
+            { key: 'EmailDisplayName', label: 'Email Display Name', value: 'Example Sender' },
+            {
+                key: 'lblEmailReplyAddress',
+                label: 'Email Reply Address',
+                value: 'reply@example.com (Not Verified)',
+            },
+            {
+                key: 'PortfolioBaseURL',
+                label: 'Portfolio Base URL',
+                value: 'https://image.example.com/lib/made-up/m/1/',
+            },
+            { key: 'lblTimeZone', label: 'Time Zone', value: '(GMT+01:00) Example Time' },
+            { key: 'lblCulture', label: 'Date Format', value: 'English (Example)' },
+        ],
+    },
+    {
+        id: 'account-CompanyInformationSection',
+        title: 'Company Information',
+        rows: [
+            { key: 'lblCompanyName', label: 'Company Name', value: 'Example Company' },
+            { key: 'lblCity', label: 'City', value: 'Example City' },
+            { key: 'lblCountry', label: 'Country', value: 'XX' },
+        ],
+    },
+    {
+        id: 'account-AuthenicatedDomainSection',
+        title: 'Authenticated Domains',
+        rows: [
+            {
+                key: 'lblSAPDomain',
+                label: 'Sender Authentication Domain',
+                value: 'news.example.com',
+            },
+            {
+                key: 'txtPrivateDomains',
+                label: 'Additional Private Domains',
+                value: 'example.org\nexample.net',
+            },
+        ],
+    },
+    {
+        id: 'account-HeaderFooterSection',
+        title: 'Headers and Footers',
+        rows: [
+            {
+                key: 'HtmlHeader',
+                label: 'HTML Header',
+                value: 'Custom, 37 characters, fingerprint b26250d4',
+            },
+            { key: 'HtmlFooter', label: 'HTML Footer', value: 'None' },
+            { key: 'TextHeader', label: 'Text Header', value: 'None' },
+            { key: 'TextFooter', label: 'Text Footer', value: 'Made-up footer\nline two' },
+        ],
+    },
+];
+
+/**
+ * What the three pages answer, by address.
+ *
+ * @param {string} url the address
+ * @returns {string} the page
+ */
+const pageOf = (url) =>
+    url === ALLOWLIST ? allowlistPage(ONE_ROW, 1) : url === ACCOUNT ? ACCOUNT_FIXTURE : FIXTURE;
+
 const windows = [];
 afterEach(() => {
     for (const window of windows.splice(0)) {
@@ -89,8 +169,12 @@ afterEach(() => {
  * Gives the window what the extension gives a content script, and runs the script in it.
  *
  * @param {object} window the window
+ * @param {string} [parent] origin of the page that frames it, which JSDOM does not give
  */
-function run(window) {
+function run(window, parent) {
+    if (parent) {
+        Object.defineProperty(window.location, 'ancestorOrigins', { value: [parent, MC] });
+    }
     window.chrome = { runtime: { getURL: (path) => `chrome-extension://id/${path}` } };
     window.eval(script);
 }
@@ -100,10 +184,12 @@ function run(window) {
  *
  * @param {string} url address of the framed page
  * @param {string} [html] its markup
+ * @param {string} [parent] origin of the page that frames it, when that is not the Marketing
+ * Cloud page itself
  * @returns {Promise.<{top: object, frame: object, sent: object[]}>} both windows, and what the
  * framed page posted to the Marketing Cloud page, with the origin it was posted to
  */
-async function framed(url, html = '<!doctype html><body></body>') {
+async function framed(url, html = '<!doctype html><body></body>', parent) {
     const dom = new JSDOM(`<!doctype html><body><iframe src="${url}"></iframe></body>`, {
         url: `${MC}/cloud/`,
         runScripts: 'outside-only',
@@ -125,7 +211,7 @@ async function framed(url, html = '<!doctype html><body></body>') {
         sent.push({ message: structuredClone(message), origin });
     };
     const frame = element.contentWindow;
-    run(frame);
+    run(frame, parent);
     return { top, frame, sent };
 }
 
@@ -192,7 +278,7 @@ test('the Init frame tells the Marketing Cloud page that it is ready, at once', 
 });
 
 test('no ready message outside the Init frame or when the page is not framed', async () => {
-    const { sent } = await framed(`${SETTINGS}?hostApp=mcsetup`, FIXTURE);
+    const { sent } = await framed(`${SETTINGS}?hostApp=mcsetup`, FIXTURE, SETUP);
     assert.deepEqual(sent, []);
     const { window } = new JSDOM('<!doctype html><body></body>', {
         url: `${MEMBERS}/Init.aspx`,
@@ -214,8 +300,7 @@ test('the Init frame answers a read of the Marketing Cloud page with the setting
     const fetched = [];
     frame.fetch = async (url, options) => {
         fetched.push({ url, options: structuredClone(options) });
-        const page = url === ALLOWLIST ? allowlistPage(ONE_ROW, 1) : FIXTURE;
-        return { status: 200, text: async () => page };
+        return { status: 200, text: async () => pageOf(url) };
     };
     deliver(frame, { type: READ, id: 'one' }, top, MC);
     await settle();
@@ -223,14 +308,38 @@ test('the Init frame answers a read of the Marketing Cloud page with the setting
     assert.deepEqual(fetched, [
         { url: '/Content/Administration/SecuritySettings.aspx', options },
         { url: ALLOWLIST, options },
+        { url: ACCOUNT, options },
     ]);
     assert.equal(sent.length, 1);
     assert.equal(sent[0].origin, MC);
     assert.deepEqual(sent[0].message, {
         type: VALUES,
         id: 'one',
-        data: { ...EXPECTED, allowlist: { entries: [ONE_ENTRY], total: 1 } },
+        data: {
+            sections: [...EXPECTED.sections, ...ACCOUNT_SECTIONS],
+            allowlist: { entries: [ONE_ENTRY], total: 1 },
+        },
     });
+});
+
+test('the Init frame reads no Login IP Allowlist where the business unit uses the enterprise list', async () => {
+    const { top, frame, sent } = await framed(`${MEMBERS}/Init.aspx`);
+    sent.shift();
+    const fetched = [];
+    // the source row shows, and names the enterprise
+    const page = FIXTURE.replace(
+        '<tr id="MemberIpWhitelistSourceRow" style="display: none">',
+        '<tr id="MemberIpWhitelistSourceRow">',
+    ).replace('hidden value', 'Defined at Enterprise level');
+    frame.fetch = async (url) => {
+        fetched.push(url);
+        return { status: 200, text: async () => (url === ACCOUNT ? ACCOUNT_FIXTURE : page) };
+    };
+    deliver(frame, { type: READ, id: 'one' }, top, MC);
+    await settle();
+    assert.deepEqual(fetched, ['/Content/Administration/SecuritySettings.aspx', ACCOUNT]);
+    assert.equal(sent[0].message.data.allowlistSkipped, true);
+    assert.equal(sent[0].message.data.allowlist, undefined);
 });
 
 test('the Init frame keeps the settings when the Login IP Allowlist cannot be read', async () => {
@@ -244,7 +353,7 @@ test('the Init frame keeps the settings when the Login IP Allowlist cannot be re
     ];
     frame.fetch = async (url) => {
         if (url !== ALLOWLIST) {
-            return { status: 200, text: async () => FIXTURE };
+            return { status: 200, text: async () => pageOf(url) };
         }
         const answer = answers.shift();
         if (!answer) {
@@ -282,7 +391,7 @@ test('the Init frame keeps the settings when the Login IP Allowlist cannot be re
         ],
     );
     for (const { message } of sent) {
-        assert.deepEqual(message.data.sections, EXPECTED.sections);
+        assert.deepEqual(message.data.sections, [...EXPECTED.sections, ...ACCOUNT_SECTIONS]);
         assert.equal(message.data.allowlist, undefined);
     }
 });
@@ -472,7 +581,7 @@ test('the Init frame answers with a reason when the settings cannot be read', as
 });
 
 test('the page inside Setup gets one Compare button after Edit, which asks for the comparison', async () => {
-    const { frame, sent } = await framed(`${SETTINGS}?hostApp=mcsetup`, FIXTURE);
+    const { frame, sent } = await framed(`${SETTINGS}?hostApp=mcsetup`, FIXTURE, SETUP);
     // a second run of the script, as when Chrome injects it again
     frame.eval(script);
     const buttons = frame.document.querySelectorAll(BUTTON);
@@ -494,8 +603,12 @@ test('the page inside Setup gets one Compare button after Edit, which asks for t
 });
 
 test('no Compare button outside Setup or when the page is not framed', async () => {
-    const { frame } = await framed(SETTINGS, FIXTURE);
+    // the query string alone does not count: Setup frames the page, not the Marketing Cloud page
+    const { frame } = await framed(`${SETTINGS}?hostApp=mcsetup`, FIXTURE);
     assert.equal(frame.document.querySelector(BUTTON), null);
+    // nor does a Setup app of another stack
+    const other = await framed(SETTINGS, FIXTURE, 'https://mc-setup.s50.marketingcloudapps.com');
+    assert.equal(other.frame.document.querySelector(BUTTON), null);
 
     const { window } = new JSDOM(FIXTURE, {
         url: `${SETTINGS}?hostApp=mcsetup`,
@@ -504,4 +617,160 @@ test('no Compare button outside Setup or when the page is not framed', async () 
     windows.push(window);
     run(window);
     assert.equal(window.document.querySelector(BUTTON), null);
+});
+
+/**
+ * Reads an Account Settings page with the script.
+ *
+ * @param {string} html the page
+ * @returns {object} what parseAccount gives, copied into this realm
+ */
+function accountOf(html) {
+    const { window } = new JSDOM(html, { url: `${MEMBERS}${ACCOUNT}`, runScripts: 'outside-only' });
+    windows.push(window);
+    run(window);
+    return structuredClone(window.sfmcUxToolsSecuritySettings.parseAccount(window.document));
+}
+
+/**
+ * The Account Settings page with other headers and footers in its script.
+ *
+ * @param {string} assignments the assignments to HeaderFooterInfo
+ * @returns {string} the page
+ */
+const withHeadersFooters = (assignments) =>
+    ACCOUNT_FIXTURE.replace(
+        /HeaderFooterInfo = \{\};[^\n]*/,
+        () => `HeaderFooterInfo = {}; ${assignments}`,
+    );
+
+test('parseAccount reads the compared Account Settings, by section, and leaves out the rest', () => {
+    const { sections } = accountOf(ACCOUNT_FIXTURE);
+    assert.deepEqual(sections, ACCOUNT_SECTIONS);
+    const keys = sections.flatMap((section) => section.rows.map((row) => row.key));
+    for (const left of ['AccountName', 'SoapEndpoint', 'lblReceiveProductAlerts']) {
+        assert.equal(keys.includes(left), false, left);
+    }
+});
+
+test('parseAccount shows a header or footer by its type, its text, or its length and fingerprint', () => {
+    const long = 'x'.repeat(250);
+    const rowsOf = (assignments) =>
+        Object.fromEntries(
+            accountOf(withHeadersFooters(assignments))
+                .sections.find((section) => section.id === 'account-HeaderFooterSection')
+                .rows.map((row) => [row.key, row.value]),
+        );
+    const rows = rowsOf(
+        `HeaderFooterInfo.HtmlHeaderType = 'Default'; HeaderFooterInfo.HtmlHeader = '<p>a</p>'; HeaderFooterInfo.HtmlFooterType = ''; HeaderFooterInfo.TextHeaderType = 'Custom'; HeaderFooterInfo.TextHeader = ''; HeaderFooterInfo.TextFooterType = 'Custom'; HeaderFooterInfo.TextFooter = '${long}';`,
+    );
+    assert.equal(rows.HtmlHeader, 'Default');
+    assert.equal(rows.HtmlFooter, 'None');
+    assert.equal(rows.TextHeader, 'Custom, empty');
+    assert.match(rows.TextFooter, /^Custom, 250 characters, fingerprint [\da-f]{8}$/);
+    // another text of the same length has another fingerprint
+    const other = rowsOf(
+        `HeaderFooterInfo.TextFooterType = 'Custom'; HeaderFooterInfo.TextFooter = '${'y'.repeat(250)}';`,
+    );
+    assert.deepEqual(Object.keys(other), ['TextFooter']);
+    assert.notEqual(other.TextFooter, rows.TextFooter);
+    // a page without the script has no such rows
+    assert.equal(
+        accountOf(withHeadersFooters('')).sections.some(
+            (section) => section.id === 'account-HeaderFooterSection',
+        ),
+        false,
+    );
+});
+
+test('the Init frame keeps the settings when the Account Settings cannot be read', async () => {
+    const { top, frame, sent } = await framed(`${MEMBERS}/Init.aspx`);
+    sent.shift();
+    const answers = [
+        { status: 500, text: async () => '' },
+        undefined,
+        { status: 200, text: async () => '<!doctype html><body>Nothing</body>' },
+    ];
+    frame.fetch = async (url) => {
+        if (url !== ACCOUNT) {
+            return { status: 200, text: async () => pageOf(url) };
+        }
+        const answer = answers.shift();
+        if (!answer) {
+            throw new TypeError('Failed to fetch');
+        }
+        return answer;
+    };
+    for (const id of ['status', 'network', 'empty']) {
+        deliver(frame, { type: READ, id }, top, MC);
+        await settle();
+    }
+    assert.deepEqual(
+        sent.map(({ message }) => [message.id, message.error, message.data?.accountError]),
+        [
+            [
+                'status',
+                undefined,
+                'Account Settings could not be read: Marketing Cloud answered with status 500.',
+            ],
+            [
+                'network',
+                undefined,
+                'Account Settings could not be read, because the request failed.',
+            ],
+            ['empty', undefined, 'Account Settings could not be read in this business unit.'],
+        ],
+    );
+    for (const { message } of sent) {
+        assert.deepEqual(message.data.sections, EXPECTED.sections);
+        assert.deepEqual(message.data.allowlist, { entries: [ONE_ENTRY], total: 1 });
+    }
+});
+
+test('the Account Settings page inside Setup gets the Compare button after Edit', async () => {
+    const { frame, sent } = await framed(`${MEMBERS}${ACCOUNT}?hub=1`, ACCOUNT_FIXTURE, SETUP);
+    const buttons = frame.document.querySelectorAll(BUTTON);
+    assert.equal(buttons.length, 1);
+    assert.equal(buttons[0].previousElementSibling.id, 'toolbar1_0');
+    buttons[0].click();
+    assert.deepEqual(sent, [{ message: { type: COMPARE }, origin: MC }]);
+});
+
+/**
+ * One item of a page's toolbar.
+ *
+ * @param {string} id its id
+ * @param {string} text its text
+ * @param {string} [hidden] markup that hides it
+ * @returns {string} its markup
+ */
+const toolbarItem = (id, text, hidden = '') =>
+    `<td id="${id}" class="ToolbarItem"${hidden}><table><tbody><tr><td class="ca_tb_img"><img alt=""></td><td class="ca_tb_txt"><nobr>${text}</nobr></td></tr></tbody></table></td>`;
+
+test('the Login IP Allowlist page inside Setup gets the Compare button after its last shown item, before More', async () => {
+    const page = `<!doctype html><body><div id="toolbar1"><table><tbody><tr>${[
+        toolbarItem('toolbar1_0', 'Create'),
+        toolbarItem('toolbar1_1', 'Edit', ' style="display:none"'),
+        toolbarItem('toolbar1_4', 'Download'),
+        toolbarItem('toolbar1_5', 'Upload...'),
+        toolbarItem('toolbar1_7', 'View Access Log', ' style="display:none"'),
+        toolbarItem('toolbar1_8', 'More'),
+    ].join('')}</tr></tbody></table></div></body>`;
+    const { frame, sent } = await framed(
+        `${MEMBERS}/Content/Administration/NetworkAccessListing.aspx?a=na`,
+        page,
+        SETUP,
+    );
+    const buttons = frame.document.querySelectorAll(BUTTON);
+    assert.equal(buttons.length, 1);
+    assert.equal(buttons[0].previousElementSibling.id, 'toolbar1_5');
+    buttons[0].click();
+    assert.deepEqual(sent, [{ message: { type: COMPARE }, origin: MC }]);
+
+    // the same page outside Setup gets none
+    const outside = await framed(
+        `${MEMBERS}/Content/Administration/NetworkAccessListing.aspx?a=na`,
+        page,
+    );
+    assert.equal(outside.frame.document.querySelector(BUTTON), null);
 });

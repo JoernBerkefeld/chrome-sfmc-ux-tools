@@ -1,14 +1,15 @@
 /*
- * SFMC UX Tools — compares the Security Settings of all business units (Setup > Security >
- * Security Settings). Read only: nothing is changed in any business unit.
+ * SFMC UX Tools — compares the settings of all business units: Setup > Security > Security
+ * Settings, the Login IP Allowlist and Setup > Company Settings > Account Settings. Read only:
+ * nothing is changed in any business unit.
  *
- * The button "Compare business units" on Marketing Cloud's own Security Settings page
- * (security-settings.js) asks this page, the Marketing Cloud page around it, to open the panel
- * "Business Rules and Security" (business-rules.js) on its tab of the Security Settings. A run of
- * all-bus-run.js (all-bus-both.js) switches this tab to each business unit the user has access
- * to, one after another, reads its business rules and its Security Settings, and switches back to
- * the business unit it started in. The settings are read by security-settings.js in a hidden
- * Init.aspx frame on the members host of the stack, where the Security Settings page lives.
+ * The button "Compare business units" on any of these Marketing Cloud pages (security-settings.js)
+ * asks this page, the Marketing Cloud page around it, to open the panel "Business Rules & Settings"
+ * (business-rules.js) on its tab "Settings". A run of all-bus-run.js (all-bus-both.js) switches
+ * this tab to each business unit the user has access to, one after another, reads its business
+ * rules and its settings, and switches back to the business unit it started in. The settings are
+ * read by security-settings.js in a hidden Init.aspx frame on the members host of the stack, where
+ * these pages live.
  *
  * The comparison stays in the tab's session storage until the browser tab is closed. Nothing is
  * kept anywhere else.
@@ -41,7 +42,7 @@
     // what a business unit whose page has no such row shows for it
     const NOT_SHOWN = 'not shown';
     const TOO_LARGE =
-        'The Security Settings of all business units are more than this browser tab can keep, so there is no comparison.';
+        'The settings of all business units are more than this browser tab can keep, so there is no comparison.';
     const KEPT =
         'Kept only in this browser tab, until you close it. SFMC UX Tools stores it nowhere else.';
     const NOT_INHERITED =
@@ -50,13 +51,17 @@
     // the Login IP Allowlist, one more section after the settings; its entries count only where
     // the setting "IP Allowlisting List Source" says the business unit has its own list
     const ALLOWLIST = 'Login IP Allowlist';
-    const ENTRIES = 'Entries';
     const SOURCE_KEY = 'lblMemberIpWhitelistSource';
     const OWN_LIST = /business unit/i;
     const ENTERPRISE_LIST = 'Uses the enterprise list';
+    // where an entry of the Login IP Allowlist applies, as Marketing Cloud's page names it, short
+    const SOURCES = { any: 'API+GUI', 'user interface': 'GUI', 'api calls': 'API' };
     const NO_ENTRIES = 'No entries';
     // what is shown grey: a value the business unit has no own row or list for
     const GREY = new Set([NOT_SHOWN, ENTERPRISE_LIST]);
+    // the sections read from the Account Settings page (security-settings.js)
+    const ACCOUNT_PREFIX = 'account-';
+    const ACCOUNT_SETTINGS = 'Account Settings';
 
     // the search and the choice "Show only differences" of the comparison
     let text = '';
@@ -209,25 +214,65 @@
         if (!Array.isArray(list?.entries)) {
             return NOT_SHOWN;
         }
-        const lines = list.entries
-            .toSorted((one, other) =>
-                String(one.start).localeCompare(String(other.start), undefined, { numeric: true }),
-            )
-            .map((entry) =>
-                [
-                    `${entry.start} – ${entry.end}`,
-                    ...[entry.description, entry.source].filter(Boolean),
-                ].join(' · '),
-            );
+        const lines = entryLines(list.entries).map(([range, note]) =>
+            note ? `${range} ${note}` : range,
+        );
         if (list.total > list.entries.length) {
             lines.push(`Only ${list.entries.length} of ${list.total} entries could be read.`);
         }
-        return lines.length ? lines.join('\n') : NO_ENTRIES;
+        // an empty line between entries: an entry and its description belong together
+        return lines.length ? lines.join('\n\n') : NO_ENTRIES;
+    }
+
+    /**
+     * The entries of a Login IP Allowlist, sorted by start address: each as its range with where
+     * it applies ("1.0.0.0 – 1.0.0.255 (GUI)"), and the description someone gave it.
+     *
+     * @param {object[]} entries the entries as read
+     * @returns {string[][]} per entry, its range and its description (may be empty)
+     */
+    function entryLines(entries) {
+        return entries
+            .toSorted((one, other) =>
+                String(one.start).localeCompare(String(other.start), undefined, { numeric: true }),
+            )
+            .map((entry) => {
+                const source = String(entry.source ?? '').trim();
+                const where = SOURCES[source.toLowerCase()] ?? source;
+                return [
+                    `${entry.start} – ${entry.end}${where ? ` (${where})` : ''}`,
+                    String(entry.description ?? '').trim(),
+                ];
+            });
+    }
+
+    /**
+     * Fills the cell of the Login IP Allowlist: each entry on its own line, its description in
+     * grey.
+     *
+     * @param {HTMLElement} value the cell
+     * @param {object} [held] what was read in the business unit
+     */
+    function fillEntries(value, held) {
+        value.replaceChildren();
+        for (const [index, [range, note]] of entryLines(held.allowlist.entries).entries()) {
+            if (index) {
+                value.append('\n\n');
+            }
+            value.append(range);
+            if (note) {
+                value.append(' ', make('span', 'note-text', note));
+            }
+        }
+        const { total, entries } = held.allowlist;
+        if (total > entries.length) {
+            value.append('\n\n', `Only ${entries.length} of ${total} entries could be read.`);
+        }
     }
 
     /**
      * The comparison, as one line per setting, grouped by section, in the order the pages show
-     * them, and the Login IP Allowlist after them.
+     * them, and the Login IP Allowlist right under the setting that says which list is used.
      *
      * @param {object} result the comparison kept
      * @returns {object[]} the lines
@@ -248,26 +293,56 @@
                 }
             }
         }
+        // only for comparisons read since the extension reads the Login IP Allowlist too
+        const held = result.units.map((unit) => result.results[unit.mid]);
+        const hasAllowlist = held.some(
+            (item) => item?.allowlist || item?.allowlistError || item?.allowlistSkipped,
+        );
+        const allowlistIn = (section) =>
+            lineOf(
+                section,
+                ALLOWLIST,
+                held.map((item) => allowlistOf(item)),
+            );
+        let isPlaced = !hasAllowlist;
         const lines = [];
         for (const [sectionId, section] of sections) {
             for (const [key, label] of section.rows) {
                 const cells = result.units.map((unit) => {
-                    const found = result.results[unit.mid]?.sections
-                        ?.find((item) => item.id === sectionId)
+                    const item = result.results[unit.mid];
+                    const found = item?.sections
+                        ?.find((part) => part.id === sectionId)
                         ?.rows.find((row) => row.key === key);
-                    return found ? found.value : NOT_SHOWN;
+                    if (found) {
+                        return found.value;
+                    }
+                    // a business unit whose Account Settings could not be read says why
+                    return sectionId.startsWith(ACCOUNT_PREFIX) && item?.accountError
+                        ? item.accountError
+                        : NOT_SHOWN;
                 });
                 lines.push(lineOf(section.title, label, cells));
+                // the list right under the setting that says which list a business unit uses
+                if (key !== SOURCE_KEY || isPlaced) {
+                    continue;
+                }
+
+                lines.push(allowlistIn(section.title));
+                isPlaced = true;
             }
         }
-        // only for comparisons read since the extension reads the Login IP Allowlist too
-        const held = result.units.map((unit) => result.results[unit.mid]);
-        if (held.some((item) => item?.allowlist || item?.allowlistError)) {
+        // where no business unit shows that setting, the list comes after all settings
+        if (!isPlaced) {
+            lines.push(allowlistIn(ALLOWLIST));
+        }
+        // where no business unit's Account Settings could be read, one line says why
+        const isAccountRead = sections.keys().some((id) => id.startsWith(ACCOUNT_PREFIX));
+        if (!isAccountRead && held.some((item) => item?.accountError)) {
             lines.push(
                 lineOf(
-                    ALLOWLIST,
-                    ENTRIES,
-                    held.map((item) => allowlistOf(item)),
+                    ACCOUNT_SETTINGS,
+                    ACCOUNT_SETTINGS,
+                    held.map((item) => item?.accountError ?? NOT_SHOWN),
                 ),
             );
         }
@@ -329,7 +404,7 @@
                 ...result.units.map((unit, index) => ({
                     title: `${unit.mid}\n${unit.name}`,
                     // the entries of the Login IP Allowlist on one line
-                    value: (item) => item.cells[index].replaceAll('\n', '; '),
+                    value: (item) => item.cells[index].replaceAll(/\n+/gu, '; '),
                 })),
             ],
             shown,
@@ -383,8 +458,18 @@
             }
             const row = make('tr');
             row.append(make('td', 'name', item.label));
-            for (const cell of item.cells) {
+            const isEntries = item.label === ALLOWLIST;
+            for (const [index, cell] of item.cells.entries()) {
                 const value = make('td', undefined, cell);
+                const held = result.results[result.units[index].mid];
+                if (
+                    isEntries &&
+                    cell !== ENTERPRISE_LIST &&
+                    !held?.allowlistError &&
+                    held?.allowlist?.entries?.length
+                ) {
+                    fillEntries(value, held);
+                }
                 if (GREY.has(cell)) {
                     value.classList.add(`${NAME}-not-sent`);
                 }
@@ -407,7 +492,7 @@
     }
 
     /**
-     * Shows the comparison kept in this tab in the panel "Business Rules and Security"; why it
+     * Shows the comparison kept in this tab in the panel "Business Rules & Settings"; why it
      * could not be kept, or the start of a run when there is none.
      */
     function show() {
@@ -453,8 +538,7 @@
         download.title = 'Saves the comparison on show as a CSV file';
         const again = make('button', 'compare', 'Read again');
         again.type = 'button';
-        again.title =
-            'Reads the business rules and the Security Settings of all business units anew';
+        again.title = 'Reads the business rules and the settings of all business units anew';
         again.addEventListener('click', () => prepare());
         bar.append(search, only, download, again);
         const count = make('p', 'count');
@@ -526,7 +610,7 @@
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
     globalThis.sfmcUxToolsSecuritySettingsAll = api;
 
-    // the button on the Security Settings page opens the panel on the tab of the Security Settings:
+    // the button on a page of the settings opens the panel on the tab of the settings:
     // the run starts on its Start
     window.addEventListener('message', (event) => {
         if (event.origin === MEMBERS && event.data?.type === COMPARE) {

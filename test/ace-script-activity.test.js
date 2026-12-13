@@ -631,8 +631,11 @@ test('the manifest runs the editor scripts on Automation Studio as on Content Bu
             entry.include_globs?.includes('https://content-builder.*') &&
             entry.js.some((file) => file.startsWith('editor-')),
     );
+    // Automation Studio's entries for the editor; the schedule line of its list has its own
     const automationStudio = manifest.content_scripts.filter(
-        (entry) => JSON.stringify(entry.matches) === JSON.stringify(matches),
+        (entry) =>
+            JSON.stringify(entry.matches) === JSON.stringify(matches) &&
+            entry.js.some((file) => file.startsWith('editor-')),
     );
     assert.equal(contentBuilder.length, 2);
     assert.equal(automationStudio.length, 2);

@@ -17,6 +17,14 @@
     - **Kept only in this browser tab,** until it is closed. Closing the panel keeps both comparisons; opening it again shows them without a new run.
     - The extension runs one more script on Marketing Cloud's own Security Settings, Login IP Allowlist and Account Settings pages and in a hidden frame of the Marketing Cloud page. It needs no new permission.
 
+- **Automation Studio: how often an automation runs, and when next.** Automation Studio's list only says when each automation ran last. Under the description of every scheduled automation it now also says how often it runs and when it runs next, for example **Every hour · next Dec 14, 2026 12:30 AM**.
+    - **Paused schedules** start with **Paused** and show no next run. Schedules that run only once say **Once** and the date and time. Automations without a schedule get no line.
+    - **The next run is Marketing Cloud's own:** the time Marketing Cloud itself has planned, not a calculation of the extension.
+    - **Times are in your Marketing Cloud time zone,** the same as the column **Last Run**, also when the schedule was set up in another time zone. Days of the week follow your time zone too.
+    - **Point at the line** to read Marketing Cloud's own sentence about the schedule, its rule and its time zone.
+    - **Read only:** it reads each automation the list shows once, and again after you opened an automation and came back. It changes nothing.
+    - The extension runs three more scripts in Automation Studio. It needs no new permission.
+
 ### Changed
 
 - **One panel for business rules and settings:** the user menu entry **Business Rules** is now called **Business Rules & Settings**, and so is its panel. It has three tabs: **This business unit**, **Business rules of all business units** (before: **All business units**) and **Settings of all business units**.

@@ -1,0 +1,22 @@
+/*
+ * SFMC UX Tools — the schedule line under an automation's description in Automation Studio's
+ * list. Every rule starts with a class of the script, so that nothing of Marketing Cloud is
+ * restyled.
+ */
+.sfmc-ux-tools-automation-schedule {
+    display: flex;
+    align-items: flex-start;
+    margin-top: 2px;
+    color: #444;
+    font-size: 12px;
+    line-height: 1.4;
+    cursor: help;
+}
+.sfmc-ux-tools-automation-schedule-icon {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    margin: 2px 4px 0 0;
+    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon.svg') center / contain
+        no-repeat;
+}

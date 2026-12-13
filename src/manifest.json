@@ -129,6 +129,17 @@
             "run_at": "document_start"
         },
         {
+            "matches": ["https://*.marketingcloudapps.com/AutomationStudioFuel3/*"],
+            "js": [
+                "automation-schedule-zones.js",
+                "automation-schedule-rule.js",
+                "automation-schedule.js"
+            ],
+            "css": ["automation-schedule.css"],
+            "all_frames": true,
+            "run_at": "document_idle"
+        },
+        {
             "matches": [
                 "https://*.marketingcloudapps.com/AutomationStudioFuel3/*",
                 "https://*.marketingcloudapps.com/contactsmeta/*",

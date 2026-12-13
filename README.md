@@ -55,6 +55,7 @@ Every section below starts with the platforms it works on: [![Engagement](images
 - **Automation Studio, script activity**: its code editor gets everything Content Builder's editor gets, unless a section says otherwise.
 - **Automation Studio, SQL query activity**: theme, tidying up and [mistakes underlined](#mistakes-are-underlined) while you type. There are no suggestions or explanations for SQL.
 - **Automation Studio**: new automations and the dialogs that create an activity, for [readable keys](#readable-keys).
+- **Automation Studio**: the list of automations, for [how often each one runs and when next](#automation-studio-how-often-an-automation-runs-and-when-next).
 - **Contact Builder and Email Studio**: the dialogs that create a data extension, for readable keys.
 - **Email Studio**: the dialog that copies a data extension or a list, for readable keys and for [the folder of the original](#copy-a-data-extension-into-the-folder-it-came-from).
 - **Contact Builder**: the **Records** tab of a data extension, for the [search on every field](#search-the-records-of-a-data-extension-on-every-field).
@@ -371,6 +372,25 @@ In Automation Studio you name a new automation in the small field at the top lef
 - **With the extension:** a click anywhere else keeps the name you typed, as if you had clicked **Done** first.
 - **Cancel** still drops what you typed.
 - **Always on.** This fix has no switch.
+
+### Automation Studio: how often an automation runs, and when next
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+Automation Studio's list says when each automation ran last. How often it runs and when it runs next is only shown on each automation's own page.
+
+- **One more line per automation:** under the description of every scheduled automation, the list now says how often it runs and when it runs next, for example **Every hour · next Dec 14, 2026 12:30 AM** or **Every 2 weeks on Mon, Thu at 3:00 PM · next Dec 14, 2026 3:00 PM**.
+- **Paused schedules** start with **Paused** and show no next run, for example **Paused · Daily at 6:15 AM**.
+- **Schedules that run only once** say **Once** and the date and time.
+- **Automations without a schedule** get no line.
+- **The next run is Marketing Cloud's own:** it is the time Marketing Cloud itself has planned, not a calculation of the extension.
+- **Times are in your Marketing Cloud time zone,** the same as the column **Last Run** beside it, also when the schedule was set up in another time zone.
+- **Days of the week follow your time zone too:** a schedule set to Monday 11:00 PM in New York reads **Weekly on Tue at 5:00 AM** for a user in Berlin. A day of the month is named as the schedule has it, with a note when your calendar is a day off at that time.
+- **Point at the line** to read Marketing Cloud's own sentence about the schedule, the schedule's rule, its time zone and the time zone the times are shown in.
+- **Stays when the list changes:** sorting, searching, filtering and paging keep the lines.
+- **If a schedule is of a kind the extension does not know,** the line shows Marketing Cloud's own sentence instead of a guess.
+- **Read only:** it reads each automation the list shows once, and again after you opened an automation and came back, the same way the automation's own page does. It changes nothing.
+- **Always on.** This line has no switch.
 
 ### Fixed: no saved logins in a new user
 

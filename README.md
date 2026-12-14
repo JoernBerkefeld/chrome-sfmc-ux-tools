@@ -400,21 +400,31 @@ Automation Studio's list says when each automation ran last. How often it runs a
 Automation Studio shows the schedule of one automation at a time. There is no place to see what runs when across all automations.
 
 - **A new button Calendar** next to **New Automation** opens a calendar over the page.
-- **Every planned run is shown like a meeting,** for all automations of the business unit you are in that have an active schedule.
+- **Every run is shown like a meeting,** for all automations of the business unit you are in that have a schedule.
+- **Before now you see what really happened,** after now what is planned. On today a red line marks now.
 - **Three views:** **Day**, **Week** and **Month**. The arrows move one day, week or month, **Today** jumps back, and the date field jumps to any date.
 - **Day and week** show each run at its time of day. Automations that run at the same time stand side by side.
 - **Automations that run so often that their runs would touch** (for example every 15 minutes) are one tall striped block that says how often and how many times, for example **Import orders · Every 15 minutes (96×)**. The stripes say: many runs, not one long one.
-- **A block marks when a run starts, not how long it takes.**
+- **A run that happened is as long as it really took,** at least one line of text so that it can be read. Point at it to read its start, its end and how long it took.
+- **A run that is still to come is as long as the automation took on average so far.** Its hover says the average and over how many runs. An automation that never ran gets one line.
+- **What differs from the plan is said:**
+    - **Started late:** the hover says **Planned for 6:15 AM, started 6:22 AM** when the run started in another minute than planned.
+    - **Started by hand:** the hover says so when a run was not started by the schedule.
+    - **Did not complete:** the run has a red border and shows the status Marketing Cloud gives it, for example **Error**.
+    - **No run found:** a run that today's schedule expected but that is not there is a dashed outline. The schedule of earlier days cannot be read, so this only shows after the first run of that automation the calendar has read.
+- **Paused automations** show their real runs before now and nothing after now.
 - **Month** shows one line per automation and day, with the time or the number of runs. Click a day's number to see that day.
 - **Every automation has its own colour,** always the same one, in every view and for every user. The colour is calculated from the automation, nothing is stored.
 - **⚠ marks automations that run more often than once an hour.** They can use up the automation runs of the account quickly. There can be good reasons for such a schedule; the sign only asks you to check. They are also listed below the calendar.
 - **Click a run** to open that automation in Automation Studio.
-- **Point at a run** to read its schedule, rule and time zone.
+- **Point at a planned run** to read how often the automation runs and when next.
 - **Times are in your Marketing Cloud time zone. Dates and times are written the way your Marketing Cloud user is set up:** **14 Dec 2026, 14:30** for English (United Kingdom), **14.12.2026, 14:30** for German, **Dec 14, 2026, 2:30 PM** for English (United States). Clock changes are respected: a daily run stays at its time of day, an hourly one keeps its distance.
 - **Runs are calculated from each schedule's rule,** including its end date or number of runs. Months without a day 31 have no run on "day 31".
-- **Not drawn, but named below the calendar:** paused schedules, schedules of a kind the extension does not know, and automations that could not be read. Nothing is guessed.
-- **Future and past dates show planned runs only.** Whether a run really happened and how long it took is not shown yet.
-- **Read only:** opening the calendar reads the list of automations and each scheduled automation once. **Read again** reads them anew. It changes nothing.
+- **Named below the calendar:** paused schedules, schedules of a kind the extension does not know, and automations that could not be read. Nothing is guessed.
+- **The month view shows the plan for automations that run more often than once an hour,** also before now, because their real runs would be thousands. The day and the week view show their real runs.
+- **How far back Marketing Cloud keeps runs is not known.** Days before that stay empty.
+- **Only automations with a schedule are shown.** Runs of automations without one, for example file drops, are not in the calendar.
+- **Read only:** opening the calendar reads the list of automations and each scheduled automation once. The runs that happened are read for the days you look at, once per day; today is read again each time you open the calendar. **Read again** reads everything anew. It changes nothing.
 - **Only inside Marketing Cloud:** the button does not appear when Automation Studio is opened in a tab of its own.
 - **Always on.** This line has no switch.
 

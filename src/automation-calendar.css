@@ -270,3 +270,25 @@
         hsl(var(--sfmc-ux-tools-calendar-hue) 75% 82%) 8px
     );
 }
+
+/* the line between what happened and what is planned, on the day it is */
+.sfmc-ux-tools-calendar-now {
+    position: absolute;
+    right: 0;
+    left: 0;
+    z-index: 1;
+    height: 0;
+    border-top: 2px solid #c23934;
+    pointer-events: auto;
+}
+/* a run the schedule of today expected but that is not there: an outline without a filling */
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-missing {
+    border: 1px dashed hsl(var(--sfmc-ux-tools-calendar-hue) 65% 40%);
+    background: #fff;
+}
+/* a run that did not complete */
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-failed {
+    border-color: #c23934;
+    border-left-color: #c23934;
+    color: #8e030f;
+}

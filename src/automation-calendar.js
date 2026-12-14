@@ -10,8 +10,14 @@
  * the list of automations and each scheduled automation, once per opening of the page unless
  * "Read again" is clicked. It reads only.
  *
- * The runs are the ones each schedule's rule plans (automation-schedule-rule.js). A schedule whose
- * rule or time zone is not understood is not drawn but named below the calendar.
+ * The runs after now are the ones each schedule's rule plans (automation-schedule-rule.js), each
+ * as long as the automation took on average so far. A schedule whose rule or time zone is not
+ * understood is not drawn but named below the calendar.
+ *
+ * The runs before now are the ones that happened, with their real start and end: read for the
+ * days a view shows, once per day and opening. What differs from the plan is said: a run that
+ * started in another minute than planned, a run that was started by hand, a run that did not
+ * complete, and a run the schedule of today expects but that is not there.
  */
 (() => {
     'use strict';
@@ -39,7 +45,12 @@
     const OFTEN_MARK = '⚠ ';
     const OFTEN_NOTE =
         'Runs more often than once an hour. That can use up the automation runs of the account quickly.';
+    // the status of a run that went through, as Marketing Cloud names it
+    const COMPLETE = 'Complete';
+    const OPEN_IT = 'Click to open the automation.';
     const DAY = 86_400_000;
+    const MINUTE = 60_000;
+    const SECOND = 1000;
     const HOURS_OF_DAY = 24;
     const MINUTES_OF_HOUR = 60;
     const SECONDS_OF_MINUTE = 60;
@@ -86,6 +97,19 @@
     let shown;
     // counts the readings, so that a late answer of an earlier one is dropped
     let reading = 0;
+    // the runs that happened: per automation its runs by their id
+    let past = new Map();
+    // the days whose runs were read, each with the moment that was: up to it the day shows what
+    // happened, after it what is planned
+    let readDays = new Map();
+    // the days whose runs are being read
+    let askedDays = new Set();
+    // the names of the automations whose runs could not be read
+    let unreadRuns = new Set();
+    // the automations and days whose runs could not be read, as "id day"
+    let failedRuns = new Set();
+    // per automation what its runs say for all days: worked out once after each reading
+    let facts = new Map();
 
     /**
      * Creates an element of the calendar.
@@ -335,19 +359,247 @@
             }
             const line = rules.describe(automation, context);
             const rule = rules.parse(schedule.iCalRecur);
-            const isOften = rules.isSubHourly(rule);
+            const often = rules.isSubHourly(rule);
             found.push({
                 automation,
                 times,
                 // the name as the runs show it
-                label: (isOften ? OFTEN_MARK : '') + automation.name,
+                label: (often ? OFTEN_MARK : '') + automation.name,
                 words: rules.cadence(rule),
                 hover: [
                     automation.name,
-                    ...(isOften ? [OFTEN_MARK + OFTEN_NOTE] : []),
+                    ...(often ? [OFTEN_MARK + OFTEN_NOTE] : []),
                     line.text,
-                    'Click to open the automation.',
+                    ...(automation.average
+                        ? [
+                              `Takes about ${lasted(automation.average)} (average of ${automation.runCount} ${automation.runCount === 1 ? 'run' : 'runs'}).`,
+                          ]
+                        : []),
+                    OPEN_IT,
                 ].join('\n'),
+            });
+        }
+        return found;
+    }
+
+    /**
+     * Writes how long something took.
+     *
+     * @param {number} time the time it took, in milliseconds
+     * @returns {string} for example "40 s", "12 min" or "1 h 5 min"
+     */
+    function lasted(time) {
+        const seconds = Math.round(time / SECOND);
+        if (seconds < SECONDS_OF_MINUTE) {
+            return `${seconds} s`;
+        }
+        const minutes = Math.round(seconds / SECONDS_OF_MINUTE);
+        return minutes < MINUTES_OF_HOUR
+            ? `${minutes} min`
+            : `${Math.floor(minutes / MINUTES_OF_HOUR)} h ${minutes % MINUTES_OF_HOUR} min`.replace(
+                  ' 0 min',
+                  '',
+              );
+    }
+
+    /**
+     * Writes a time of day in the zone and the way the times are shown in.
+     *
+     * @param {number} time the point in time
+     * @returns {string} for example "6:15 AM"
+     */
+    const clock = (time) => zones.timeOfDay(time, shown.zone, shown.locale);
+
+    /**
+     * The moment up to which a day shows what happened; after it, it shows what is planned.
+     *
+     * @param {number} day the day
+     * @returns {number} the point in time; the begin of a day that is still to come
+     */
+    function edgeOf(day) {
+        const from = startOf(day);
+        const to = startOf(day + 1);
+        return Math.max(from, Math.min(to, readDays.get(day)?.at ?? Date.now()));
+    }
+
+    /**
+     * What a run that happened says in its mouse-over, and how it differs from the plan.
+     *
+     * @param {{start: number, end?: number, planned?: number, status?: string, once: boolean}} run the run
+     * @returns {{lines: string[], isFailed: boolean, isByHand: boolean, isLate: boolean}} the lines, whether it did not complete, whether it was started by hand, and whether it started in another minute than planned
+     */
+    function told(run) {
+        const lines = [
+            run.end
+                ? `Ran ${clock(run.start)} – ${clock(run.end)} (${lasted(run.end - run.start)})`
+                : `Started ${clock(run.start)}, no end yet`,
+        ];
+        const isFailed = Boolean(run.end && run.status !== COMPLETE);
+        if (isFailed) {
+            lines.push(`Status: ${run.status}`);
+        }
+        const isByHand = wasByHand(run);
+        const isLate =
+            !isByHand && Math.floor(run.planned / MINUTE) < Math.floor(run.start / MINUTE);
+        if (isByHand) {
+            lines.push('Started by hand, not by the schedule.');
+        } else if (isLate) {
+            lines.push(`Planned for ${clock(run.planned)}, started ${clock(run.start)}.`);
+        }
+        return { lines, isFailed, isByHand, isLate };
+    }
+
+    /**
+     * Whether a run was started by hand. Seen live: such a run names the next planned run as its
+     * planned moment, which is after its start; a run the schedule started names its own.
+     *
+     * @param {{start: number, planned?: number, once: boolean}} run the run
+     * @returns {boolean} whether it was
+     */
+    const wasByHand = (run) => run.once || run.planned > run.start;
+
+    /**
+     * Whether the runs that happened are known for an automation on a day. In the month view the
+     * runs of an automation that runs more often than once an hour are not read: they would be
+     * thousands. Its days show the plan there, and what happened in the day and the week view.
+     *
+     * @param {object} automation the automation
+     * @param {number} day the day
+     * @returns {boolean} whether they are
+     */
+    function isKnown(automation, day) {
+        const read = readDays.get(day);
+        return Boolean(
+            read &&
+            (read.isFull || !isOften(automation)) &&
+            !failedRuns.has(`${automation.id} ${day}`),
+        );
+    }
+
+    /**
+     * What the runs of an automation that were read say for all days.
+     *
+     * @param {string} id the automation
+     * @returns {{happened: object[], first: number, kept: Set.<number>}} its runs, the start of the earliest one, and the minutes the runs the schedule started were planned for
+     */
+    function factsOf(id) {
+        if (!facts.has(id)) {
+            const happened = [...(past.get(id)?.values() ?? [])];
+            let first = Infinity;
+            const kept = new Set();
+            for (const run of happened) {
+                first = Math.min(first, run.start);
+                // a run started by hand names the next planned run: it does not stand for it
+                if (!wasByHand(run)) {
+                    kept.add(Math.floor(run.planned / MINUTE));
+                }
+            }
+            facts.set(id, { happened, first, kept });
+        }
+        return facts.get(id);
+    }
+
+    /**
+     * Whether an automation runs more often than once an hour.
+     *
+     * @param {object} automation the automation
+     * @returns {boolean} whether it does
+     */
+    const isOften = (automation) =>
+        Boolean(rules.isSubHourly(rules.parse(automation.scheduleObject.iCalRecur)));
+
+    /**
+     * What one day shows: per automation the runs that happened up to the day's edge, the runs
+     * the schedule of today expected in that time but that are not there, and the runs planned
+     * after the edge.
+     *
+     * @param {{automation: object, times: number[], label: string, words: string, hover: string}[]} plans the automations with an active schedule and their planned runs in the view
+     * @param {number} day the day
+     * @returns {{automation: object, label: string, words: string, runs: {kind: string, time: number, end: number, hover: string, isFailed?: boolean}[]}[]} the automations that have something on the day
+     */
+    function onDay(plans, day) {
+        const from = startOf(day);
+        const to = startOf(day + 1);
+        const found = [];
+        const byId = new Map(plans.map((plan) => [plan.automation.id, plan]));
+        for (const automation of data.automations) {
+            const plan = byId.get(automation.id);
+            const isRead = isKnown(automation, day);
+            // a day of the month view shows the plan of an automation that runs often, also
+            // before now; a day whose runs could not be read stays empty before now
+            const isPlanOnly =
+                readDays.has(day) && !isRead && !failedRuns.has(`${automation.id} ${day}`);
+            const edge = isPlanOnly ? from : edgeOf(day);
+            const head = [
+                automation.name,
+                ...(isOften(automation) ? [OFTEN_MARK + OFTEN_NOTE] : []),
+            ];
+            const { happened, first, kept } = factsOf(automation.id);
+            const runs = [];
+            if (isRead) {
+                for (const run of happened) {
+                    if (!(run.start >= from && run.start < edge)) {
+                        continue;
+                    }
+
+                    const { lines, isFailed, isByHand, isLate } = told(run);
+                    runs.push({
+                        kind: 'real',
+                        time: run.start,
+                        end: run.end ?? edge,
+                        status: isFailed ? run.status : undefined,
+                        isFailed,
+                        isByHand,
+                        isLate,
+                        hover: [...head, ...lines, OPEN_IT].join('\n'),
+                    });
+                }
+            }
+            // how long Marketing Cloud keeps runs is not known, and a schedule of earlier days
+            // cannot be seen: a run is only missed after the first run that was read. A run
+            // planned in the last minute may not have started yet: seen live, a run starts up
+            // to half a minute after the moment it is planned for
+            const due = edge - MINUTE;
+            const times = plan?.times ?? [];
+            for (const time of times) {
+                if (time < from || time >= to) {
+                    continue;
+                }
+                if (time >= edge) {
+                    runs.push({
+                        kind: 'plan',
+                        time,
+                        end: time + (automation.average ?? 0),
+                        hover: plan.hover,
+                    });
+                } else if (
+                    isRead &&
+                    time > first &&
+                    time < due &&
+                    !kept.has(Math.floor(time / MINUTE))
+                ) {
+                    runs.push({
+                        kind: 'missing',
+                        time,
+                        end: time,
+                        hover: [
+                            ...head,
+                            `Expected at ${clock(time)} by the schedule of today, but no run was found.`,
+                            OPEN_IT,
+                        ].join('\n'),
+                    });
+                }
+            }
+            if (!runs.length) {
+                continue;
+            }
+
+            runs.sort((a, b) => a.time - b.time);
+            found.push({
+                automation,
+                label: plan?.label ?? automation.name,
+                words: plan?.words,
+                runs,
             });
         }
         return found;
@@ -366,28 +618,50 @@
     }
 
     /**
-     * The blocks of one day: each run one line high. Runs of one automation that follow each
-     * other so closely that their blocks would touch are one block from the first to the last,
-     * which is drawn striped: it stands for many runs, not for one long one.
+     * The blocks of one day: each run as long as it took, at least one line high. Runs of one
+     * automation and one kind that follow each other so closely that their blocks would touch
+     * are one block from the first to the last, which is drawn striped: it stands for many runs,
+     * not for one long one.
      *
-     * @param {{automation: object, times: number[], label: string, words: string, hover: string}[]} plans the automations with their runs of the day
+     * @param {{automation: object, label: string, words: string, runs: object[]}[]} shows the automations with what they have on the day
      * @param {number} to the moment the day ends
-     * @returns {{automation: object, label: string, start: number, top: number, end: number, count: number, words: string, hover: string, lane: number}[]} the blocks, in order, each with its first run, the moments it is drawn from and to, how many runs it stands for, and the lane it is drawn in
+     * @returns {{automation: object, label: string, kind: string, start: number, top: number, end: number, until: number, count: number, failed: number, words: string, hover: string, status?: string, lane: number}[]} the blocks, in order, each with its first run, the moments it is drawn from and to, the moment its last run ended, how many runs it stands for and how many of them did not complete, and the lane it is drawn in
      */
-    function blocksOf(plans, to) {
+    function blocksOf(shows, to) {
         const blocks = [];
-        for (const { automation, times, label, words, hover } of plans) {
-            let open;
-            for (const time of times) {
+        for (const { automation, label, words, runs } of shows) {
+            const open = {};
+            for (const run of runs) {
                 // a run late in the evening is drawn a line above the end of the day
-                const top = Math.min(time, to - BLOCK);
-                if (open && top <= open.end) {
-                    open.end = top + BLOCK;
-                    open.count++;
+                const top = Math.min(run.time, to - BLOCK);
+                const end = Math.min(to, Math.max(top + BLOCK, run.end));
+                const last = open[run.kind];
+                if (last && top <= last.end) {
+                    last.end = Math.max(last.end, end);
+                    last.until = Math.max(last.until, run.end);
+                    last.count++;
+                    last.failed += run.isFailed ? 1 : 0;
+                    last.late += run.isLate ? 1 : 0;
+                    last.byHand += run.isByHand ? 1 : 0;
                     continue;
                 }
-                open = { automation, label, start: time, top, end: top + BLOCK, count: 1 };
-                blocks.push(Object.assign(open, { words, hover }));
+                open[run.kind] = {
+                    automation,
+                    label,
+                    words,
+                    kind: run.kind,
+                    start: run.time,
+                    top,
+                    end,
+                    until: run.end,
+                    count: 1,
+                    failed: run.isFailed ? 1 : 0,
+                    late: run.isLate ? 1 : 0,
+                    byHand: run.isByHand ? 1 : 0,
+                    hover: run.hover,
+                    status: run.status,
+                };
+                blocks.push(open[run.kind]);
             }
         }
         blocks.sort((a, b) => a.top - b.top || a.automation.name.localeCompare(b.automation.name));
@@ -399,6 +673,41 @@
             lanes[block.lane] = block.end;
         }
         return blocks;
+    }
+
+    /**
+     * What a block says, and its mouse-over.
+     *
+     * @param {object} block the block
+     * @returns {{text: string, hover: string}} the two
+     */
+    function blockText(block) {
+        const { automation, label, kind, start, count, failed, late, byHand: hand } = block;
+        const { words } = block;
+        if (count === 1) {
+            const text = `${clock(start)} ${label}`;
+            if (kind === 'missing') {
+                return { text: `${text} · no run found`, hover: block.hover };
+            }
+            return { text: block.status ? `${text} · ${block.status}` : text, hover: block.hover };
+        }
+        if (kind === 'plan') {
+            return { text: `${label} · ${words} (${count}×)`, hover: block.hover };
+        }
+        const what = kind === 'missing' ? 'no run found' : 'runs';
+        return {
+            text: `${label} · ${count} ${what}`,
+            hover: [
+                automation.name,
+                kind === 'missing'
+                    ? `${count} runs expected from ${clock(start)} by the schedule of today, but none was found.`
+                    : `${count} runs from ${clock(start)} to ${clock(block.until)}`,
+                ...(failed ? [`${failed} did not complete.`] : []),
+                ...(late ? [`${late} started in another minute than planned.`] : []),
+                ...(hand ? [`${hand} started by hand, not by the schedule.`] : []),
+                OPEN_IT,
+            ].join('\n'),
+        };
     }
 
     /**
@@ -437,26 +746,22 @@
             const from = startOf(day);
             const to = startOf(day + 1);
             const column = make('div', 'column');
-            const onDay = plans
-                .map((plan) => ({
-                    ...plan,
-                    times: plan.times.filter((time) => time >= from && time < to),
-                }))
-                .filter(({ times }) => times.length);
-            const blocks = blocksOf(onDay, to);
+            const blocks = blocksOf(onDay(plans, day), to);
             const lanes = Math.max(0, ...blocks.map(({ lane }) => lane)) + 1;
+            const edge = edgeOf(day);
+            if (edge > from && edge < to) {
+                const now = make('span', 'now');
+                now.title = 'Above this line: the runs as they happened. Below it: the plan.';
+                now.style.top = `${place(edge)}%`;
+                column.append(now);
+            }
             for (const block of blocks) {
-                const { automation, start, end, count } = block;
-                const time = zones.timeOfDay(start, shown.zone, shown.locale);
-                const item = runButton(
-                    'block',
-                    count === 1
-                        ? `${time} ${block.label}`
-                        : `${block.label} · ${block.words} (${count}×)`,
-                    block.hover,
-                    automation,
-                );
+                const { automation, end, count } = block;
+                const { text, hover } = blockText(block);
+                const item = runButton('block', text, hover, automation);
                 item.classList.toggle(`${NAME}-is-many`, count > 1);
+                item.classList.toggle(`${NAME}-is-missing`, block.kind === 'missing');
+                item.classList.toggle(`${NAME}-is-failed`, block.failed > 0);
                 // by what the clocks show, so that a day with a clock change keeps its hour lines
                 const top = place(block.top);
                 item.style.top = `${top}%`;
@@ -479,6 +784,48 @@
     }
 
     /**
+     * What a line of the month view says, and its mouse-over.
+     *
+     * @param {{automation: object, label: string, runs: object[], isMissing?: boolean}} line the runs of one automation on one day: those that happened and are planned, or those that are missing
+     * @returns {{text: string, hover: string, failed: number}} the two, and how many runs did not complete
+     */
+    function chipText({ automation, label, runs, isMissing }) {
+        const [first] = runs;
+        const count = runs.length;
+        const failed = runs.filter(({ isFailed }) => isFailed).length;
+        if (count === 1) {
+            const text = `${clock(first.time)} ${label}`;
+            const tail = isMissing ? 'no run found' : first.status;
+            return { text: tail ? `${text} · ${tail}` : text, hover: first.hover, failed };
+        }
+        if (isMissing) {
+            return {
+                text: `${count}× ${label} · no run found`,
+                hover: [
+                    automation.name,
+                    `${count} runs expected by the schedule of today, but none was found.`,
+                    OPEN_IT,
+                ].join('\n'),
+                failed,
+            };
+        }
+        const real = runs.filter(({ kind }) => kind === 'real').length;
+        return {
+            text: `${count}× ${label}`,
+            // a day of runs that are all planned says what a planned run says
+            hover: real
+                ? [
+                      automation.name,
+                      `${real} ${real === 1 ? 'run' : 'runs'} happened${count > real ? `, ${count - real} more planned` : ''}.`,
+                      ...(failed ? [`${failed} did not complete.`] : []),
+                      OPEN_IT,
+                  ].join('\n')
+                : first.hover,
+            failed,
+        };
+    }
+
+    /**
      * Builds the month view: a cell per day, the runs as lines; several runs of one automation
      * on a day are one line that says how many.
      *
@@ -498,29 +845,28 @@
             cell.classList.toggle(`${NAME}-is-today`, day === today());
             const { day: number } = dateOf(day);
             cell.append(button('day-number', String(number), 'Shows this day', () => showDay(day)));
-            const from = startOf(day);
-            const to = startOf(day + 1);
             const lines = [];
-            for (const { automation, times, label, hover } of plans) {
-                const onDay = times.filter((time) => time >= from && time < to);
-                if (onDay.length) {
-                    lines.push({ automation, label, hover, start: onDay[0], count: onDay.length });
+            for (const { automation, label, runs } of onDay(plans, day)) {
+                const missing = runs.filter(({ kind }) => kind === 'missing');
+                const others = runs.filter(({ kind }) => kind !== 'missing');
+                if (others.length) {
+                    lines.push({ automation, label, runs: others });
+                }
+                if (missing.length) {
+                    lines.push({ automation, label, runs: missing, isMissing: true });
                 }
             }
             lines.sort(
-                (a, b) => a.start - b.start || a.automation.name.localeCompare(b.automation.name),
+                (a, b) =>
+                    a.runs[0].time - b.runs[0].time ||
+                    a.automation.name.localeCompare(b.automation.name),
             );
-            for (const { automation, label, hover, start, count } of lines) {
-                cell.append(
-                    runButton(
-                        'chip',
-                        count === 1
-                            ? `${zones.timeOfDay(start, shown.zone, shown.locale)} ${label}`
-                            : `${count}× ${label}`,
-                        hover,
-                        automation,
-                    ),
-                );
+            for (const line of lines) {
+                const { text, hover, failed } = chipText(line);
+                const chip = runButton('chip', text, hover, line.automation);
+                chip.classList.toggle(`${NAME}-is-missing`, Boolean(line.isMissing));
+                chip.classList.toggle(`${NAME}-is-failed`, failed > 0);
+                cell.append(chip);
             }
             grid.append(cell);
         }
@@ -553,11 +899,17 @@
             `${active} of ${data.total} automations have an active schedule that is drawn. Times are in ${shown.zoneLabel}.`,
             often.length &&
                 `${OFTEN_MARK}Run more often than once an hour (${often.length}): ${often.join(', ')}. They can use up the automation runs of the account quickly.`,
-            paused.length && `Paused, not drawn (${paused.length}): ${paused.join(', ')}`,
+            paused.length && `Paused, nothing planned (${paused.length}): ${paused.join(', ')}`,
             unclear.length &&
                 `Schedule or time zone not understood, not drawn (${unclear.length}): ${unclear.join(', ')}`,
             data.unread.length &&
                 `Could not be read (${data.unread.length}): ${data.unread.join(', ')}`,
+            'Before now, the calendar shows the runs as they happened, with their real length. After now, it shows the plan; a planned run is as long as the automation took on average so far.',
+            view === 'month' &&
+                often.length &&
+                'The month view shows the plan for automations that run more often than once an hour, also before now. The day and the week view show their real runs.',
+            unreadRuns.size &&
+                `Runs could not be read (${unreadRuns.size}): ${[...unreadRuns].toSorted((a, b) => a.localeCompare(b)).join(', ')}`,
         ];
         below.replaceChildren(...lines.filter(Boolean).map((line) => make('p', 'line', line)));
     }
@@ -583,6 +935,76 @@
             scroll.scrollTop = Math.max(0, top - HOUR_HEIGHT);
         }
         renderBelow();
+        readRuns();
+    }
+
+    /**
+     * Reads the runs that happened on the days of the view, for the days that were not read yet,
+     * and draws the view again with them.
+     */
+    async function readRuns() {
+        const { first, after } = span();
+        // the month view leaves out the automations that run more often than once an hour
+        const isFull = view !== 'month';
+        const automations = data.automations.filter((automation) => isFull || !isOften(automation));
+        const days = [];
+        for (let day = first; day < after; day++) {
+            const read = readDays.get(day);
+            // a day that was read while it was going on is read again: today when the calendar
+            // is opened again, and the day before once midnight has passed
+            const isOver = read?.at >= startOf(day + 1);
+            const isFresh = isOver || (day === today() && !read?.isStale);
+            const isRead = read && isFresh && (read.isFull || !isFull);
+            if (isRead || askedDays.has(day) || startOf(day) >= Date.now()) {
+                continue;
+            }
+
+            days.push(day);
+            askedDays.add(day);
+        }
+        if (!days.length) {
+            return;
+        }
+        const mine = reading;
+        const at = Date.now();
+        const until = Math.min(at, startOf(days.at(-1) + 1));
+        const found = await loader.history(
+            ask,
+            automations,
+            startOf(days[0]),
+            until,
+            (done, of) => {
+                if (mine === reading) {
+                    note.textContent = `Reading the runs that happened: ${done} of ${of} automations`;
+                }
+            },
+        );
+        if (mine !== reading) {
+            return;
+        }
+        for (const { id, name } of automations) {
+            const runs = found.get(id);
+            for (const day of days) {
+                failedRuns[runs ? 'delete' : 'add'](`${id} ${day}`);
+            }
+            if (!runs) {
+                unreadRuns.add(name);
+                continue;
+            }
+            unreadRuns.delete(name);
+            const known = past.get(id) ?? new Map();
+            past.set(id, known);
+            for (const run of runs) {
+                known.set(run.id, run);
+            }
+        }
+        facts = new Map();
+        for (const day of days) {
+            askedDays.delete(day);
+            readDays.set(day, { at, isFull });
+        }
+        note.textContent = '';
+        render();
     }
 
     /**
@@ -591,6 +1013,12 @@
     async function read() {
         const mine = ++reading;
         data = undefined;
+        past = new Map();
+        readDays = new Map();
+        askedDays = new Set();
+        unreadRuns = new Set();
+        failedRuns = new Set();
+        facts = new Map();
         body.replaceChildren();
         below.replaceChildren();
         note.textContent = 'Reading the automations of this business unit …';
@@ -701,6 +1129,11 @@
             dialog.showModal();
         }
         if (data) {
+            // today goes on: what happened since the calendar was last open is read again
+            const read = readDays.get(today());
+            if (read) {
+                read.isStale = true;
+            }
             render();
         } else {
             read();

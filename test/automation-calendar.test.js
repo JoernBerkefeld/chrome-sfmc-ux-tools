@@ -287,12 +287,32 @@ const ACCOUNT = {
  * What Marketing Cloud answers to a request of the scripts.
  *
  * @param {string} path what was asked, after the address of the API
- * @param {{entries: object[], automations: Object.<string, object>, user?: object}} account what the account holds
+ * @param {{entries: object[], automations: Object.<string, object>, user?: object, health?: Object.<string, object>, runs?: Object.<string, object[]>}} account what the account holds: also how long automations take, and their runs, newest first
  * @returns {object|undefined} the answer; nothing for a failure
  */
-function answer(path, { entries, automations, user = USER }) {
+function answer(path, { entries, automations, user = USER, health = {}, runs = {} }) {
     if (path.endsWith('/@me')) {
         return user;
+    }
+    if (path.startsWith('automations/automation/definition/health/')) {
+        return health[decodeURIComponent(path.split('/').at(-2))];
+    }
+    if (path.startsWith('automations/automation/instance/?')) {
+        const query = new URLSearchParams(path.slice(path.indexOf('?') + 1));
+        // an automation without runs answers with none; one set to null does not answer
+        const id = query.get('definition_id');
+        const all = Object.hasOwn(runs, id) ? runs[id] : [];
+        const found = all?.filter(
+            ({ startTime }) =>
+                startTime >= query.get('begin_date') && startTime < query.get('end_date'),
+        );
+        const skip = Number(query.get('$skip'));
+        return (
+            found && {
+                totalResults: found.length,
+                entry: found.slice(skip, skip + Number(query.get('$top'))),
+            }
+        );
     }
     if (path.startsWith('automations/automation/definition/?')) {
         const query = new URLSearchParams(path.slice(path.indexOf('?') + 1));
@@ -351,6 +371,8 @@ test('the loader reads the list page by page and only the scheduled automations'
         'scheduledTime',
         'scheduleObject',
     ]);
+    // no schedule here is active: how long they take is not asked
+    assert.ok(asked.every((path) => !path.includes('/health/')));
     assert.equal(result.automations[0].name, 'name 05');
     assert.equal(steps.at(-1), '25/25');
 });
@@ -365,9 +387,10 @@ test('the loader gives nothing when the list cannot be read', async () => {
  * The Marketing Cloud page with Automation Studio in it and the calendar's scripts running.
  *
  * @param {object} [account] what the account holds
+ * @param {string} [now] the moment it is, in UTC: before every run of the account
  * @returns {Promise.<object>} the page, what was asked, what was sent to Automation Studio, and helpers
  */
-async function shell(account = ACCOUNT) {
+async function shell(account = ACCOUNT, now = '2026-11-30T12:00:00Z') {
     const { window } = new JSDOM(
         `<!doctype html><body><iframe src="${APP}/AutomationStudioFuel3/"></iframe></body>`,
         { runScripts: 'outside-only', url: `${SHELL}/cloud/` },
@@ -380,6 +403,7 @@ async function shell(account = ACCOUNT) {
         };
     `);
     const { document } = window;
+    window.Date.now = () => Date.parse(now);
     const asked = [];
     const API = '/cloud/fuelapi/legacy/v1/beta/';
     window.fetch = async (address) => {
@@ -423,7 +447,10 @@ async function shell(account = ACCOUNT) {
         field.value = date;
         field.dispatchEvent(new window.Event('change'));
     };
-    return { window, document, asked, sent, say, find, texts, click, goTo, settle };
+    const setNow = (moment) => {
+        now = moment;
+    };
+    return { window, document, asked, sent, say, find, texts, click, goTo, settle, setNow };
 }
 
 test('only Automation Studio of the same stack opens the calendar', async () => {
@@ -435,8 +462,9 @@ test('only Automation Studio of the same stack opens the calendar', async () => 
     await say(APP);
     assert.ok(document.querySelector('dialog.sfmc-ux-tools-calendar-panel').hasAttribute('open'));
     assert.equal(asked.filter((path) => path.endsWith('/@me')).length, 1);
-    // the list once, and each of the five scheduled automations
-    assert.equal(asked.length, 1 + 1 + 5);
+    // the list once, each of the five scheduled automations, how long the three with an active
+    // schedule take, and the runs of today of the four that could be read
+    assert.equal(asked.length, 1 + 1 + 5 + 3 + 4);
 });
 
 test('the week view shows each run as a block, runs that follow closely as one striped block', async () => {
@@ -484,9 +512,10 @@ test('what is not drawn is named below the calendar', async () => {
     assert.deepEqual(texts('line'), [
         `2 of 6 automations have an active schedule that is drawn. Times are in ${USER.timeZone.name}.`,
         '⚠ Run more often than once an hour (1): quarter. They can use up the automation runs of the account quickly.',
-        'Paused, not drawn (1): paused',
+        'Paused, nothing planned (1): paused',
         'Schedule or time zone not understood, not drawn (1): yearly',
         'Could not be read (1): broken',
+        'Before now, the calendar shows the runs as they happened, with their real length. After now, it shows the plan; a planned run is as long as the automation took on average so far.',
     ]);
 });
 
@@ -642,13 +671,17 @@ test('a click on a run opens the automation in Automation Studio and closes the 
     assert.equal(document.querySelector('dialog').hasAttribute('open'), false);
 });
 
-test('opening again reads nothing; "Read again" does', async () => {
+test('opening again reads only the runs of today; "Read again" reads all', async () => {
     const { say, asked, click, settle, find } = await shell();
     await say(APP);
     const first = asked.length;
     find('close')[0].click();
     await say(APP);
-    assert.equal(asked.length, first);
+    assert.deepEqual(
+        asked.slice(first).map((path) => path.split('?', 1)[0]),
+        Array.from({ length: 4 }, () => 'automations/automation/instance/'),
+    );
+    asked.length = first;
     click('step', 'Read again');
     await settle();
     assert.equal(asked.length, 2 * first);
@@ -752,4 +785,244 @@ test('the manifest runs the calendar on the Marketing Cloud page, after what it 
         order.toSorted((a, b) => a - b),
     );
     assert.ok(order.every((index) => index !== -1));
+});
+
+/**
+ * A run as Marketing Cloud lists it.
+ *
+ * @param {string} startTime its start, in UTC
+ * @param {string} [completedTime] its end
+ * @param {string} [scheduledTime] the moment it names as planned
+ * @param {string} [status] its status
+ * @returns {object} the run
+ */
+const run = (startTime, completedTime, scheduledTime, status = 'Complete') => ({
+    id: startTime,
+    startTime,
+    completedTime,
+    scheduledTime,
+    status,
+    isRunOnce: false,
+});
+
+test('the loader reads how long an active automation takes, and runs page by page', async () => {
+    const { window } = new JSDOM('', { runScripts: 'outside-only' });
+    window.eval(loadScript);
+    const { load, history } = window.sfmcUxToolsAutomationLoad;
+    const account = {
+        entries: [entry('daily=', 'daily'), entry('paused=', 'paused'), entry('new=', 'new')],
+        automations: { 'daily=': DAILY, 'paused=': PAUSED, 'new=': { ...DAILY, id: 'new=' } },
+        health: {
+            'daily=': { averageTime: '44', count: '21' },
+            'paused=': { averageTime: '10', count: '3' },
+            'new=': { averageTime: '0', count: '0' },
+        },
+        runs: {
+            'daily=': Array.from({ length: 501 }, (_, index) =>
+                run(`2026-12-${String(31 - (index % 31)).padStart(2, '0')}T05:15:20Z`),
+            ),
+            'paused=': [
+                run('2026-12-14T08:00:00.5Z', '2026-12-14T08:01:00Z', '2026-12-14T08:00:00Z'),
+                { id: 'queued' },
+            ],
+            'new=': null,
+        },
+    };
+    const asked = [];
+    const ask = async (path) => {
+        asked.push(path);
+        return answer(path, account);
+    };
+    const { automations } = await load(ask);
+    assert.deepEqual(
+        Array.from(
+            automations,
+            ({ name, id, average, runCount }) => `${name} ${id} ${average} ${runCount}`,
+        ),
+        [
+            'daily daily= 44000 21',
+            'daily new= undefined undefined',
+            'paused paused= undefined undefined',
+        ],
+    );
+    asked.length = 0;
+    const from = Date.parse('2026-12-01T00:00:00Z');
+    const found = await history(ask, automations, from, Date.parse('2027-01-01T00:00:00Z'));
+    assert.equal(found.get('daily=').length, 501);
+    assert.equal(found.get('new='), undefined);
+    assert.ok(found.has('new='));
+    const paused = Array.from(found.get('paused='), (entry) => ({ ...entry }));
+    assert.deepEqual(paused, [
+        {
+            id: '2026-12-14T08:00:00.5Z',
+            start: Date.parse('2026-12-14T08:00:00.5Z'),
+            end: Date.parse('2026-12-14T08:01:00Z'),
+            planned: Date.parse('2026-12-14T08:00:00Z'),
+            status: 'Complete',
+            once: false,
+        },
+    ]);
+    assert.deepEqual(
+        asked.filter((path) => path.includes('daily%3D')),
+        [0, 500].map(
+            (skip) =>
+                `automations/automation/instance/?definition_id=daily%3D&begin_date=2026-12-01T00:00:00.000Z&end_date=2027-01-01T00:00:00.000Z&order_by=StartTime desc&$top=500&$skip=${skip}`,
+        ),
+    );
+});
+
+// Wednesday 16 December 2026, 13:00 in Berlin
+const NOON = '2026-12-16T12:00:00Z';
+const HAPPENED = {
+    entries: [entry('daily=', 'daily'), entry('paused=', 'paused')],
+    automations: { 'daily=': DAILY, 'paused=': PAUSED },
+    health: { 'daily=': { averageTime: '3600', count: '2' } },
+    runs: {
+        'daily=': [
+            // started by hand: it names the next planned run
+            run('2026-12-15T10:00:00Z', '2026-12-15T10:00:40Z', '2026-12-16T05:15:00Z'),
+            // started seven minutes late
+            run('2026-12-15T05:22:10Z', '2026-12-15T05:22:50Z', '2026-12-15T05:15:00Z'),
+            run('2026-12-14T09:00:00Z', '2026-12-14T09:30:00Z', '2026-12-14T05:15:00Z', 'Error'),
+            run('2026-12-14T05:15:20Z', '2026-12-14T05:16:00Z', '2026-12-14T05:15:00Z'),
+        ],
+        'paused=': [run('2026-12-14T08:00:00Z', '2026-12-14T08:00:30Z')],
+    },
+};
+const height = (element) => Number(element.style.height.replace('%', '')).toFixed(2);
+
+test('the days before now show the runs that happened, and what differs from the plan', async () => {
+    const { say, find, texts } = await shell(HAPPENED, NOON);
+    await say(APP);
+    const columns = find('column').map((column) =>
+        [...column.querySelectorAll('.sfmc-ux-tools-calendar-block')].map(
+            (block) => block.textContent,
+        ),
+    );
+    assert.deepEqual(columns.slice(0, 4), [
+        ['6:15 AM daily', '9:00 AM paused', '10:00 AM daily · Error'],
+        ['6:22 AM daily', '11:00 AM daily'],
+        ['6:15 AM daily · no run found'],
+        ['6:15 AM daily'],
+    ]);
+    const [monday, tuesday, wednesday, thursday] = find('column');
+    const [first, , failed] = monday.querySelectorAll('.sfmc-ux-tools-calendar-block');
+    // a run of 40 seconds is one line high, one of half an hour as high as half an hour
+    assert.equal(height(first), ((18 / 44 / 24) * 100).toFixed(2));
+    assert.equal(height(failed), ((0.5 / 24) * 100).toFixed(2));
+    assert.match(first.title, /^daily\nRan 6:15 AM – 6:16 AM \(40 s\)\nClick to open/);
+    assert.match(failed.title, /Ran 10:00 AM – 10:30 AM \(30 min\)\nStatus: Error\n/);
+    assert.ok(failed.classList.contains('sfmc-ux-tools-calendar-is-failed'));
+    assert.ok(!first.classList.contains('sfmc-ux-tools-calendar-is-failed'));
+    const [late, byHand] = tuesday.querySelectorAll('.sfmc-ux-tools-calendar-block');
+    assert.match(late.title, /\nPlanned for 6:15 AM, started 6:22 AM\.\n/);
+    assert.match(byHand.title, /\nStarted by hand, not by the schedule\.\n/);
+    // the run started by hand does not stand for the run of Wednesday it names
+    const [missing] = wednesday.querySelectorAll('.sfmc-ux-tools-calendar-block');
+    assert.ok(missing.classList.contains('sfmc-ux-tools-calendar-is-missing'));
+    assert.match(missing.title, /Expected at 6:15 AM by the schedule of today, but no run/);
+    // the line of now, at 13:00, is only on today
+    assert.equal(find('now').length, 1);
+    assert.equal(
+        Number(
+            wednesday.querySelector('.sfmc-ux-tools-calendar-now').style.top.replace('%', ''),
+        ).toFixed(2),
+        ((13 / 24) * 100).toFixed(2),
+    );
+    // a run to come is as long as the automation took on average
+    const [coming] = thursday.querySelectorAll('.sfmc-ux-tools-calendar-block');
+    assert.equal(height(coming), ((1 / 24) * 100).toFixed(2));
+    assert.match(coming.title, /\nTakes about 1 h \(average of 2 runs\)\.\n/);
+    assert.deepEqual(texts('note'), ['']);
+});
+
+test('a run is only missed after the first run that was read', async () => {
+    const { say, find } = await shell(
+        { ...HAPPENED, runs: { 'daily=': HAPPENED.runs['daily='].slice(0, 2) } },
+        NOON,
+    );
+    await say(APP);
+    const [monday, , wednesday] = find('column');
+    assert.equal(monday.querySelectorAll('.sfmc-ux-tools-calendar-block').length, 0);
+    assert.equal(wednesday.querySelectorAll('.sfmc-ux-tools-calendar-is-missing').length, 1);
+});
+
+test('runs that cannot be read are named, and their days stay empty before now', async () => {
+    const { say, find, texts } = await shell({ ...HAPPENED, runs: { 'daily=': null } }, NOON);
+    await say(APP);
+    assert.equal(find('column')[0].querySelectorAll('.sfmc-ux-tools-calendar-block').length, 0);
+    assert.equal(texts('line').at(-1), 'Runs could not be read (1): daily');
+});
+
+test('the month view reads no runs of an automation that runs more often than hourly', async () => {
+    const account = {
+        entries: [entry('daily=', 'daily'), entry('quarter=', 'quarter')],
+        automations: { 'daily=': DAILY, 'quarter=': QUARTER },
+        runs: {
+            'daily=': HAPPENED.runs['daily='],
+            'quarter=': [
+                run('2026-12-14T00:00:05Z', '2026-12-14T00:00:45Z', '2026-12-14T00:00:00Z'),
+                run('2026-12-14T00:15:05Z', '2026-12-14T00:15:45Z', '2026-12-14T00:15:00Z'),
+                run(
+                    '2026-12-14T00:30:05Z',
+                    '2026-12-14T00:35:45Z',
+                    '2026-12-14T00:30:00Z',
+                    'Error',
+                ),
+                run('2026-12-14T03:00:05Z', '2026-12-14T03:00:45Z', '2026-12-14T03:00:00Z'),
+            ].toReversed(),
+        },
+    };
+    const { say, asked, click, settle, find, texts } = await shell(account, NOON);
+    await say(APP);
+    const runsOf = (id) => asked.filter((path) => path.includes(`instance/?definition_id=${id}`));
+    assert.equal(runsOf('quarter%3D').length, 1);
+    // in the week, runs that touch are one block that counts what differs; what is missing too
+    const [monday] = find('column');
+    const blocks = [...monday.querySelectorAll('.sfmc-ux-tools-calendar-block')];
+    const many = blocks.find((block) => block.textContent === '⚠ quarter · 3 runs');
+    assert.match(many.title, /^quarter\n3 runs from 1:00 AM to 1:35 AM\n1 did not complete\.\n/);
+    assert.ok(many.classList.contains('sfmc-ux-tools-calendar-is-failed'));
+    assert.ok(blocks.some((block) => /^⚠ quarter · \d+ no run found$/.test(block.textContent)));
+    click('view', 'Month');
+    await settle();
+    // the days of the month that the week did not show are read, without that automation
+    assert.equal(runsOf('quarter%3D').length, 1);
+    assert.equal(runsOf('daily%3D').length, 2);
+    assert.ok(texts('line').some((line) => line.startsWith('The month view shows the plan for')));
+    const chips = (day) =>
+        [
+            ...find('cell')
+                .find((cell) => cell.textContent.startsWith(day))
+                .querySelectorAll('.sfmc-ux-tools-calendar-chip'),
+        ].map((chip) => `${chip.textContent} | ${chip.title.split('\n', 2)[1]}`);
+    // a day the week view has read shows what happened there, a line per automation
+    assert.deepEqual(chips('14'), [
+        '4× ⚠ quarter | 4 runs happened.',
+        '88× ⚠ quarter · no run found | 88 runs expected by the schedule of today, but none was found.',
+        '2× daily | 2 runs happened.',
+    ]);
+    // a day only the month view has read shows the plan of that automation
+    assert.deepEqual(chips('7'), [
+        '96× ⚠ quarter | ⚠ Runs more often than once an hour. That can use up the automation runs of the account quickly.',
+    ]);
+});
+
+test('a day that was read while it went on is read again once it is over', async () => {
+    const { say, asked, find, setNow } = await shell(HAPPENED, NOON);
+    await say(APP);
+    const wednesday = find('column')[2];
+    // the run of 06:15 is missing; one planned in the minute before now would not be yet
+    assert.equal(wednesday.querySelectorAll('.sfmc-ux-tools-calendar-is-missing').length, 1);
+    find('close')[0].click();
+    asked.length = 0;
+    setNow('2026-12-17T12:00:00Z');
+    await say(APP);
+    // Wednesday, which was today, and Thursday, which is today now: one stretch per automation
+    assert.deepEqual(
+        asked.map((path) => new URLSearchParams(path).get('begin_date')),
+        ['2026-12-15T23:00:00.000Z', '2026-12-15T23:00:00.000Z'],
+    );
+    assert.equal(find('now').length, 1);
+    assert.ok(find('column')[3].querySelector('.sfmc-ux-tools-calendar-now'));
 });

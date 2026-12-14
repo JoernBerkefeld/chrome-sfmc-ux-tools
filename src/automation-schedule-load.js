@@ -8,12 +8,25 @@
  *
  * Seen live (2026-12-13): the list has no schedule in it, only "automationType" (scheduled or
  * not) and the next run; the rule, start and time zone are only in each automation's own answer.
+ *
+ * Seen live (2026-12-14): the runs of an automation are asked for one automation at a time, by
+ * the moments they started between, in UTC; the answer has the newest first and says how many
+ * there are in all. A run the schedule started names the moment it was planned for; a run started
+ * by hand names the next planned run instead. How long an automation takes on average, in
+ * seconds, and over how many runs, is an answer of its own.
  */
 (() => {
     'use strict';
 
     const LIST = 'automations/automation/definition/';
     const AUTOMATION = 'bulk/automations/automation/definition/';
+    const HEALTH = 'automations/automation/definition/health/';
+    const RUNS = 'automations/automation/instance/';
+    const SECOND = 1000;
+    const ACTIVE = 'active';
+    // runs per request: asked and answered live for an automation with fewer runs. Should
+    // Marketing Cloud give fewer at a time, more requests follow: each asks for what is missing
+    const RUNS_AT_ONCE = 500;
     // automations per request of the list, as asked and answered live
     const PAGE_SIZE = 50;
     const SCHEDULED = 'scheduled';
@@ -21,6 +34,33 @@
     const AT_ONCE = 6;
 
     const byName = (a, b) => a.name.localeCompare(b.name);
+
+    /**
+     * Lets a few workers take one thing after the other from a list, until none is waiting.
+     *
+     * @param {object[]} waiting what is to be done; emptied
+     * @param {(item: object) => Promise.<void>} act does one
+     * @returns {Promise.<void>} when all are done
+     */
+    async function each(waiting, act) {
+        /**
+         * Does one after the other, until none is waiting.
+         */
+        async function work() {
+            for (let item = waiting.shift(); item; item = waiting.shift()) {
+                await act(item);
+            }
+        }
+        await Promise.all(Array.from({ length: AT_ONCE }, work));
+    }
+
+    /**
+     * A moment as Marketing Cloud writes it, as a point in time.
+     *
+     * @param {string} [text] the moment, in UTC
+     * @returns {number|undefined} the point in time; nothing without one
+     */
+    const moment = (text) => (text && Date.parse(text)) || undefined;
 
     /**
      * Reads the list of automations, page by page.
@@ -49,7 +89,7 @@
      *
      * @param {(path: string) => Promise.<object|undefined>} ask asks Marketing Cloud's API; nothing for no answer
      * @param {(done: number, of: number) => void} [progress] told after each automation that was read
-     * @returns {Promise.<{automations: object[], unread: string[], total: number}|undefined>} the automations with a schedule (id, key, name, status, scheduledTime, scheduleObject), the names of those that could not be read, and how many automations there are; nothing if the list cannot be read
+     * @returns {Promise.<{automations: object[], unread: string[], total: number}|undefined>} the automations with a schedule (id, key, name, status, scheduledTime, scheduleObject, and where it has run: average, how long it takes in milliseconds, and runCount, over how many runs), the names of those that could not be read, and how many automations there are; nothing if the list cannot be read
      */
     async function load(ask, progress = () => {}) {
         const entries = await list(ask);
@@ -61,25 +101,77 @@
         const automations = [];
         const unread = [];
         let done = 0;
-        /**
-         * Reads one automation after the other, until none is waiting.
-         */
-        async function work() {
-            for (let entry = waiting.shift(); entry; entry = waiting.shift()) {
-                const answer = await ask(AUTOMATION + encodeURIComponent(entry.id));
-                if (!answer) {
-                    unread.push(entry.name);
-                } else if (answer.scheduleObject) {
-                    const { id, key, name, status, scheduledTime, scheduleObject } = answer;
-                    automations.push({ id, key, name, status, scheduledTime, scheduleObject });
+        await each(waiting, async (entry) => {
+            const answer = await ask(AUTOMATION + encodeURIComponent(entry.id));
+            if (!answer) {
+                unread.push(entry.name);
+            } else if (answer.scheduleObject) {
+                const { id, key, name, status, scheduledTime, scheduleObject } = answer;
+                const automation = { id, key, name, status, scheduledTime, scheduleObject };
+                // only a schedule that is active has runs to come, which are drawn that long
+                const health =
+                    scheduleObject.scheduleStatus === ACTIVE &&
+                    (await ask(`${HEALTH}${encodeURIComponent(entry.id)}/`));
+                const runCount = Number(health?.count);
+                if (health && runCount > 0 && Number(health.averageTime) > 0) {
+                    automation.average = Number(health.averageTime) * SECOND;
+                    automation.runCount = runCount;
                 }
-                progress(++done, of);
+                automations.push(automation);
             }
-        }
-        await Promise.all(Array.from({ length: AT_ONCE }, work));
+            progress(++done, of);
+        });
         return { automations: automations.toSorted(byName), unread, total: entries.length };
     }
 
+    /**
+     * Reads the runs of automations that started between two moments.
+     *
+     * @param {(path: string) => Promise.<object|undefined>} ask asks Marketing Cloud's API; nothing for no answer
+     * @param {{id: string}[]} automations the automations
+     * @param {number} from the first moment
+     * @param {number} to the moment after the last
+     * @param {(done: number, of: number) => void} [progress] told after each automation that was read
+     * @returns {Promise.<Map.<string, object[]|undefined>>} per automation its runs (id, start, end, planned: the moment the run names as planned, status, once: started to run once); nothing for an automation whose runs cannot be read
+     */
+    async function history(ask, automations, from, to, progress = () => {}) {
+        const found = new Map();
+        const of = automations.length;
+        let done = 0;
+        const between = `&begin_date=${new Date(from).toISOString()}&end_date=${new Date(to).toISOString()}`;
+        await each([...automations], async ({ id }) => {
+            const runs = [];
+            for (;;) {
+                const page = await ask(
+                    `${RUNS}?definition_id=${encodeURIComponent(id)}${between}&order_by=StartTime desc&$top=${RUNS_AT_ONCE}&$skip=${runs.length}`,
+                );
+                if (!Array.isArray(page?.entry)) {
+                    found.set(id);
+                    break;
+                }
+                runs.push(...page.entry);
+                if (!page.entry.length || runs.length >= page.totalResults) {
+                    found.set(
+                        id,
+                        runs
+                            .filter((run) => moment(run.startTime))
+                            .map((run) => ({
+                                id: run.id,
+                                start: moment(run.startTime),
+                                end: moment(run.completedTime),
+                                planned: moment(run.scheduledTime),
+                                status: run.status,
+                                once: run.isRunOnce === true,
+                            })),
+                    );
+                    break;
+                }
+            }
+            progress(++done, of);
+        });
+        return found;
+    }
+
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
-    globalThis.sfmcUxToolsAutomationLoad = { load };
+    globalThis.sfmcUxToolsAutomationLoad = { load, history };
 })();

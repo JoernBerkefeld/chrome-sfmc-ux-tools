@@ -25,16 +25,21 @@
     - **Point at the line** to read Marketing Cloud's own sentence about the schedule, its rule and its time zone.
     - **Read only:** it reads each automation the list shows once, and again after you opened an automation and came back. It changes nothing.
     - The extension runs three more scripts in Automation Studio. It needs no new permission.
-- **Automation Studio: a calendar of all schedules.** A new button **Calendar** next to **New Automation** opens a calendar over the page. It shows every planned run of all automations of the business unit that have an active schedule, like meetings.
+- **Automation Studio: a calendar of all schedules.** A new button **Calendar** next to **New Automation** opens a calendar over the page. It shows the runs of all automations of the business unit that have a schedule, like meetings: before now what really happened, after now what is planned.
     - **Three views:** **Day**, **Week** and **Month**, with arrows, **Today** and a date field to move around.
     - **Automations that run so often that their runs would touch** are one tall striped block per day that says how often and how many times.
     - **Every automation has its own colour,** always the same one.
     - **⚠ marks automations that run more often than once an hour,** because they can use up the automation runs of the account quickly. They are also listed below the calendar.
-    - **Click a run** to open that automation. Point at it to read its schedule, rule and time zone.
+    - **Runs that happened are as long as they really took.** Their hover says start, end and length.
+    - **Runs to come are as long as the automation took on average so far.**
+    - **What differs from the plan is said:** a run that started late, a run started by hand, a run that did not complete (red border and its status), and a run today's schedule expected but that is not there (dashed outline).
+    - **A red line marks now** on today.
+    - **Click a run** to open that automation. Point at it to read more.
     - **Times are in your Marketing Cloud time zone,** and dates and times are written the way your Marketing Cloud user is set up. Clock changes are respected.
-    - **Not drawn, but named below the calendar:** paused schedules, schedules of a kind the extension does not know, and automations that could not be read.
-    - **Planned runs only:** whether a run really happened and how long it took is not shown yet.
-    - **Read only:** it reads the list of automations and each scheduled automation once per opening of the page, or when you click **Read again**. It needs no new permission.
+    - **Named below the calendar:** paused schedules, schedules of a kind the extension does not know, and automations that could not be read.
+    - **The month view shows the plan for automations that run more often than once an hour,** also before now. The day and the week view show their real runs.
+    - **Only automations with a schedule are shown.**
+    - **Read only:** it reads the list of automations and each scheduled automation once per opening of the page, and the runs that happened for the days you look at. **Read again** reads everything anew. It needs no new permission.
 
 ### Changed
 

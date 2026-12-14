@@ -630,6 +630,53 @@ test('after another page of Automation Studio was open, the automations are read
     assert.equal(asked.length, 3);
 });
 
+test('dates are rewritten only from the way Automation Studio writes them', () => {
+    const { zones } = load();
+    assert.equal(zones.rewrite(' Dec 14, 2026 6:03 PM ', 'en-GB'), '14 Dec 2026, 18:03');
+    assert.equal(zones.rewrite('Jan 3, 2027 12:05 AM', 'de-DE'), '03.01.2027, 00:05');
+    assert.equal(zones.rewrite('Jan 3, 2027 12:05 PM', 'en-GB'), '3 Jan 2027, 12:05');
+    // nothing for what is no such date, was rewritten already, or has no known locale
+    assert.equal(zones.rewrite('14 Dec 2026, 18:03', 'en-GB'), undefined);
+    assert.equal(zones.rewrite('Never', 'en-GB'), undefined);
+    assert.equal(zones.rewrite('Dec 14, 2026 6:03 PM'), undefined);
+    assert.equal(zones.rewrite('Dec 14, 2026 6:03 PM', 'nonsense locale'), undefined);
+});
+
+const lastRun = (text) =>
+    `<tr><td class="sorted"><div class="lastActionCell"> <div class="dateRow"> ${text} </div> <div class="statusRow"> <span class="fuelux-icon fuelux-icon-success"></span>Completed </div> </div></td></tr>`;
+
+test('the column Last Run and the schedule line follow the locale of the user', async () => {
+    const automations = { [OTHER]: LATER };
+    const { document, fill } = await page(
+        [row(OTHER, 'daily'), lastRun('Dec 14, 2026 6:03 PM'), lastRun('')],
+        { automations, user: { ...USER, locale: 'en-GB' } },
+    );
+    const dates = () => [...document.querySelectorAll('.dateRow')];
+    assert.deepEqual(
+        dates().map((cell) => cell.textContent.trim()),
+        ['14 Dec 2026, 18:03', ''],
+    );
+    assert.equal(
+        dates()[0].title,
+        'SFMC UX Tools: wrote this date the way your Marketing Cloud user is set up. Marketing Cloud wrote: Dec 14, 2026 6:03 PM',
+    );
+    assert.equal(dates()[1].title, '');
+    assert.match(lines(document)[0], /^Daily at 06:15/);
+    // the list is drawn again with Marketing Cloud's own text
+    await fill([lastRun('Dec 15, 2026 7:00 AM')]);
+    assert.deepEqual(
+        dates().map((cell) => cell.textContent),
+        ['15 Dec 2026, 07:00'],
+    );
+});
+
+test('without a locale of the user the column Last Run stays as it is', async () => {
+    const { document } = await page([lastRun('Dec 14, 2026 6:03 PM')]);
+    const [cell] = document.querySelectorAll('.dateRow');
+    assert.equal(cell.textContent, ' Dec 14, 2026 6:03 PM ');
+    assert.equal(cell.title, '');
+});
+
 test('an automation that cannot be read gets no line, and the others keep theirs', async () => {
     const { document } = await page([row(ID, 'unreadable'), row(OTHER, 'daily')], {
         automations: { [OTHER]: LATER },

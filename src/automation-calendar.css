@@ -1,0 +1,272 @@
+/*
+ * SFMC UX Tools — the automation calendar on the Marketing Cloud page.
+ * Every rule starts with a class of the calendar, so that nothing of the page itself is restyled.
+ */
+.sfmc-ux-tools-calendar-panel {
+    box-sizing: border-box;
+    width: 96vw;
+    max-width: none;
+    height: 92vh;
+    max-height: none;
+    padding: 16px;
+    overflow: hidden;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
+    color: #181818;
+    font:
+        13px/1.4 system-ui,
+        sans-serif;
+}
+.sfmc-ux-tools-calendar-panel[open] {
+    display: flex;
+    flex-direction: column;
+}
+.sfmc-ux-tools-calendar-panel > * {
+    flex: none;
+}
+.sfmc-ux-tools-calendar-panel > .sfmc-ux-tools-calendar-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+.sfmc-ux-tools-calendar-head,
+.sfmc-ux-tools-calendar-bar {
+    display: flex;
+    /* a narrow window breaks the row instead of pushing the views out of sight */
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.sfmc-ux-tools-calendar-head h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+.sfmc-ux-tools-calendar-made-by {
+    display: inline-flex;
+    align-items: center;
+    margin-right: auto;
+    color: #5c5c5c;
+    font-size: 12px;
+}
+.sfmc-ux-tools-calendar-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 4px;
+    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon.svg') center / contain
+        no-repeat;
+    cursor: help;
+}
+.sfmc-ux-tools-calendar-panel button {
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    background: #fff;
+    color: #0176d3;
+    font: inherit;
+    cursor: pointer;
+}
+.sfmc-ux-tools-calendar-panel button:focus-visible {
+    outline: 2px solid #0176d3;
+    outline-offset: 1px;
+}
+.sfmc-ux-tools-calendar-close {
+    width: 28px;
+    height: 28px;
+    font-size: 18px;
+    line-height: 1;
+}
+.sfmc-ux-tools-calendar-step,
+.sfmc-ux-tools-calendar-view {
+    padding: 4px 10px;
+}
+.sfmc-ux-tools-calendar-view[aria-pressed='true'] {
+    border-color: #0176d3;
+    background: #0176d3;
+    color: #fff;
+}
+.sfmc-ux-tools-calendar-views {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: auto;
+}
+.sfmc-ux-tools-calendar-range {
+    min-width: 220px;
+    font-size: 15px;
+}
+.sfmc-ux-tools-calendar-date {
+    padding: 3px 6px;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    font: inherit;
+}
+.sfmc-ux-tools-calendar-note:empty {
+    display: none;
+}
+.sfmc-ux-tools-calendar-below {
+    max-height: 20%;
+    margin-top: 8px;
+    overflow: auto;
+    color: #444;
+    font-size: 12px;
+}
+.sfmc-ux-tools-calendar-line {
+    margin: 0 0 2px;
+}
+
+/* day and week: a row of day titles, then the hours and one column per day, scrolling together */
+.sfmc-ux-tools-calendar-time {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid #e5e5e5;
+}
+.sfmc-ux-tools-calendar-days {
+    display: flex;
+    flex: none;
+    border-bottom: 1px solid #e5e5e5;
+    /* as wide as the columns below, which leave room for the scroll bar */
+    scrollbar-gutter: stable;
+    overflow: hidden;
+}
+.sfmc-ux-tools-calendar-corner,
+.sfmc-ux-tools-calendar-hours {
+    flex: none;
+    width: 52px;
+}
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-day-title {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 4px;
+    border: 0;
+    border-left: 1px solid #e5e5e5;
+    border-radius: 0;
+    color: #181818;
+    font-weight: 600;
+}
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-today.sfmc-ux-tools-calendar-day-title {
+    color: #0176d3;
+}
+.sfmc-ux-tools-calendar-scroll {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: scroll;
+}
+.sfmc-ux-tools-calendar-hour {
+    display: block;
+    box-sizing: border-box;
+    height: var(--sfmc-ux-tools-calendar-hour);
+    padding: 2px 6px 0 0;
+    color: #5c5c5c;
+    font-size: 11px;
+    text-align: right;
+}
+.sfmc-ux-tools-calendar-column {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    height: calc(24 * var(--sfmc-ux-tools-calendar-hour));
+    border-left: 1px solid #e5e5e5;
+    /* a line at every full hour */
+    background: repeating-linear-gradient(
+        to bottom,
+        #e5e5e5 0,
+        #e5e5e5 1px,
+        transparent 1px,
+        transparent var(--sfmc-ux-tools-calendar-hour)
+    );
+}
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-block {
+    position: absolute;
+    box-sizing: border-box;
+    padding: 0 4px;
+    overflow: hidden;
+    border: 1px solid #fff;
+    border-left: 3px solid hsl(var(--sfmc-ux-tools-calendar-hue) 65% 40%);
+    border-radius: 3px;
+    background: hsl(var(--sfmc-ux-tools-calendar-hue) 75% 90%);
+    color: hsl(var(--sfmc-ux-tools-calendar-hue) 70% 18%);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-block:hover,
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-chip:hover {
+    background: hsl(var(--sfmc-ux-tools-calendar-hue) 75% 80%);
+}
+
+/* month: seven columns, a row of weekday names, then a cell per day */
+.sfmc-ux-tools-calendar-month {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    grid-template-rows: auto;
+    min-height: 0;
+    border-top: 1px solid #e5e5e5;
+    border-left: 1px solid #e5e5e5;
+}
+.sfmc-ux-tools-calendar-weekday {
+    padding: 4px 6px;
+    border-right: 1px solid #e5e5e5;
+    border-bottom: 1px solid #e5e5e5;
+    font-weight: 600;
+}
+.sfmc-ux-tools-calendar-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-height: 0;
+    padding: 2px;
+    overflow-y: auto;
+    border-right: 1px solid #e5e5e5;
+    border-bottom: 1px solid #e5e5e5;
+}
+.sfmc-ux-tools-calendar-is-other.sfmc-ux-tools-calendar-cell {
+    background: #f3f3f3;
+}
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-day-number {
+    align-self: flex-start;
+    flex: none;
+    min-width: 22px;
+    padding: 0 4px;
+    border: 0;
+    color: #181818;
+}
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-today .sfmc-ux-tools-calendar-day-number {
+    border-radius: 11px;
+    background: #0176d3;
+    color: #fff;
+}
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-chip {
+    flex: none;
+    padding: 0 4px;
+    overflow: hidden;
+    border: 0;
+    border-left: 3px solid hsl(var(--sfmc-ux-tools-calendar-hue) 65% 40%);
+    border-radius: 3px;
+    background: hsl(var(--sfmc-ux-tools-calendar-hue) 75% 90%);
+    color: hsl(var(--sfmc-ux-tools-calendar-hue) 70% 18%);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* many runs in one block: striped, so that it does not read like one run that takes that long */
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-many {
+    background: repeating-linear-gradient(
+        to bottom,
+        hsl(var(--sfmc-ux-tools-calendar-hue) 75% 90%) 0,
+        hsl(var(--sfmc-ux-tools-calendar-hue) 75% 90%) 6px,
+        hsl(var(--sfmc-ux-tools-calendar-hue) 75% 82%) 6px,
+        hsl(var(--sfmc-ux-tools-calendar-hue) 75% 82%) 8px
+    );
+}

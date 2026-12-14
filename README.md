@@ -55,7 +55,7 @@ Every section below starts with the platforms it works on: [![Engagement](images
 - **Automation Studio, script activity**: its code editor gets everything Content Builder's editor gets, unless a section says otherwise.
 - **Automation Studio, SQL query activity**: theme, tidying up and [mistakes underlined](#mistakes-are-underlined) while you type. There are no suggestions or explanations for SQL.
 - **Automation Studio**: new automations and the dialogs that create an activity, for [readable keys](#readable-keys).
-- **Automation Studio**: the list of automations, for [how often each one runs and when next](#automation-studio-how-often-an-automation-runs-and-when-next).
+- **Automation Studio**: the list of automations, for [how often each one runs and when next](#automation-studio-how-often-an-automation-runs-and-when-next), and the button for the [calendar of all schedules](#automation-studio-a-calendar-of-all-schedules).
 - **Contact Builder and Email Studio**: the dialogs that create a data extension, for readable keys.
 - **Email Studio**: the dialog that copies a data extension or a list, for readable keys and for [the folder of the original](#copy-a-data-extension-into-the-folder-it-came-from).
 - **Contact Builder**: the **Records** tab of a data extension, for the [search on every field](#search-the-records-of-a-data-extension-on-every-field).
@@ -386,10 +386,36 @@ Automation Studio's list says when each automation ran last. How often it runs a
 - **The next run is Marketing Cloud's own:** it is the time Marketing Cloud itself has planned, not a calculation of the extension.
 - **Times are in your Marketing Cloud time zone,** the same as the column **Last Run** beside it, also when the schedule was set up in another time zone.
 - **Days of the week follow your time zone too:** a schedule set to Monday 11:00 PM in New York reads **Weekly on Tue at 5:00 AM** for a user in Berlin. A day of the month is named as the schedule has it, with a note when your calendar is a day off at that time.
+- **Dates and times are written the way your Marketing Cloud user is set up,** for example **14 Dec 2026, 18:03** for English (United Kingdom). Automation Studio itself always writes them the American way (**Dec 14, 2026 6:03 PM**), whatever your setting.
+- **The column Last Run is rewritten the same way,** so that both dates in a row read alike. Only the way of writing changes: the column already shows your Marketing Cloud time zone. Point at a date to read what Marketing Cloud wrote.
 - **Point at the line** to read Marketing Cloud's own sentence about the schedule, the schedule's rule, its time zone and the time zone the times are shown in.
 - **Stays when the list changes:** sorting, searching, filtering and paging keep the lines.
 - **If a schedule is of a kind the extension does not know,** the line shows Marketing Cloud's own sentence instead of a guess.
 - **Read only:** it reads each automation the list shows once, and again after you opened an automation and came back, the same way the automation's own page does. It changes nothing.
+
+### Automation Studio: a calendar of all schedules
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+Automation Studio shows the schedule of one automation at a time. There is no place to see what runs when across all automations.
+
+- **A new button Calendar** next to **New Automation** opens a calendar over the page.
+- **Every planned run is shown like a meeting,** for all automations of the business unit you are in that have an active schedule.
+- **Three views:** **Day**, **Week** and **Month**. The arrows move one day, week or month, **Today** jumps back, and the date field jumps to any date.
+- **Day and week** show each run at its time of day. Automations that run at the same time stand side by side.
+- **Automations that run so often that their runs would touch** (for example every 15 minutes) are one tall striped block that says how often and how many times, for example **Import orders · Every 15 minutes (96×)**. The stripes say: many runs, not one long one.
+- **A block marks when a run starts, not how long it takes.**
+- **Month** shows one line per automation and day, with the time or the number of runs. Click a day's number to see that day.
+- **Every automation has its own colour,** always the same one, in every view and for every user. The colour is calculated from the automation, nothing is stored.
+- **⚠ marks automations that run more often than once an hour.** They can use up the automation runs of the account quickly. There can be good reasons for such a schedule; the sign only asks you to check. They are also listed below the calendar.
+- **Click a run** to open that automation in Automation Studio.
+- **Point at a run** to read its schedule, rule and time zone.
+- **Times are in your Marketing Cloud time zone. Dates and times are written the way your Marketing Cloud user is set up:** **14 Dec 2026, 14:30** for English (United Kingdom), **14.12.2026, 14:30** for German, **Dec 14, 2026, 2:30 PM** for English (United States). Clock changes are respected: a daily run stays at its time of day, an hourly one keeps its distance.
+- **Runs are calculated from each schedule's rule,** including its end date or number of runs. Months without a day 31 have no run on "day 31".
+- **Not drawn, but named below the calendar:** paused schedules, schedules of a kind the extension does not know, and automations that could not be read. Nothing is guessed.
+- **Future and past dates show planned runs only.** Whether a run really happened and how long it took is not shown yet.
+- **Read only:** opening the calendar reads the list of automations and each scheduled automation once. **Read again** reads them anew. It changes nothing.
+- **Only inside Marketing Cloud:** the button does not appear when Automation Studio is opened in a tab of its own.
 - **Always on.** This line has no switch.
 
 ### Fixed: no saved logins in a new user

@@ -20,3 +20,22 @@
     background: url('chrome-extension://__MSG_@@extension_id__/icons/icon.svg') center / contain
         no-repeat;
 }
+/* the button "Calendar" next to "New Automation": Automation Studio's own button, with the icon */
+.btn.btn-lg.sfmc-ux-tools-automation-calendar-button {
+    display: inline-flex;
+    align-items: center;
+    /* the measures of "New Automation": Automation Studio styles a second button in that group
+       as the square, lower half of a split button */
+    height: 32px;
+    margin: 0 !important;
+    padding: 0 16px;
+    border-radius: 3px !important;
+    /* as that half of a split button it has a white right border */
+    border-right-color: #d8dde6 !important;
+}
+.btn.btn-lg.sfmc-ux-tools-automation-calendar-button .sfmc-ux-tools-automation-schedule-icon {
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: 0 6px 0 0;
+}

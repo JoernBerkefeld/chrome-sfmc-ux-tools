@@ -211,26 +211,58 @@
     }
 
     /**
-     * A time of day as Automation Studio's list writes it.
+     * The locale of a Marketing Cloud user, if the browser can write dates in it.
+     *
+     * @param {string} [locale] the user's locale, for example "en-GB"
+     * @returns {string|undefined} the locale; nothing if it is missing or not known
+     */
+    function localeOf(locale) {
+        try {
+            return locale ? Intl.DateTimeFormat.supportedLocalesOf(locale)[0] : undefined;
+        } catch {
+            // not the name of a locale
+        }
+    }
+
+    /**
+     * A time of day in the way of the reader's locale; without one, as Automation Studio's own
+     * list writes it.
      *
      * @param {number} time the point in time, in milliseconds
      * @param {string} zone a zone the browser knows
-     * @returns {string} for example 6:15 AM
+     * @param {string} [locale] the locale of the Marketing Cloud user
+     * @returns {string} for example 6:15 AM, or 06:15 for "en-GB"
      */
-    function timeOfDay(time, zone) {
+    function timeOfDay(time, zone, locale) {
+        const known = localeOf(locale);
+        if (known) {
+            return new Intl.DateTimeFormat(known, { timeZone: zone, timeStyle: 'short' }).format(
+                time,
+            );
+        }
         const { hour, minute } = wall(time, zone);
         const half = 12;
         return `${hour % half || half}:${String(minute).padStart(2, '0')} ${hour < half ? 'AM' : 'PM'}`;
     }
 
     /**
-     * A date and time as Automation Studio's column Last Run writes it.
+     * A date and time in the way of the reader's locale; without one, as Automation Studio's
+     * column Last Run writes it.
      *
      * @param {number} time the point in time, in milliseconds
      * @param {string} zone a zone the browser knows
-     * @returns {string} for example Dec 14, 2026 6:15 AM
+     * @param {string} [locale] the locale of the Marketing Cloud user
+     * @returns {string} for example Dec 14, 2026 6:15 AM, or 14 Dec 2026, 06:15 for "en-GB"
      */
-    function dateTime(time, zone) {
+    function dateTime(time, zone, locale) {
+        const known = localeOf(locale);
+        if (known) {
+            return new Intl.DateTimeFormat(known, {
+                timeZone: zone,
+                dateStyle: 'medium',
+                timeStyle: 'short',
+            }).format(time);
+        }
         const month = new Intl.DateTimeFormat('en-US', { timeZone: zone, month: 'short' }).format(
             time,
         );
@@ -238,8 +270,69 @@
         return `${month} ${day}, ${year} ${timeOfDay(time, zone)}`;
     }
 
+    // a date and time as Automation Studio writes it, for example "Dec 14, 2026 6:03 PM"
+    const WRITTEN = /^([A-Z][a-z]{2}) (\d{1,2}), (\d{4}) (\d{1,2}):(\d{2}) (AM|PM)$/;
+    const MONTHS = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+    ];
+    const HALF_DAY = 12;
+
+    /**
+     * Writes a date and time of Automation Studio in the way of the reader's locale. What the
+     * clock shows stays as it is: only the way it is written changes.
+     *
+     * @param {string} text what Automation Studio wrote, for example "Dec 14, 2026 6:03 PM"
+     * @param {string} [locale] the locale of the Marketing Cloud user
+     * @returns {string|undefined} for example "14 Dec 2026, 18:03"; nothing if the text is not such a date or the locale is not known
+     */
+    function rewrite(text, locale) {
+        const known = localeOf(locale);
+        const [, name, day, year, hour, minute, half] = WRITTEN.exec(text.trim()) ?? [];
+        const month = MONTHS.indexOf(name);
+        if (!known || month === -1) {
+            return;
+        }
+        const time = Date.UTC(
+            Number(year),
+            month,
+            Number(day),
+            (Number(hour) % HALF_DAY) + (half === 'PM' ? HALF_DAY : 0),
+            Number(minute),
+        );
+        return dateTime(time, 'UTC', known);
+    }
+
+    // the ways of counting hours that go to 24, as the browser names them
+    const CYCLES_OF_24 = new Set(['h23', 'h24']);
+
+    /**
+     * Whether the clock of a language and region counts to 24, as in "en-GB" or "de-DE".
+     *
+     * @param {string} [locale] the locale of the Marketing Cloud user
+     * @returns {boolean} whether it does; not for a locale that is missing or not known
+     */
+    function is24Hour(locale) {
+        const known = localeOf(locale);
+        const { hourCycle } = new Intl.DateTimeFormat(known, { hour: 'numeric' }).resolvedOptions();
+        return Boolean(known) && CYCLES_OF_24.has(hourCycle);
+    }
+
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
     globalThis.sfmcUxToolsAutomationZones = {
+        is24Hour,
+        localeOf,
+        rewrite,
         names: ZONES.keys().toArray(),
         zoneOf,
         wall,

@@ -3,6 +3,9 @@
  * how often it runs or when it runs next: that is only on each automation's own page. This adds
  * one line under each scheduled automation's description: how often it runs, and its next run.
  *
+ * It also adds the button "Calendar" next to "New Automation", which opens the calendar of
+ * automation-calendar.js on the Marketing Cloud page.
+ *
  * It runs in the frame of Automation Studio and reads what Marketing Cloud's own pages read there,
  * with the session of the page: the automation (the request its own page makes) for each row the
  * list shows, once per automation until another page of Automation Studio is opened, and the user (for the time zone the
@@ -27,6 +30,20 @@
     // the automation a line belongs to, so that a row that is filled again gets its own
     const OF = 'data-sfmc-ux-tools-automation';
     const BROWSER_ZONE = "your browser's time zone";
+    // the Marketing Cloud page of the same stack, if this is Automation Studio inside it
+    const stack = /^mc\.([a-z\d]+)\.marketingcloudapps\.com$/.exec(location.hostname)?.[1];
+    const SHELL = stack && `https://mc.${stack}.exacttarget.com`;
+    // the page right around this one, as the browser names it
+    const isInShell = Boolean(SHELL) && location.ancestorOrigins?.[0] === SHELL;
+    const OPEN = 'sfmc-ux-tools:automation-calendar:open';
+    const SHOW = 'sfmc-ux-tools:automation-calendar:show';
+    const NEW_AUTOMATION = '#createAutomationBtn';
+    const LAST_RUN = '.repeater-list .lastActionCell .dateRow';
+    const CALENDAR = 'sfmc-ux-tools-automation-calendar-button';
+    const CALENDAR_TITLE =
+        'SFMC UX Tools: shows the planned runs of all automations of this business unit in a calendar with a day, a week and a month view.';
+    // an automation's id as the list's links have it
+    const ID = /^[\w=-]+$/;
     // what was asked, by address: every automation and the user are read once while the page is open
     const asked = new Map();
 
@@ -62,16 +79,18 @@
      * The zone the times are shown in: the user's, as the column Last Run; the browser's if
      * Marketing Cloud's is not known here.
      *
-     * @returns {Promise.<{zone: string, zoneLabel: string}>} the zone and what it is called
+     * @returns {Promise.<{zone: string, zoneLabel: string, locale?: string}>} the zone, what it is called, and the user's locale if the browser knows it
      */
     async function shownZone() {
         const user = await ask(USER);
         const zone = zones.zoneOf(user?.timeZone?.key);
+        const locale = zones.localeOf(user?.locale);
         return zone
-            ? { zone, zoneLabel: user.timeZone.name ?? user.timeZone.key }
+            ? { zone, zoneLabel: user.timeZone.name ?? user.timeZone.key, locale }
             : {
                   zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
                   zoneLabel: BROWSER_ZONE,
+                  locale,
               };
     }
 
@@ -139,6 +158,64 @@
         }
     }
 
+    /**
+     * Writes the dates of the column "Last Run" in the way of the user's locale. Marketing Cloud
+     * shows them in the user's time zone (seen live) but always the American way.
+     */
+    async function writeDates() {
+        const { locale } = await shownZone();
+        for (const cell of document.querySelectorAll(LAST_RUN)) {
+            const own = cell.textContent.trim();
+            // a date that was rewritten is no longer the way Marketing Cloud writes it
+            const written = zones.rewrite(own, locale);
+            if (!written || written === own) {
+                continue;
+            }
+
+            cell.textContent = written;
+            cell.title = `SFMC UX Tools: wrote this date the way your Marketing Cloud user is set up. Marketing Cloud wrote: ${own}`;
+        }
+    }
+
+    /**
+     * Adds the button "Calendar" next to "New Automation", once. The calendar itself opens on
+     * the Marketing Cloud page around Automation Studio, which is asked to show it.
+     */
+    function addCalendarButton() {
+        const create = document.querySelector(NEW_AUTOMATION);
+        if (!isInShell || !create || document.querySelector(`.${CALENDAR}`)) {
+            return;
+        }
+        const open = document.createElement('button');
+        open.type = 'button';
+        // Automation Studio's own look of a second button in that corner
+        open.className = `btn btn-lg btn-default pull-right ${CALENDAR}`;
+        open.title = CALENDAR_TITLE;
+        const icon = document.createElement('span');
+        icon.className = ICON;
+        open.append(icon, 'Calendar');
+        open.addEventListener('click', () => {
+            window.parent.postMessage({ type: OPEN }, SHELL);
+        });
+        create.after(open);
+    }
+
+    if (isInShell) {
+        // the calendar asks to open an automation that was clicked in it
+        addEventListener('message', (event) => {
+            const { data } = event;
+            if (
+                event.source === window.parent &&
+                event.origin === SHELL &&
+                data?.type === SHOW &&
+                typeof data.id === 'string' &&
+                ID.test(data.id)
+            ) {
+                location.hash = `#Instance/${data.id}`;
+            }
+        });
+    }
+
     // an automation that was opened may come back with another schedule: it is read again
     addEventListener('hashchange', () => {
         const user = asked.get(USER);
@@ -148,9 +225,12 @@
         }
     });
     // the list is filled, sorted, searched and paged without a new page
-    new MutationObserver(addLines).observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-    });
+    new MutationObserver(() => {
+        addLines();
+        writeDates();
+        addCalendarButton();
+    }).observe(document.documentElement, { childList: true, subtree: true });
     addLines();
+    writeDates();
+    addCalendarButton();
 })();

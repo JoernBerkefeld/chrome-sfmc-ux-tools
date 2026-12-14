@@ -51,6 +51,18 @@
     const PAUSED = 'paused';
     const SEPARATOR = ' · ';
     const ELSEWHERE = " (in the schedule's time zone)";
+    const MINUTE = 60_000;
+    const HOUR = 3_600_000;
+    const DAY = 86_400_000;
+    const DAYS_OF_WEEK = 7;
+    const MONTHS_OF_YEAR = 12;
+    // rules that repeat after an amount of time, whatever the clocks show; the others repeat at
+    // the same time of day (seen live: a daily schedule keeps its wall-clock time)
+    const ELAPSED = new Map([
+        ['MINUTELY', MINUTE],
+        ['HOURLY', HOUR],
+    ]);
+    const UNTIL_PARTS = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2}))?/;
 
     /**
      * Reads a list of a rule.
@@ -168,10 +180,10 @@
      * the zone the times are shown in.
      *
      * @param {object} schedule the automation's "scheduleObject"
-     * @param {{zones: object, zone: string, now: number}} context the time zones, the zone times are shown in, and the current time
+     * @param {{zones: object, zone: string, now: number, locale?: string}} context the time zones, the zone times are shown in, the current time, and the locale of the Marketing Cloud user
      * @returns {{time: string, shift: number}|undefined} for example "6:15 AM", and how many days later the calendar of the zone shown is than the schedule's at that time; nothing if the schedule's zone or start is not known
      */
-    function timeOfDay(schedule, { zones, zone, now }) {
+    function timeOfDay(schedule, { zones, zone, now, locale }) {
         const own = zones.zoneOf(schedule.timeZone);
         const start = zones.read(schedule.startDate);
         if (!own || !start) {
@@ -182,7 +194,7 @@
         const there = zones.wall(at, own);
         const here = zones.wall(at, zone);
         return {
-            time: zones.timeOfDay(at, zone),
+            time: zones.timeOfDay(at, zone, locale),
             shift: Math.sign(date(here) - date(there)),
         };
     }
@@ -191,7 +203,7 @@
      * What the list shows for an automation's schedule.
      *
      * @param {{scheduleObject?: object, scheduledTime?: string}} automation the automation as Marketing Cloud's own page reads it
-     * @param {{zones: object, zone: string, zoneLabel: string, now: number}} context the time zones, the zone times are shown in and what it is called, and the current time
+     * @param {{zones: object, zone: string, zoneLabel: string, now: number, locale?: string}} context the time zones, the zone times are shown in and what it is called, the current time, and the locale of the Marketing Cloud user
      * @returns {{text: string, hover: string}|undefined} the line and its mouse-over; nothing for an automation without a schedule
      */
     function describe(automation, context) {
@@ -200,7 +212,7 @@
         if (!schedule?.iCalRecur || (status !== ACTIVE && status !== PAUSED)) {
             return;
         }
-        const { zones, zone, zoneLabel, now } = context;
+        const { zones, zone, zoneLabel, now, locale } = context;
         const rule = parse(schedule.iCalRecur);
         const words = [];
         if (status === PAUSED) {
@@ -219,9 +231,9 @@
         const own = zones.zoneOf(schedule.timeZone);
         const start = zones.read(schedule.startDate);
         if (status === ACTIVE && next > now) {
-            words.push(`next ${zones.dateTime(next, zone)}`);
+            words.push(`next ${zones.dateTime(next, zone, locale)}`);
         } else if (own && start && rule && isOnce(rule)) {
-            words.push(zones.dateTime(zones.instant(start, own), zone));
+            words.push(zones.dateTime(zones.instant(start, own), zone, locale));
         }
         const hover = [
             schedule.description,
@@ -233,6 +245,152 @@
         return { text: words.join(SEPARATOR), hover: hover.filter(Boolean).join('\n') };
     }
 
+    /**
+     * The last moment a rule runs at.
+     *
+     * @param {{until?: string}} rule the rule
+     * @param {object} zones the time zones
+     * @param {string} own the schedule's zone
+     * @returns {number} the point in time; without an end, none is ever reached
+     */
+    function lastMoment(rule, zones, own) {
+        const found = UNTIL_PARTS.exec(rule.until ?? '');
+        if (!found) {
+            return Infinity;
+        }
+        const [year, month, day, hour, minute, second] = found.slice(1);
+        // an end without a time is the whole of that day
+        const text =
+            hour === undefined
+                ? `${year}-${month}-${day}T23:59:59`
+                : `${year}-${month}-${day}T${hour}:${minute}:${second}`;
+        return zones.instant(zones.read(text), own);
+    }
+
+    /**
+     * The days a rule that repeats by the calendar runs on, in order, as numbers of days since
+     * 1970 in the schedule's own calendar, each with the number of the run it is.
+     *
+     * @param {{freq: string, interval: number, count?: number, byDay?: string[], byMonthDay?: number[]}} rule the rule
+     * @param {{year: number, month: number, day: number}} start the schedule's start
+     * @param {number} skip a day number before which no day is needed
+     * @param {number} last a day number after which no day is needed
+     * @yields {{day: number, run: number}} a day and the number of its run, from 0
+     * @returns {Generator.<{day: number, run: number}>} the days
+     */
+    function* calendarDays(rule, start, skip, last) {
+        const { freq, interval, byDay, byMonthDay } = rule;
+        const startDay = date(start) / DAY;
+        if (freq === 'DAILY') {
+            for (let run = Math.max(0, Math.floor((skip - startDay) / interval)); ; run++) {
+                yield { day: startDay + run * interval, run };
+            }
+        }
+        if (freq === 'WEEKLY') {
+            // weeks start on Monday; 1970-01-01 was a Thursday
+            const weekday = (((startDay + 3) % DAYS_OF_WEEK) + DAYS_OF_WEEK) % DAYS_OF_WEEK;
+            const order = DAYS.keys().toArray();
+            const days = byDay
+                ? byDay.map((day) => order.indexOf(day)).toSorted((a, b) => a - b)
+                : [weekday];
+            const monday = startDay - weekday;
+            const before = days.filter((day) => day < weekday).length;
+            const period = interval * DAYS_OF_WEEK;
+            for (let week = Math.max(0, Math.floor((skip - monday) / period)); ; week++) {
+                for (const [index, day] of days.entries()) {
+                    const run = week * days.length + index - before;
+                    if (run >= 0) {
+                        yield { day: monday + week * period + day, run };
+                    }
+                }
+            }
+        }
+        // monthly: a day a month does not have is left out, so the runs are counted one by one
+        const days = byMonthDay ? byMonthDay.toSorted((a, b) => a - b) : [start.day];
+        const startMonth = start.year * MONTHS_OF_YEAR + start.month - 1;
+        let run = 0;
+        for (let step = 0; ; step++) {
+            const month = startMonth + step * interval;
+            const year = Math.floor(month / MONTHS_OF_YEAR);
+            const inYear = month % MONTHS_OF_YEAR;
+            // a rule may name a day none of its months has: it ends with the span that is asked for
+            if (Date.UTC(year, inYear, 1) / DAY > last) {
+                return;
+            }
+            const length = new Date(Date.UTC(year, inYear + 1, 0)).getUTCDate();
+            for (const day of days) {
+                const number = Date.UTC(year, inYear, day) / DAY;
+                if (day <= length && number >= startDay) {
+                    yield { day: number, run: run++ };
+                }
+            }
+        }
+    }
+
+    /**
+     * The runs of a schedule inside a span of time, as its rule plans them. A schedule that is
+     * paused has the same runs: the caller decides whether to show them.
+     *
+     * @param {object} schedule the automation's "scheduleObject"
+     * @param {{zones: object, from: number, to: number}} span the time zones, and the span: from the first moment to before the second
+     * @returns {number[]|undefined} the points in time, in order; nothing if the rule, the schedule's zone or its start is not understood
+     */
+    function runs(schedule, { zones, from, to }) {
+        const rule = parse(schedule?.iCalRecur);
+        const own = zones.zoneOf(schedule?.timeZone);
+        const start = zones.read(schedule?.startDate);
+        if (!rule || !own || !start) {
+            return;
+        }
+        const first = zones.instant(start, own);
+        const end = Math.min(to, lastMoment(rule, zones, own) + 1);
+        const begin = Math.max(from, first);
+        const count = rule.count ?? Infinity;
+        const found = [];
+        const step = ELAPSED.get(rule.freq) * rule.interval;
+        if (step) {
+            for (let run = Math.max(0, Math.ceil((begin - first) / step)); run < count; run++) {
+                const time = first + run * step;
+                if (time >= end) {
+                    break;
+                }
+                found.push(time);
+            }
+            return found;
+        }
+        // a day earlier than the span begins, whatever the zone: no run in the span is skipped
+        const skip = Math.floor(begin / DAY) - 1;
+        // and a day later than it ends
+        const days = calendarDays(rule, start, skip, Math.floor(end / DAY) + 1);
+        for (const { day, run } of days) {
+            const at = new Date(day * DAY);
+            const time = zones.instant(
+                {
+                    ...start,
+                    year: at.getUTCFullYear(),
+                    month: at.getUTCMonth() + 1,
+                    day: at.getUTCDate(),
+                },
+                own,
+            );
+            if (run >= count || time >= end) {
+                break;
+            }
+            if (time >= begin) {
+                found.push(time);
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Whether a rule runs more often than once an hour.
+     *
+     * @param {{freq: string, interval: number}} [rule] the rule
+     * @returns {boolean} whether it does
+     */
+    const isSubHourly = (rule) => ELAPSED.get(rule?.freq) * rule?.interval < HOUR;
+
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
-    globalThis.sfmcUxToolsAutomationRule = { parse, cadence, describe };
+    globalThis.sfmcUxToolsAutomationRule = { parse, cadence, describe, runs, isSubHourly };
 })();

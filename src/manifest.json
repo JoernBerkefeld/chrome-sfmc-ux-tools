@@ -197,6 +197,18 @@
         {
             "matches": ["https://*.exacttarget.com/cloud/*"],
             "include_globs": ["https://mc.*"],
+            "js": [
+                "automation-schedule-zones.js",
+                "automation-schedule-rule.js",
+                "automation-schedule-load.js",
+                "automation-calendar.js"
+            ],
+            "css": ["automation-calendar.css"],
+            "run_at": "document_idle"
+        },
+        {
+            "matches": ["https://*.exacttarget.com/cloud/*"],
+            "include_globs": ["https://mc.*"],
             "js": ["deep-link-shell.js"],
             "css": ["deep-link.css"],
             "run_at": "document_start"

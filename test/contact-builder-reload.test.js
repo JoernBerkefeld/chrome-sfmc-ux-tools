@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const readScript = read('../src/contact-builder-read.js');
 const script = read('../src/contact-builder-reload.js');
 const pageScript = read('../src/contact-builder-reload-page.js');
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -88,6 +89,7 @@ async function page({
     window.document.addEventListener(RENDER, () => {
         renders.push(window.location.hash);
     });
+    window.eval(readScript);
     window.eval(script);
     await tick();
     await tick();
@@ -303,7 +305,7 @@ test('the manifest runs both scripts in Contact Builder, without a new permissio
     assert.deepEqual(entry('contact-builder-reload.js'), [
         {
             matches: ['https://*.marketingcloudapps.com/contactsmeta/*'],
-            js: ['contact-builder-reload.js'],
+            js: ['contact-builder-read.js', 'contact-builder-reload.js'],
             css: ['contact-builder-reload.css'],
             all_frames: true,
             run_at: 'document_idle',

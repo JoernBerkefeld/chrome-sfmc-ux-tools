@@ -6,6 +6,7 @@ import { JSDOM } from 'jsdom';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const ruleScript = read('../src/de-info-rule.js');
+const readScript = read('../src/contact-builder-read.js');
 const script = read('../src/de-info.js');
 const shellScript = read('../src/email-studio-de-switcher-shell.js');
 const backgroundScript = read('../src/background.js');
@@ -52,6 +53,7 @@ const NONE = {
 function rules() {
     const { window } = new JSDOM('', { runScripts: 'outside-only' });
     window.eval(ruleScript);
+    window.eval(readScript);
     return window.sfmcUxToolsDeInfo;
 }
 
@@ -226,6 +228,7 @@ async function contactBuilder(answers, hash = `#admin/data-extension/${ID}/prope
             : { ok: false, json: async () => ({}) };
     };
     window.eval(ruleScript);
+    window.eval(readScript);
     // run as in a frame below the Marketing Cloud page, whose top is another window
     window.eval(`((top) => {${script}})({});`);
     for (let turn = 0; turn < 5; turn += 1) {
@@ -291,6 +294,7 @@ function emailStudio(answer, view = EMAIL_VIEW) {
         },
     };
     window.eval(ruleScript);
+    window.eval(readScript);
     window.eval(script);
     const tell = async (text) => {
         window.document.dispatchEvent(new window.CustomEvent(STATE, { detail: text }));
@@ -521,7 +525,7 @@ test('the manifest runs the scripts in Contact Builder and Email Studio, without
                 'https://*.exacttarget.com/C12/Default.aspx*',
                 'https://*.marketingcloudapps.com/contactsmeta/*',
             ],
-            js: ['de-info-rule.js', 'de-info.js'],
+            js: ['de-info-rule.js', 'contact-builder-read.js', 'de-info.js'],
             css: ['de-info.css'],
             all_frames: true,
             run_at: 'document_idle',

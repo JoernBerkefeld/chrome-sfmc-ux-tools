@@ -270,7 +270,7 @@
                 "https://*.exacttarget.com/C12/Default.aspx*",
                 "https://*.marketingcloudapps.com/contactsmeta/*"
             ],
-            "js": ["de-info-rule.js", "de-info.js"],
+            "js": ["de-info-rule.js", "contact-builder-read.js", "de-info.js"],
             "css": ["de-info.css"],
             "all_frames": true,
             "run_at": "document_idle"
@@ -291,7 +291,7 @@
         },
         {
             "matches": ["https://*.marketingcloudapps.com/contactsmeta/*"],
-            "js": ["contact-builder-reload.js"],
+            "js": ["contact-builder-read.js", "contact-builder-reload.js"],
             "css": ["contact-builder-reload.css"],
             "all_frames": true,
             "run_at": "document_idle"

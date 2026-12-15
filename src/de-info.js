@@ -23,6 +23,8 @@
     'use strict';
 
     const rule = globalThis.sfmcUxToolsDeInfo;
+    // reads Contact Builder's API, shared with contact-builder-reload.js (contact-builder-read.js)
+    const askContact = globalThis.sfmcUxToolsContactRead;
     // the one document of Contact Builder, and of Email Studio
     const CONTACT_PAGE = '/contactsmeta/admin.html';
     const EMAIL_PAGE = '/C12/Default.aspx';
@@ -33,9 +35,8 @@
     }
 
     const DE_ID = String.raw`[\dA-Fa-f]{8}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{12}`;
-    // Contact Builder: its route of an open data extension, and its API
+    // Contact Builder: its route of an open data extension
     const CONTACT_ROUTE = new RegExp(`^#admin/data-extension/(${DE_ID})(?:/|$)`, 'i');
-    const CONTACT_API = '/contactsmeta/fuelapi/data/v1/customobjects/';
     // where Contact Builder shows the type of a data extension
     const CONTACT_TYPE = '[data-testid="de-details-type-row"]';
     // Email Studio: what it tells of the view, and what it asks the page
@@ -90,31 +91,6 @@
             image.setAttribute('aria-hidden', 'true');
         }
         return image;
-    }
-
-    /**
-     * Reads from Marketing Cloud's API through Contact Builder's own route. It never throws.
-     *
-     * @param {string} path what follows the address of the data extensions
-     * @returns {Promise.<object|undefined>} the answer; nothing when there is none or it is an error
-     */
-    async function askContact(path) {
-        try {
-            const response = await fetch(CONTACT_API + path, {
-                cache: 'no-store',
-                credentials: 'same-origin',
-                headers: { Accept: 'application/json' },
-                method: 'GET',
-                redirect: 'error',
-            });
-            if (!response.ok) {
-                return;
-            }
-            const body = await response.json();
-            return typeof body === 'object' && body !== null ? body : undefined;
-        } catch {
-            // no answer, or one that is no JSON: not read
-        }
     }
 
     /**

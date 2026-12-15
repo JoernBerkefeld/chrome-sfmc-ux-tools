@@ -16,7 +16,8 @@
 
     const ROUTE =
         /^#admin\/data-extension\/([\dA-Fa-f]{8}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{12})(?:\/|$)/;
-    const API = '/contactsmeta/fuelapi/data/v1/customobjects/';
+    // reads Contact Builder's API, shared with de-info.js (contact-builder-read.js)
+    const ask = globalThis.sfmcUxToolsContactRead;
     const RENDER_EVENT = 'sfmc-ux-tools:contact-builder:render';
     const SETTING = 'contactBuilderCount';
     const ON = 'on';
@@ -55,26 +56,12 @@
      * @returns {Promise.<{id: string, name: string, count: number}|undefined>} what was read; nothing when it could not be read
      */
     async function read(id) {
-        try {
-            const response = await fetch(API + id, {
-                cache: 'no-store',
-                credentials: 'same-origin',
-                headers: { Accept: 'application/json' },
-                method: 'GET',
-                redirect: 'error',
-            });
-            if (!response.ok) {
-                return;
-            }
-            const body = await response.json();
-            const count = body?.rowCount;
-            if (!Number.isSafeInteger(count) || count < 0 || typeof body.name !== 'string') {
-                return;
-            }
-            return { id, name: body.name, count };
-        } catch {
-            // no answer, or one that is no JSON: not read
+        const body = await ask(id);
+        const count = body?.rowCount;
+        if (!Number.isSafeInteger(count) || count < 0 || typeof body.name !== 'string') {
+            return;
         }
+        return { id, name: body.name, count };
     }
 
     /**

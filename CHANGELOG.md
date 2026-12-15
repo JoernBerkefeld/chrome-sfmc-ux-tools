@@ -62,6 +62,11 @@
     - **Sorting fixed:** Marketing Cloud sorts every **N/A** into one unsorted block, including the web and public apps. Sorted by either column, the rows now follow their real times, and rows without a time always come last.
     - **Exact times:** the list itself only says "3 months ago". The extension reads the exact times from the same data the list loads. Sorting and searching keep the right bubble on every row.
     - **Read only.** It needs no new permission.
+- **Users: Last Login, MFA and disabled users at a glance.** Under **Setup > Administration > Users > Users**:
+    - **Last Login** of enabled users: green within the last 4 weeks, orange within the last 3 months, red when longer ago.
+    - **MFA "Not Enrolled"** of enabled users: red with a small yellow alert sign.
+    - **Disabled users** are greyed out in every column.
+    - **Read only.** It needs no new permission.
 
 ### Changed
 

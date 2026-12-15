@@ -1,0 +1,21 @@
+/*
+ * SFMC UX Tools — Setup > Users: rows of disabled users greyed out (users-health.js). The bubbles
+ * come from installed-packages-health.css.
+ */
+tr.sfmc-ux-tools-user--disabled > td,
+tr.sfmc-ux-tools-user--disabled > td * {
+    color: #8a8f94 !important;
+}
+
+/*
+ * The bubble sits on the grid's own text box, whose inline style takes away its padding and gives
+ * it the width of the column: it gets its padding back and shrinks to its text.
+ */
+tr[id^='grid1_row_'] .sfmc-ux-tools-health {
+    padding: 0 6px !important;
+    width: auto !important;
+}
+
+tr[id^='grid1_row_'] .sfmc-ux-tools-health--expired {
+    padding-left: 4px !important;
+}

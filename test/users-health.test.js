@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { JSDOM } from 'jsdom';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const ruleScript = read('../src/installed-packages-health-rule.js');
+const script = read('../src/users-health.js');
+const manifest = JSON.parse(read('../src/manifest.json'));
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = async () => {
+    for (let round = 0; round < 5; round++) {
+        await tick();
+    }
+};
+const MARK = 'sfmc-ux-tools-health';
+const DAY = 86_400_000;
+
+// the grid's columns as seen on a live account, 2026-12-15; SID and ID are hidden
+const COLUMNS = [
+    'Checked',
+    'SID',
+    'ID',
+    'Name',
+    'Email',
+    'UserID',
+    'LastSuccessfulLogin',
+    'ActiveFlag',
+    'MFAState',
+    'LatestAuthNContext',
+    'IsSso',
+    'ExternalKey',
+    'ImpersonationTimeInMinutes',
+    '',
+].map((field) => ({ DataField: field, Visible: field !== 'SID' && field !== 'ID' }));
+
+/**
+ * Builds a row of the grid's data, with invented values.
+ *
+ * @param {string} name the user's name
+ * @param {number|null} daysAgo days since the last login, or null for none
+ * @param {string} status Enabled or Disabled
+ * @param {string} mfa Enrolled or Not Enrolled
+ * @returns {Array} the row's values
+ */
+function record(name, daysAgo, status, mfa) {
+    const date = daysAgo === null ? null : new Date(Date.now() - daysAgo * DAY);
+    return [
+        false,
+        'sid',
+        1,
+        name,
+        `${name}@example.com`,
+        name,
+        date ? [date, '01/02/2026 10:00'] : null,
+        status,
+        mfa,
+        '',
+        'Disabled',
+        name,
+        '',
+    ];
+}
+
+const DATA = [
+    record('fresh', 3, 'Enabled', 'Enrolled'),
+    record('quiet', 50, 'Enabled', 'Not Enrolled'),
+    record('stale', 400, 'Enabled', 'Enrolled'),
+    record('gone', 900, 'Disabled', 'Not Enrolled'),
+];
+
+/**
+ * Opens the users list with the script running in the page's world.
+ *
+ * @returns {Promise.<Window>} the page
+ */
+async function page() {
+    const visible = COLUMNS.filter((column) => column.Visible);
+    const rows = DATA.map(
+        (values, index) =>
+            `<tr id="grid1_row_${index}" class="Row">${visible
+                .map((column) => {
+                    const value = values[COLUMNS.indexOf(column)];
+                    const text = Array.isArray(value) ? value[1] : String(value ?? '');
+                    return `<td class="DataCell"><div>${text}</div></td>`;
+                })
+                .join('')}</tr>`,
+    ).join('');
+    const { window } = new JSDOM(`<table><tbody>${rows}</tbody></table>`, {
+        runScripts: 'outside-only',
+        url: 'https://members.s7.exacttarget.com/Content/Administration/Users/UserListing.aspx',
+    });
+    window.grid1 = { Table: { Columns: COLUMNS }, Data: DATA };
+    window.eval(ruleScript);
+    window.eval(script);
+    await settle();
+    return window;
+}
+
+/**
+ * Finds the text element of a user's cell.
+ *
+ * @param {Window} window the page
+ * @param {number} index the user's row
+ * @param {string} field the column's data field
+ * @returns {Element} the cell's text element
+ */
+function textOf(window, index, field) {
+    const visible = COLUMNS.filter((column) => column.Visible).map((column) => column.DataField);
+    return window.document.querySelector(`#grid1_row_${index}`).children[visible.indexOf(field)]
+        .firstElementChild;
+}
+
+const levelOf = (element) =>
+    [...element.classList].find((name) => name.startsWith(`${MARK}--`))?.slice(MARK.length + 2);
+
+test('the last login of enabled users is coloured by how long ago it was', async () => {
+    const window = await page();
+    assert.equal(levelOf(textOf(window, 0, 'LastSuccessfulLogin')), 'good');
+    assert.equal(levelOf(textOf(window, 1, 'LastSuccessfulLogin')), 'warn');
+    const stale = textOf(window, 2, 'LastSuccessfulLogin');
+    assert.equal(levelOf(stale), 'bad');
+    assert.equal(
+        stale.title,
+        'SFMC UX Tools: Last login on 01/02/2026 10:00. Check whether this user still needs access.',
+    );
+    assert.equal(
+        textOf(window, 0, 'LastSuccessfulLogin').title,
+        'SFMC UX Tools: Last login on 01/02/2026 10:00.',
+    );
+});
+
+test('disabled users are greyed out and get no bubbles', async () => {
+    const window = await page();
+    const row = window.document.querySelector('#grid1_row_3');
+    assert.ok(row.classList.contains('sfmc-ux-tools-user--disabled'));
+    assert.equal(textOf(window, 3, 'LastSuccessfulLogin').className, '');
+    assert.equal(textOf(window, 3, 'MFAState').className, '');
+    assert.match(
+        textOf(window, 3, 'ActiveFlag').title,
+        /^SFMC UX Tools: greyed out because this user is disabled\.$/,
+    );
+    assert.ok(
+        !window.document
+            .querySelector('#grid1_row_0')
+            .classList.contains('sfmc-ux-tools-user--disabled'),
+    );
+});
+
+test('MFA not enrolled is flagged only for enabled users', async () => {
+    const window = await page();
+    const missing = textOf(window, 1, 'MFAState');
+    assert.equal(levelOf(missing), 'expired');
+    assert.match(
+        missing.title,
+        /^SFMC UX Tools: This user has not set up multi-factor authentication\.$/,
+    );
+    assert.equal(textOf(window, 0, 'MFAState').className, '');
+});
+
+test('once painted, the list comes to rest', async () => {
+    const window = await page();
+    const changes = [];
+    new window.MutationObserver((records) => {
+        changes.push(...records);
+    }).observe(window.document.body, { attributes: true, childList: true, subtree: true });
+    await settle();
+    assert.deepEqual(changes, []);
+});
+
+test('the script runs in the page of the users list, after the rules', () => {
+    const entry = manifest.content_scripts.find((item) => item.js.includes('users-health.js'));
+    assert.deepEqual(entry.matches, [
+        'https://*.exacttarget.com/Content/Administration/Users/UserListing.aspx*',
+    ]);
+    assert.deepEqual(entry.js, ['installed-packages-health-rule.js', 'users-health.js']);
+    assert.deepEqual(entry.css, ['installed-packages-health.css', 'users-health.css']);
+    assert.equal(entry.world, 'MAIN');
+});

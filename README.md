@@ -503,6 +503,22 @@ Under **Setup → Platform Tools → Apps → Installed Packages**, the columns 
 - Searching the list keeps the right bubble on every row.
 - Read only: nothing is changed.
 
+### Users: see at a glance who has not logged in for a while
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+Under **Setup → Administration → Users → Users**:
+
+- **Last Login** of enabled users gets a bubble:
+    - green: within the last 4 weeks;
+    - orange: within the last 3 months;
+    - red: longer ago. Point at it: check whether this user still needs access.
+- **MFA "Not Enrolled"** of enabled users gets a red bubble with a yellow alert sign.
+- **Disabled users** are greyed out in every column.
+- Works on every page of the list, also after sorting or searching.
+- Read only: nothing is changed.
+- Salesforce Labs' Admin Studio (an AppExchange app) offers a user audit as a separate report. The extension marks the list in Setup itself, with nothing to install.
+
 ### Transactional messages: SMS, push and OTT
 
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)

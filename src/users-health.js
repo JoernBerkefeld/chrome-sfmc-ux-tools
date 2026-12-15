@@ -1,0 +1,206 @@
+/*
+ * SFMC UX Tools — Setup > Users: how recently each user logged in, and who is disabled or lacks MFA.
+ *
+ * For users whose status is Enabled, the value of "Last Login" gets a green, orange or red bubble
+ * (same rule as the last auth call of an installed package), and "Not Enrolled" in "MFA" gets a
+ * red bubble with a yellow alert sign. The rows of disabled users are greyed out.
+ *
+ * The list is a classic grid (window.grid1) whose values are read from its own data, because the
+ * shown date follows each user's date format. Row grid1_row_<n> shows grid1.Data[n]. Paging,
+ * sorting and searching load the page anew, so the script runs again each time. It runs in the
+ * page's world to read that data; it only adds classes and titles.
+ */
+(() => {
+    'use strict';
+
+    const rules = globalThis.sfmcUxToolsPackageHealth;
+    if (!rules) {
+        return;
+    }
+    const MADE_BY = 'SFMC UX Tools';
+    const ROW_ID = /^grid1_row_(\d+)$/;
+    // the data fields of the grid's columns
+    const FIELDS = {
+        lastLogin: 'LastSuccessfulLogin',
+        status: 'ActiveFlag',
+        mfa: 'MFAState',
+    };
+    // the values the grid's data holds
+    const ENABLED = 'Enabled';
+    const NOT_ENROLLED = 'Not Enrolled';
+    const MARK = 'sfmc-ux-tools-health';
+    const DISABLED = 'sfmc-ux-tools-user--disabled';
+    const LEVEL_CLASSES = Object.values(rules.LEVELS).map((level) => `${MARK}--${level}`);
+
+    /**
+     * Finds where the grid keeps a field: in its data, and among the cells of a row.
+     *
+     * @param {object[]} columns the grid's columns
+     * @param {string} field the data field
+     * @returns {{data: number, cell: number}|null} the positions, or null
+     */
+    function position(columns, field) {
+        const data = columns.findIndex((column) => column?.DataField === field);
+        if (data === -1) {
+            return null;
+        }
+        // hidden columns have no cell
+        const cell = columns.slice(0, data).filter((column) => column?.Visible !== false).length;
+        return { data, cell };
+    }
+
+    /**
+     * Gives a cell's text element its bubble and mouse-over, or takes them away.
+     *
+     * @param {Element|undefined} cell the table cell
+     * @param {string|null} level one of rules.LEVELS, or null for no bubble
+     * @param {string} [title] the mouse-over
+     */
+    function paint(cell, level, title) {
+        const text = cell?.firstElementChild;
+        if (!text) {
+            return;
+        }
+        const wanted = level ? `${MARK}--${level}` : null;
+        for (const name of LEVEL_CLASSES) {
+            if (name !== wanted && text.classList.contains(name)) {
+                text.classList.remove(name);
+            }
+        }
+        if (!wanted) {
+            if (text.classList.contains(MARK)) {
+                text.classList.remove(MARK);
+                text.removeAttribute('title');
+            }
+            return;
+        }
+        text.classList.add(MARK, wanted);
+        if (text.title !== title) {
+            text.title = title;
+        }
+    }
+
+    /**
+     * Writes the mouse-over of a last login's bubble.
+     *
+     * @param {string} level one of rules.LEVELS
+     * @param {string} shown the date and time the list shows
+     * @returns {string} the text
+     */
+    function lastLoginHover(level, shown) {
+        const advice =
+            level === rules.LEVELS.bad ? ' Check whether this user still needs access.' : '';
+        return `${MADE_BY}: Last login on ${shown}.${advice}`;
+    }
+
+    /**
+     * Brings every row of the list up to date.
+     */
+    function update() {
+        const grid = globalThis.grid1;
+        const columns = grid?.Table?.Columns;
+        const data = grid?.Data;
+        if (!Array.isArray(columns) || !Array.isArray(data)) {
+            return;
+        }
+        const statusAt = position(columns, FIELDS.status);
+        if (!statusAt) {
+            return;
+        }
+        const at = {
+            status: statusAt,
+            lastLogin: position(columns, FIELDS.lastLogin),
+            mfa: position(columns, FIELDS.mfa),
+        };
+        const now = new Date();
+        for (const row of document.querySelectorAll('tr[id^="grid1_row_"]')) {
+            const index = ROW_ID.exec(row.id)?.[1];
+            const record = index === undefined ? undefined : data[Number(index)];
+            if (Array.isArray(record)) {
+                paintRow(row, record, at, now);
+            }
+        }
+    }
+
+    /**
+     * Sets or removes an element's mouse-over.
+     *
+     * @param {Element|null|undefined} element the element
+     * @param {string} title the mouse-over, or '' for none
+     */
+    function setTitle(element, title) {
+        if (!element || (element.getAttribute('title') ?? '') === title) {
+            return;
+        }
+        if (title) {
+            element.title = title;
+        } else {
+            element.removeAttribute('title');
+        }
+    }
+
+    /**
+     * Tells whether a value is a valid date, also one made in another window.
+     *
+     * @param {unknown} value the value
+     * @returns {boolean} whether it is a valid date
+     */
+    const isDate = (value) =>
+        Object.prototype.toString.call(value) === '[object Date]' && !Number.isNaN(value.getTime());
+
+    /**
+     * Brings one row up to date.
+     *
+     * @param {HTMLTableRowElement} row the row
+     * @param {Array} record its values from the grid's data
+     * @param {{status: {data: number, cell: number}, lastLogin: ?{data: number, cell: number}, mfa: ?{data: number, cell: number}}} at where the fields are
+     * @param {Date} now the current time
+     */
+    function paintRow(row, record, at, now) {
+        const cells = row.children;
+        const isEnabled = record[at.status.data] === ENABLED;
+        row.classList.toggle(DISABLED, !isEnabled);
+        setTitle(
+            cells[at.status.cell]?.firstElementChild,
+            isEnabled ? '' : `${MADE_BY}: greyed out because this user is disabled.`,
+        );
+        if (at.lastLogin) {
+            const value = record[at.lastLogin.data];
+            const [date, shown = ''] = Array.isArray(value) ? value : [];
+            const level = isEnabled && isDate(date) ? rules.lastUseLevel(date, now) : null;
+            paint(cells[at.lastLogin.cell], level, lastLoginHover(level, String(shown)));
+        }
+        if (!at.mfa) {
+            return;
+        }
+        const isMissing = isEnabled && record[at.mfa.data] === NOT_ENROLLED;
+        paint(
+            cells[at.mfa.cell],
+            isMissing ? rules.LEVELS.expired : null,
+            `${MADE_BY}: This user has not set up multi-factor authentication.`,
+        );
+    }
+
+    let isScheduled = false;
+
+    /**
+     * Checks the list again once the current changes are done.
+     */
+    function schedule() {
+        if (isScheduled) {
+            return;
+        }
+        isScheduled = true;
+        setTimeout(() => {
+            isScheduled = false;
+            update();
+        }, 0);
+    }
+
+    // the grid may draw its rows after the page loaded; class and title changes are not watched
+    new MutationObserver(schedule).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+    });
+    schedule();
+})();

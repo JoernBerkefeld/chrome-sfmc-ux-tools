@@ -63,7 +63,7 @@
     - **Exact times:** the list itself only says "3 months ago". The extension reads the exact times from the same data the list loads. Sorting and searching keep the right bubble on every row.
     - **Read only.** It needs no new permission.
 - **Users: Last Login, MFA and disabled users at a glance.** Under **Setup > Administration > Users > Users**:
-    - **Last Login** of enabled users: green within the last 4 weeks, orange within the last 3 months, red when longer ago.
+    - **Last Login** of enabled users: green within the last 2 months, orange within the last 6 months, red when longer ago.
     - **MFA "Not Enrolled"** of enabled users: red with a small yellow alert sign.
     - **Disabled users** are greyed out in every column.
     - **Read only.** It needs no new permission.

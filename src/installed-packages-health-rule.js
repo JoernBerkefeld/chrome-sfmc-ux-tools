@@ -19,6 +19,9 @@
     const LAST_USE_RECENT_DAYS = 28;
     // a package that has not asked for a token for longer than this may be unused
     const LAST_USE_STALE_MONTHS = 3;
+    // a user's last login: green within the last 2 months, orange within 6, red when longer ago
+    const LAST_LOGIN_RECENT_MONTHS = 2;
+    const LAST_LOGIN_STALE_MONTHS = 6;
     const DAY_MS = 86_400_000;
     // Marketing Cloud writes its UTC times without a zone, e.g. 2024-03-04T07:16:05.653
     const ZONE_SUFFIX = /(?:Z|[+-]\d{2}:?\d{2})$/i;
@@ -127,6 +130,26 @@
             return LEVELS.good;
         }
         if (lastUse >= addMonths(now, -LAST_USE_STALE_MONTHS)) {
+            return LEVELS.warn;
+        }
+        return LEVELS.bad;
+    }
+
+    /**
+     * Tells how recently a user logged in.
+     *
+     * @param {Date|null} lastLogin the user's last login
+     * @param {Date} now the current time
+     * @returns {string} one of LEVELS except expired
+     */
+    function lastLoginLevel(lastLogin, now) {
+        if (!lastLogin) {
+            return LEVELS.none;
+        }
+        if (lastLogin >= addMonths(now, -LAST_LOGIN_RECENT_MONTHS)) {
+            return LEVELS.good;
+        }
+        if (lastLogin >= addMonths(now, -LAST_LOGIN_STALE_MONTHS)) {
             return LEVELS.warn;
         }
         return LEVELS.bad;
@@ -243,6 +266,7 @@
     globalThis.sfmcUxToolsPackageHealth = {
         LEVELS,
         lastUseHover,
+        lastLoginLevel,
         lastUseLevel,
         parseUtc,
         secretHover,

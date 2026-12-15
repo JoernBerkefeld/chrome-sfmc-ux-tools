@@ -63,9 +63,9 @@ function record(name, daysAgo, status, mfa) {
 }
 
 const DATA = [
-    record('fresh', 3, 'Enabled', 'Enrolled'),
-    record('quiet', 50, 'Enabled', 'Not Enrolled'),
-    record('stale', 400, 'Enabled', 'Enrolled'),
+    record('fresh', 50, 'Enabled', 'Enrolled'),
+    record('quiet', 100, 'Enabled', 'Not Enrolled'),
+    record('stale', 200, 'Enabled', 'Enrolled'),
     record('gone', 900, 'Disabled', 'Not Enrolled'),
 ];
 
@@ -128,6 +128,18 @@ test('the last login of enabled users is coloured by how long ago it was', async
         textOf(window, 0, 'LastSuccessfulLogin').title,
         'SFMC UX Tools: Last login on 01/02/2026 10:00.',
     );
+});
+
+test('a last login is orange from 2 months and red from 6 months ago', async () => {
+    const window = await page();
+    const { lastLoginLevel } = window.sfmcUxToolsPackageHealth;
+    const now = new window.Date(2026, 11, 15, 12);
+    const at = (month, day) => new window.Date(2026, month, day, 12);
+    assert.equal(lastLoginLevel(at(9, 15), now), 'good');
+    assert.equal(lastLoginLevel(at(9, 14), now), 'warn');
+    assert.equal(lastLoginLevel(at(5, 15), now), 'warn');
+    assert.equal(lastLoginLevel(at(5, 14), now), 'bad');
+    assert.equal(lastLoginLevel(null, now), 'none');
 });
 
 test('disabled users are greyed out and get no bubbles', async () => {

@@ -510,8 +510,8 @@ Under **Setup → Platform Tools → Apps → Installed Packages**, the columns 
 Under **Setup → Administration → Users → Users**:
 
 - **Last Login** of enabled users gets a bubble:
-    - green: within the last 4 weeks;
-    - orange: within the last 3 months;
+    - green: within the last 2 months;
+    - orange: within the last 6 months;
     - red: longer ago. Point at it: check whether this user still needs access.
 - **MFA "Not Enrolled"** of enabled users gets a red bubble with a yellow alert sign.
 - **Disabled users** are greyed out in every column.

@@ -167,7 +167,7 @@
         if (at.lastLogin) {
             const value = record[at.lastLogin.data];
             const [date, shown = ''] = Array.isArray(value) ? value : [];
-            const level = isEnabled && isDate(date) ? rules.lastUseLevel(date, now) : null;
+            const level = isEnabled && isDate(date) ? rules.lastLoginLevel(date, now) : null;
             paint(cells[at.lastLogin.cell], level, lastLoginHover(level, String(shown)));
         }
         if (!at.mfa) {

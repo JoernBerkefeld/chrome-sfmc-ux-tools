@@ -183,27 +183,20 @@
                 "all-bus-run.js",
                 "business-rules-all.js",
                 "security-settings-all.js",
-                "all-bus-both.js"
+                "all-bus-both.js",
+                "automation-schedule-zones.js",
+                "automation-schedule-rule.js",
+                "automation-schedule-load.js",
+                "automation-calendar.js"
             ],
             "css": [
                 "editor-codemirror.css",
                 "editor-highlight.css",
                 "transactional-messages.css",
                 "audit-trail.css",
-                "business-rules.css"
+                "business-rules.css",
+                "automation-calendar.css"
             ],
-            "run_at": "document_idle"
-        },
-        {
-            "matches": ["https://*.exacttarget.com/cloud/*"],
-            "include_globs": ["https://mc.*"],
-            "js": [
-                "automation-schedule-zones.js",
-                "automation-schedule-rule.js",
-                "automation-schedule-load.js",
-                "automation-calendar.js"
-            ],
-            "css": ["automation-calendar.css"],
             "run_at": "document_idle"
         },
         {

@@ -667,7 +667,7 @@
             return;
         }
         say();
-        const head = make('h3', 'prepare-head', 'Compare all business units');
+        const head = make('h3', 'prepare-head', texts.head ?? 'Compare all business units');
         const told = make(
             'p',
             'prepare-told',
@@ -681,7 +681,7 @@
         const access = make(
             'p',
             'access',
-            `Only business units your user has access to can be compared: ${MADE_BY} cannot read ${texts.what} of the others${list.others > 0 ? `, ${list.others} in this account` : ''}.`,
+            `Only business units your user has access to can be ${texts.done ?? 'compared'}: ${MADE_BY} cannot read ${texts.what} of the others${list.others > 0 ? `, ${list.others} in this account` : ''}.`,
         );
         const parts = [head, told, unsaved, access];
         if (pages.length > 0) {
@@ -753,9 +753,10 @@
      * goes on at once.
      *
      * @param {string} kind its kind, kept in its runs
-     * @param {{texts: {running: string, about: string, otherTab: string, tooLarge: string, what: string}, keys: {run: string, result?: string}, read: function(): Promise.<object>, store?: function(object, string, object): void, save?: function(object=): boolean, go?: function(string): void, onFinished: function(object): void, onStartFailed: function(string): void}} client
+     * @param {{texts: {running: string, about: string, otherTab: string, tooLarge: string, what: string, head?: string, done?: string}, keys: {run: string, result?: string}, read: function(): Promise.<object>, store?: function(object, string, object): void, save?: function(object=): boolean, go?: function(string): void, onFinished: function(object): void, onStartFailed: function(string): void}} client
      * the view: the overlay's heading and its icon's text, the line other tabs show, what is said
-     * when the run is too large for the tab, what is read ("the business rules"); where its run
+     * when the run is too large for the tab, what is read ("the business rules"), and, for a view
+     * that does not compare, the heading of the start and the word for "compared"; where its run
      * and its comparison are kept in the tab's session storage; how to read the business unit the
      * session is in (an error with parts, by what it reads, says why each part failed); how to
      * keep what was read (in run.results[mid] and run.extra, which goes into the comparison); how

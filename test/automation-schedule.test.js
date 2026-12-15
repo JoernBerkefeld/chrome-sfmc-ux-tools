@@ -364,6 +364,14 @@ test("dates and times are written as Automation Studio's column Last Run writes 
     assert.equal(zones.dateTime(utc('2026-12-13T23:30'), BERLIN), 'Dec 14, 2026 12:30 AM');
     assert.equal(zones.timeOfDay(utc('2026-06-01T10:00'), BERLIN), '12:00 PM');
     assert.equal(zones.timeOfDay(utc('2026-06-01T21:05'), BERLIN), '11:05 PM');
+    assert.equal(
+        zones.timeOfDay(utc('2026-06-01T21:05') + 7000, BERLIN, undefined, true),
+        '11:05:07 PM',
+    );
+    assert.equal(
+        zones.timeOfDay(utc('2026-06-01T21:05') + 7000, BERLIN, 'en-GB', true),
+        '23:05:07',
+    );
     assert.equal(zones.read('yesterday'), undefined);
     assert.equal(zones.read(), undefined);
 });

@@ -388,9 +388,10 @@ test('the loader gives nothing when the list cannot be read', async () => {
  *
  * @param {object} [account] what the account holds
  * @param {string} [now] the moment it is, in UTC: before every run of the account
+ * @param {(window: object) => void} [before] what is done to the page before the calendar's scripts run
  * @returns {Promise.<object>} the page, what was asked, what was sent to Automation Studio, and helpers
  */
-async function shell(account = ACCOUNT, now = '2026-11-30T12:00:00Z') {
+async function shell(account = ACCOUNT, now = '2026-11-30T12:00:00Z', before = () => {}) {
     const { window } = new JSDOM(
         `<!doctype html><body><iframe src="${APP}/AutomationStudioFuel3/"></iframe></body>`,
         { runScripts: 'outside-only', url: `${SHELL}/cloud/` },
@@ -417,6 +418,7 @@ async function shell(account = ACCOUNT, now = '2026-11-30T12:00:00Z') {
     document.querySelector('iframe').contentWindow.postMessage = (data, origin) => {
         sent.push({ ...data, origin });
     };
+    before(window);
     for (const script of [zonesScript, ruleScript, loadScript, calendarScript]) {
         window.eval(script);
     }
@@ -785,6 +787,9 @@ test('the manifest runs the calendar on the Marketing Cloud page, after what it 
         order.toSorted((a, b) => a - b),
     );
     assert.ok(order.every((index) => index !== -1));
+    // the run over all business units is there before the calendar registers with it
+    assert.ok(shellEntry.js.indexOf('all-bus-run.js') < order[0]);
+    assert.notEqual(shellEntry.js.indexOf('all-bus-run.js'), -1);
 });
 
 /**
@@ -910,12 +915,12 @@ test('the days before now show the runs that happened, and what differs from the
     // a run of 40 seconds is one line high, one of half an hour as high as half an hour
     assert.equal(height(first), ((18 / 44 / 24) * 100).toFixed(2));
     assert.equal(height(failed), ((0.5 / 24) * 100).toFixed(2));
-    assert.match(first.title, /^daily\nRan 6:15 AM – 6:16 AM \(40 s\)\nClick to open/);
-    assert.match(failed.title, /Ran 10:00 AM – 10:30 AM \(30 min\)\nStatus: Error\n/);
+    assert.match(first.title, /^daily\nRan 6:15:20 AM – 6:16:00 AM \(40 s\)\nClick to open/);
+    assert.match(failed.title, /Ran 10:00:00 AM – 10:30:00 AM \(30 min\)\nStatus: Error\n/);
     assert.ok(failed.classList.contains('sfmc-ux-tools-calendar-is-failed'));
     assert.ok(!first.classList.contains('sfmc-ux-tools-calendar-is-failed'));
     const [late, byHand] = tuesday.querySelectorAll('.sfmc-ux-tools-calendar-block');
-    assert.match(late.title, /\nPlanned for 6:15 AM, started 6:22 AM\.\n/);
+    assert.match(late.title, /\nPlanned for 6:15 AM, started 6:22:10 AM\.\n/);
     assert.match(byHand.title, /\nStarted by hand, not by the schedule\.\n/);
     // the run started by hand does not stand for the run of Wednesday it names
     const [missing] = wednesday.querySelectorAll('.sfmc-ux-tools-calendar-block');
@@ -981,7 +986,10 @@ test('the month view reads no runs of an automation that runs more often than ho
     const [monday] = find('column');
     const blocks = [...monday.querySelectorAll('.sfmc-ux-tools-calendar-block')];
     const many = blocks.find((block) => block.textContent === '⚠ quarter · 3 runs');
-    assert.match(many.title, /^quarter\n3 runs from 1:00 AM to 1:35 AM\n1 did not complete\.\n/);
+    assert.match(
+        many.title,
+        /^quarter\n3 runs from 1:00:05 AM to 1:35:45 AM\n1 did not complete\.\n/,
+    );
     assert.ok(many.classList.contains('sfmc-ux-tools-calendar-is-failed'));
     assert.ok(blocks.some((block) => /^⚠ quarter · \d+ no run found$/.test(block.textContent)));
     click('view', 'Month');
@@ -1025,4 +1033,229 @@ test('a day that was read while it went on is read again once it is over', async
     );
     assert.equal(find('now').length, 1);
     assert.ok(find('column')[3].querySelector('.sfmc-ux-tools-calendar-now'));
+});
+
+/**
+ * The run that reads every business unit, as the calendar uses it (all-bus-run.js), without any
+ * switching: it notes what the calendar registers and asks of it.
+ *
+ * @param {object} window the page
+ * @returns {{clients: Map.<string, object>, prepared: object[], kept?: object}} what was registered, each start that was shown, and what loadResult answers
+ */
+function engineOf(window) {
+    const state = { clients: new Map(), prepared: [], kept: undefined };
+    window.sfmcUxToolsAllBus = {
+        register: (kind, client) => state.clients.set(kind, client),
+        prepare: (container, kind, options) => {
+            container.replaceChildren();
+            state.prepared.push({ kind, options });
+        },
+        loadResult: () => state.kept,
+        notHome: (run) => `Not back in ${run.start.name}.`,
+    };
+    return state;
+}
+
+const blocks = (column) =>
+    [...column.querySelectorAll('.sfmc-ux-tools-calendar-block')].map((block) => block.textContent);
+const PARENT = { mid: '1', name: 'Parent' };
+const CHILD = { mid: '2', name: 'Child' };
+
+test('without the run over all business units the calendar has no such view', async () => {
+    const { say, texts } = await shell(HAPPENED, NOON);
+    await say(APP);
+    assert.ok(!texts('view').includes('All business units'));
+});
+
+test('all business units: the run reads the month up to its start, and the calendar shows it as read', async () => {
+    let engine;
+    const { say, find, texts, click, asked, sent, settle, setNow } = await shell(
+        HAPPENED,
+        NOON,
+        (page) => {
+            engine = engineOf(page);
+        },
+    );
+    await say(APP);
+    const client = engine.clients.get('automations');
+    assert.equal(client.keys.run, 'sfmcUxToolsCalendarRun');
+    click('view', 'All business units');
+    // nothing is kept yet: the start of the run is shown, in place of the calendar
+    assert.equal(engine.prepared.length, 1);
+    assert.equal(engine.prepared[0].kind, 'automations');
+    assert.equal(find('column').length, 0);
+
+    // the run reads the business unit the session is in
+    asked.length = 0;
+    const read = await client.read();
+    const runsAsked = asked.filter((path) => path.includes('/instance/'));
+    // December in Berlin starts at 23:00 UTC the day before; the run started at noon
+    assert.ok(
+        runsAsked.every((path) =>
+            path.includes('begin_date=2026-11-30T23:00:00.000Z&end_date=2026-12-16T12:00:00.000Z'),
+        ),
+    );
+    assert.equal(runsAsked.length, 2);
+    assert.deepEqual(structuredClone(read.runs['paused=']), [
+        [Date.parse('2026-12-14T08:00:00Z'), Date.parse('2026-12-14T08:00:30Z'), 0, 0, 0],
+    ]);
+    assert.equal(read.runs['daily='][2][3], 'Error');
+    const run = { extra: {}, results: {} };
+    client.store(run, PARENT.mid, read);
+    assert.equal(run.extra.calendar.at, Date.parse(NOON));
+    assert.equal(run.results[PARENT.mid], read);
+
+    // the other business unit was read minutes later: a run planned in between is not missed
+    const other = structuredClone(read);
+    other.automations = other.automations
+        .filter(({ name }) => name === 'daily')
+        .map((automation) => ({ ...automation, id: 'other=', name: 'other' }));
+    other.runs = { 'other=': null };
+    setNow('2026-12-16T12:20:00Z');
+    asked.length = 0;
+    client.onFinished({
+        at: '2026-12-16T12:20:00.000Z',
+        start: PARENT,
+        units: [PARENT, CHILD],
+        results: { 1: structuredClone(read), 2: other },
+        calendar: structuredClone(run.extra.calendar),
+        failed: [{ mid: '3', name: 'Closed', reason: 'No answer.' }],
+        isHome: true,
+    });
+    await settle();
+    // nothing is read after the run
+    assert.deepEqual(asked, []);
+    const [monday, , wednesday, thursday] = find('column');
+    assert.deepEqual(blocks(monday), ['6:15 AM daily', '9:00 AM paused', '10:00 AM daily · Error']);
+    // the automation whose runs could not be read shows nothing before the start of the run
+    assert.deepEqual(blocks(wednesday), ['6:15 AM daily · no run found']);
+    assert.deepEqual(blocks(thursday), ['6:15 AM daily', '6:15 AM other']);
+    const [first] = monday.querySelectorAll('.sfmc-ux-tools-calendar-block');
+    assert.equal(
+        first.title,
+        'daily\nBusiness unit: Parent (MID 1)\nRan 6:15:20 AM – 6:16:00 AM (40 s)',
+    );
+    assert.match(
+        thursday.querySelectorAll('.sfmc-ux-tools-calendar-block')[1].title,
+        /^other\nBusiness unit: Child \(MID 2\)\n/,
+    );
+    // a click opens nothing: the automation may be of another business unit
+    first.click();
+    assert.deepEqual(sent, []);
+    assert.ok(find('panel')[0].hasAttribute('open'));
+    const lines = texts('line');
+    assert.match(lines[0], /^2 of 4 automations of 2 business units have an active schedule/);
+    assert.ok(
+        lines.some((line) =>
+            /^All business units as read on Dec 16, 2026 1:00 PM \(2\): Parent, Child$/.test(line),
+        ),
+    );
+    assert.ok(
+        lines.includes('Business units that could not be read (1): Closed (MID 3): No answer.'),
+    );
+    assert.ok(lines.includes('Paused, nothing planned (1): paused (Parent)'));
+    assert.ok(lines.includes('Runs could not be read (1): other (Child)'));
+    assert.ok(
+        lines.some((line) => line.startsWith('Up to that moment, the days of December 2026')),
+    );
+
+    // looked at a day later, the plan still follows the moment of the run, without a gap
+    setNow('2026-12-17T12:00:00Z');
+    click('step', 'Today');
+    assert.deepEqual(blocks(find('column')[3]), ['6:15 AM daily', '6:15 AM other']);
+    assert.deepEqual(blocks(find('column')[2]), ['6:15 AM daily · no run found']);
+
+    // an earlier month was not read: it stays empty
+    click('view', 'Month');
+    click('step', '‹');
+    assert.equal(find('chip').length, 0);
+
+    // back to the business unit the session is in: read live again
+    click('view', 'This business unit');
+    await settle();
+    assert.ok(asked.some((path) => path.includes('/instance/')));
+    click('view', 'Week');
+    await settle();
+    assert.ok(texts('line').every((line) => !line.startsWith('All business units as read')));
+});
+
+test('all business units: after a switch the run takes its moments from what it kept', async () => {
+    let engine;
+    const { window, asked } = await shell(HAPPENED, NOON, (page) => {
+        engine = engineOf(page);
+    });
+    const client = engine.clients.get('automations');
+    await assert.rejects(client.read(), /could not be read/);
+    window.sessionStorage.setItem(
+        'sfmcUxToolsCalendarRun',
+        JSON.stringify({
+            extra: {
+                calendar: {
+                    from: Date.parse('2026-11-30T23:00:00Z'),
+                    at: Date.parse('2026-12-15T00:00:00Z'),
+                },
+            },
+        }),
+    );
+    const read = await client.read();
+    assert.ok(
+        asked.some((path) =>
+            path.includes('begin_date=2026-11-30T23:00:00.000Z&end_date=2026-12-15T00:00:00.000Z'),
+        ),
+    );
+    assert.equal(read.runs['daily='].length, 2);
+    assert.equal(read.total, 2);
+});
+
+test('all business units: what this tab kept is shown without a new run, and "Read again" starts one', async () => {
+    let engine;
+    const { say, click, texts } = await shell(HAPPENED, NOON, (page) => {
+        engine = engineOf(page);
+    });
+    await say(APP);
+    engine.kept = {
+        at: NOON,
+        start: PARENT,
+        units: [PARENT],
+        results: { 1: { automations: [DAILY], unread: ['lost'], total: 4, runs: {} } },
+        calendar: { from: Date.parse('2026-11-30T23:00:00Z'), at: Date.parse(NOON), user: USER },
+        failed: [],
+        isHome: false,
+    };
+    click('view', 'All business units');
+    assert.equal(engine.prepared.length, 0);
+    const lines = texts('line');
+    assert.ok(lines.includes('Could not be read (1): lost (Parent)'));
+    assert.ok(lines.includes('Not back in Parent.'));
+    click('step', 'Read again');
+    assert.equal(engine.prepared.length, 1);
+    // Cancel shows what was kept again
+    engine.prepared[0].options.onCancel();
+    assert.ok(texts('line').some((line) => line.startsWith('All business units as read')));
+});
+
+test('all business units: a run that cannot start says why, and the calendar goes on', async () => {
+    let engine;
+    const { say, click, texts, find, settle, document, sent } = await shell(
+        HAPPENED,
+        NOON,
+        (page) => {
+            engine = engineOf(page);
+        },
+    );
+    await say(APP);
+    click('view', 'All business units');
+    find('panel')[0].close();
+    engine.clients.get('automations').onStartFailed('No answer.');
+    await settle();
+    assert.ok(find('panel')[0].hasAttribute('open'));
+    assert.equal(texts('line')[0], 'All business units were not read: No answer.');
+    // the runs of this business unit are read again and drawn
+    assert.deepEqual(blocks(find('column')[1]), ['6:22 AM daily', '11:00 AM daily']);
+    // without Automation Studio on the page a click says where an automation opens
+    document.querySelector('iframe').remove();
+    find('block')[0].click();
+    assert.deepEqual(sent, []);
+    assert.ok(find('panel')[0].hasAttribute('open'));
+    assert.deepEqual(texts('note'), ['Open Automation Studio first: the automation opens there.']);
 });

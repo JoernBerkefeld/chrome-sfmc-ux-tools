@@ -30,7 +30,7 @@
     - **Automations that run so often that their runs would touch** are one tall striped block per day that says how often and how many times.
     - **Every automation has its own colour,** always the same one.
     - **⚠ marks automations that run more often than once an hour,** because they can use up the automation runs of the account quickly. They are also listed below the calendar.
-    - **Runs that happened are as long as they really took.** Their hover says start, end and length.
+    - **Runs that happened are as long as they really took.** Their hover says start and end to the second, and the length.
     - **Runs to come are as long as the automation took on average so far.**
     - **What differs from the plan is said:** a run that started late, a run started by hand, a run that did not complete (red border and its status), and a run today's schedule expected but that is not there (dashed outline).
     - **A red line marks now** on today.
@@ -39,6 +39,12 @@
     - **Named below the calendar:** paused schedules, schedules of a kind the extension does not know, and automations that could not be read.
     - **The month view shows the plan for automations that run more often than once an hour,** also before now. The day and the week view show their real runs.
     - **Only automations with a schedule are shown.**
+    - **All business units in one calendar (new).** The button **All business units** shows the scheduled automations of every business unit you have access to. Each hover names the business unit.
+        - **How it reads them:** Marketing Cloud only answers for the business unit you are in, so the tab switches to each business unit, one after another, and back. It tells you first, lists your other Marketing Cloud tabs, and nothing switches before you click **Start**.
+        - **What it shows:** the real runs of the current month up to the moment you clicked Start, and the plan after it. Earlier months stay empty. **Read again** reads all business units anew.
+        - **Automations that run more often than once an hour** show the plan there, also before that moment.
+        - **A run cannot be opened from there,** because an automation only opens in its own business unit. **This business unit** goes back to the normal calendar.
+        - **Kept only in the browser tab,** until you close it.
     - **Read only:** it reads the list of automations and each scheduled automation once per opening of the page, and the runs that happened for the days you look at. **Read again** reads everything anew. It needs no new permission.
 
 ### Changed

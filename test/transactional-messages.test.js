@@ -4932,6 +4932,8 @@ test('the manifest runs the script on the Marketing Cloud page only, in its top 
         // the panels Audit Trail and Business Rules, which this page also opens
         'audit-trail.css',
         'business-rules.css',
+        // the calendar of Automation Studio, which this page also opens
+        'automation-calendar.css',
     ]);
     // the rule that makes a key from a name comes first, for the form of a new message; the
     // theme of the code editor is the one chosen in the options, and so is "format on save"
@@ -4950,6 +4952,11 @@ test('the manifest runs the script on the Marketing Cloud page only, in its top 
         'security-settings-all.js',
         // the one run that reads the business rules and the Security Settings
         'all-bus-both.js',
+        // the calendar of Automation Studio, which uses the run over all business units
+        'automation-schedule-zones.js',
+        'automation-schedule-rule.js',
+        'automation-schedule-load.js',
+        'automation-calendar.js',
     ]);
     // the menu is in the page itself, not in the frames of the apps
     assert.equal(entry.all_frames, undefined);

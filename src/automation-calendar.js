@@ -18,6 +18,12 @@
  * days a view shows, once per day and opening. What differs from the plan is said: a run that
  * started in another minute than planned, a run that was started by hand, a run that did not
  * complete, and a run the schedule of today expects but that is not there.
+ *
+ * "All business units" shows the automations of every business unit the user has access to.
+ * Marketing Cloud answers only for the business unit the session is in, so the run of
+ * all-bus-run.js switches this tab to each of them, reads there, and switches back. What it read
+ * is kept in the tab's session storage and shown as it was at the moment the run started: the
+ * runs that happened in the month of that moment up to it, the plan after it.
  */
 (() => {
     'use strict';
@@ -25,6 +31,8 @@
     const zones = globalThis.sfmcUxToolsAutomationZones;
     const rules = globalThis.sfmcUxToolsAutomationRule;
     const loader = globalThis.sfmcUxToolsAutomationLoad;
+    // the run that reads every business unit (all-bus-run.js); without it there is no such view
+    const engine = globalThis.sfmcUxToolsAllBus;
     const stack = /^mc\.([a-z\d]+)\.exacttarget\.com$/.exec(location.hostname)?.[1];
     if (!stack || window.top !== globalThis) {
         return;
@@ -48,6 +56,12 @@
     // the status of a run that went through, as Marketing Cloud names it
     const COMPLETE = 'Complete';
     const OPEN_IT = 'Click to open the automation.';
+    // the run over all business units: its kind, and where it and what it read are kept, in the
+    // tab's session storage
+    const ALL_KIND = 'automations';
+    const ALL_RUN = 'sfmcUxToolsCalendarRun';
+    const ALL_RESULT = 'sfmcUxToolsCalendarAll';
+    const NOT_READ = 'The automations could not be read.';
     const DAY = 86_400_000;
     const MINUTE = 60_000;
     const SECOND = 1000;
@@ -110,6 +124,18 @@
     let failedRuns = new Set();
     // per automation what its runs say for all days: worked out once after each reading
     let facts = new Map();
+    // the user as Marketing Cloud names them: their zone and locale
+    let reader;
+    // true while the calendar shows all business units, as the run read them
+    let isAll = false;
+    // what the run over all business units read, while it is shown
+    let all;
+    // what a run over all business units that starts on this page reads: the moments its runs
+    // started between, and the user
+    let pending;
+    let modeButtons = new Map();
+    // why the last run over all business units did not start, said below the calendar
+    let problem;
 
     /**
      * Creates an element of the calendar.
@@ -172,7 +198,7 @@
      * @returns {HTMLButtonElement} the button
      */
     function runButton(part, content, title, automation) {
-        const element = button(part, content, title, () => openAutomation(automation.id));
+        const element = button(part, content, title, () => isAll || openAutomation(automation.id));
         element.style.setProperty(`--${NAME}-hue`, String(hueOf(automation.id)));
         return element;
     }
@@ -336,7 +362,13 @@
         const frame = [...document.querySelectorAll('iframe')].find((candidate) =>
             candidate.src.startsWith(APP + APP_PATH),
         );
-        frame?.contentWindow.postMessage({ type: SHOW, id }, APP);
+        if (!frame) {
+            // the calendar is still open after the run over all business units ended on
+            // Marketing Cloud's first page
+            note.textContent = 'Open Automation Studio first: the automation opens there.';
+            return;
+        }
+        frame.contentWindow.postMessage({ type: SHOW, id }, APP);
         dialog.close();
     }
 
@@ -367,7 +399,7 @@
                 label: (often ? OFTEN_MARK : '') + automation.name,
                 words: rules.cadence(rule),
                 hover: [
-                    automation.name,
+                    ...titleOf(automation),
                     ...(often ? [OFTEN_MARK + OFTEN_NOTE] : []),
                     line.text,
                     ...(automation.average
@@ -375,12 +407,40 @@
                               `Takes about ${lasted(automation.average)} (average of ${automation.runCount} ${automation.runCount === 1 ? 'run' : 'runs'}).`,
                           ]
                         : []),
-                    OPEN_IT,
+                    ...opens(),
                 ].join('\n'),
             });
         }
         return found;
     }
+
+    /**
+     * The first lines of an automation's mouse-over: its name and, with all business units, the
+     * business unit it is in.
+     *
+     * @param {{name: string, unit?: {mid: string, name: string}}} automation the automation
+     * @returns {string[]} the lines
+     */
+    const titleOf = ({ name, unit }) => [
+        name,
+        ...(unit ? [`Business unit: ${unit.name} (MID ${unit.mid})`] : []),
+    ];
+
+    /**
+     * The name of an automation in a list below the calendar.
+     *
+     * @param {{name: string, unit?: {name: string}}} automation the automation
+     * @returns {string} the name; with all business units, with the business unit it is in
+     */
+    const nameOf = ({ name, unit }) => (unit ? `${name} (${unit.name})` : name);
+
+    /**
+     * The last line of a run's mouse-over: what a click does. With all business units a click
+     * does nothing, as an automation only opens in its own business unit.
+     *
+     * @returns {string[]} the line, if there is one
+     */
+    const opens = () => (isAll ? [] : [OPEN_IT]);
 
     /**
      * Writes how long something took.
@@ -411,6 +471,14 @@
     const clock = (time) => zones.timeOfDay(time, shown.zone, shown.locale);
 
     /**
+     * The time of day of a moment with its seconds, for the start and end of a run that happened.
+     *
+     * @param {number} time the point in time
+     * @returns {string} for example "6:15:07 AM"
+     */
+    const exact = (time) => zones.timeOfDay(time, shown.zone, shown.locale, true);
+
+    /**
      * The moment up to which a day shows what happened; after it, it shows what is planned.
      *
      * @param {number} day the day
@@ -419,7 +487,10 @@
     function edgeOf(day) {
         const from = startOf(day);
         const to = startOf(day + 1);
-        return Math.max(from, Math.min(to, readDays.get(day)?.at ?? Date.now()));
+        // all business units are shown as they were read: the plan follows that moment, also
+        // when the calendar is looked at later
+        const read = readDays.get(day)?.at ?? (isAll ? all.at : Date.now());
+        return Math.max(from, Math.min(to, read));
     }
 
     /**
@@ -431,8 +502,8 @@
     function told(run) {
         const lines = [
             run.end
-                ? `Ran ${clock(run.start)} – ${clock(run.end)} (${lasted(run.end - run.start)})`
-                : `Started ${clock(run.start)}, no end yet`,
+                ? `Ran ${exact(run.start)} – ${exact(run.end)} (${lasted(run.end - run.start)})`
+                : `Started ${exact(run.start)}, no end yet`,
         ];
         const isFailed = Boolean(run.end && run.status !== COMPLETE);
         if (isFailed) {
@@ -444,7 +515,7 @@
         if (isByHand) {
             lines.push('Started by hand, not by the schedule.');
         } else if (isLate) {
-            lines.push(`Planned for ${clock(run.planned)}, started ${clock(run.start)}.`);
+            lines.push(`Planned for ${clock(run.planned)}, started ${exact(run.start)}.`);
         }
         return { lines, isFailed, isByHand, isLate };
     }
@@ -531,7 +602,7 @@
                 readDays.has(day) && !isRead && !failedRuns.has(`${automation.id} ${day}`);
             const edge = isPlanOnly ? from : edgeOf(day);
             const head = [
-                automation.name,
+                ...titleOf(automation),
                 ...(isOften(automation) ? [OFTEN_MARK + OFTEN_NOTE] : []),
             ];
             const { happened, first, kept } = factsOf(automation.id);
@@ -551,7 +622,7 @@
                         isFailed,
                         isByHand,
                         isLate,
-                        hover: [...head, ...lines, OPEN_IT].join('\n'),
+                        hover: [...head, ...lines, ...opens()].join('\n'),
                     });
                 }
             }
@@ -585,7 +656,7 @@
                         hover: [
                             ...head,
                             `Expected at ${clock(time)} by the schedule of today, but no run was found.`,
-                            OPEN_IT,
+                            ...opens(),
                         ].join('\n'),
                     });
                 }
@@ -698,14 +769,14 @@
         return {
             text: `${label} · ${count} ${what}`,
             hover: [
-                automation.name,
+                ...titleOf(automation),
                 kind === 'missing'
                     ? `${count} runs expected from ${clock(start)} by the schedule of today, but none was found.`
-                    : `${count} runs from ${clock(start)} to ${clock(block.until)}`,
+                    : `${count} runs from ${exact(start)} to ${exact(block.until)}`,
                 ...(failed ? [`${failed} did not complete.`] : []),
                 ...(late ? [`${late} started in another minute than planned.`] : []),
                 ...(hand ? [`${hand} started by hand, not by the schedule.`] : []),
-                OPEN_IT,
+                ...opens(),
             ].join('\n'),
         };
     }
@@ -802,9 +873,9 @@
             return {
                 text: `${count}× ${label} · no run found`,
                 hover: [
-                    automation.name,
+                    ...titleOf(automation),
                     `${count} runs expected by the schedule of today, but none was found.`,
-                    OPEN_IT,
+                    ...opens(),
                 ].join('\n'),
                 failed,
             };
@@ -815,10 +886,10 @@
             // a day of runs that are all planned says what a planned run says
             hover: real
                 ? [
-                      automation.name,
+                      ...titleOf(automation),
                       `${real} ${real === 1 ? 'run' : 'runs'} happened${count > real ? `, ${count - real} more planned` : ''}.`,
                       ...(failed ? [`${failed} did not complete.`] : []),
-                      OPEN_IT,
+                      ...opens(),
                   ].join('\n')
                 : first.hover,
             failed,
@@ -877,11 +948,17 @@
      * Says below the calendar which zone the times are in and which schedules are not drawn.
      */
     function renderBelow() {
+        if (!data) {
+            below.replaceChildren(...(problem ? [make('p', 'line', problem)] : []));
+            return;
+        }
         const paused = [];
         const unclear = [];
         const often = [];
         let active = 0;
-        for (const { name, scheduleObject } of data.automations) {
+        for (const automation of data.automations) {
+            const { scheduleObject } = automation;
+            const name = nameOf(automation);
             if (scheduleObject.scheduleStatus === PAUSED) {
                 paused.push(name);
             } else if (scheduleObject.scheduleStatus === ACTIVE) {
@@ -896,7 +973,9 @@
             }
         }
         const lines = [
-            `${active} of ${data.total} automations have an active schedule that is drawn. Times are in ${shown.zoneLabel}.`,
+            problem,
+            `${active} of ${data.total} automations ${isAll ? `of ${all.units.length} business units ` : ''}have an active schedule that is drawn. Times are in ${shown.zoneLabel}.`,
+            ...(isAll ? allLines() : []),
             often.length &&
                 `${OFTEN_MARK}Run more often than once an hour (${often.length}): ${often.join(', ')}. They can use up the automation runs of the account quickly.`,
             paused.length && `Paused, nothing planned (${paused.length}): ${paused.join(', ')}`,
@@ -904,14 +983,37 @@
                 `Schedule or time zone not understood, not drawn (${unclear.length}): ${unclear.join(', ')}`,
             data.unread.length &&
                 `Could not be read (${data.unread.length}): ${data.unread.join(', ')}`,
-            'Before now, the calendar shows the runs as they happened, with their real length. After now, it shows the plan; a planned run is as long as the automation took on average so far.',
-            view === 'month' &&
+            !isAll &&
+                'Before now, the calendar shows the runs as they happened, with their real length. After now, it shows the plan; a planned run is as long as the automation took on average so far.',
+            !isAll &&
+                view === 'month' &&
                 often.length &&
                 'The month view shows the plan for automations that run more often than once an hour, also before now. The day and the week view show their real runs.',
+            isAll &&
+                often.length &&
+                'Automations that run more often than once an hour show the plan, also before that moment.',
             unreadRuns.size &&
                 `Runs could not be read (${unreadRuns.size}): ${[...unreadRuns].toSorted((a, b) => a.localeCompare(b)).join(', ')}`,
         ];
         below.replaceChildren(...lines.filter(Boolean).map((line) => make('p', 'line', line)));
+    }
+
+    /**
+     * What is said below the calendar about what the run over all business units read.
+     *
+     * @returns {string[]} the lines
+     */
+    function allLines() {
+        const at = zones.dateTime(all.at, shown.zone, shown.locale);
+        const month = dayText('month', dayNumber(zones.wall(all.at, shown.zone)));
+        return [
+            `All business units as read on ${at} (${all.units.length}): ${all.units.map(({ name }) => name).join(', ')}`,
+            all.failed.length &&
+                `Business units that could not be read (${all.failed.length}): ${all.failed.map(({ name, mid, reason }) => `${name} (MID ${mid}): ${reason}`).join('; ')}`,
+            !all.isHome && engine.notHome(all),
+            `Up to that moment, the days of ${month} show the runs as they happened, with their real length; earlier days show nothing. After it, the calendar shows the plan; a planned run is as long as the automation took on average so far. "Read again" reads all business units anew.`,
+            'A run cannot be opened from here: an automation only opens in its own business unit.',
+        ].filter(Boolean);
     }
 
     /**
@@ -926,6 +1028,9 @@
         dateField.value = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         for (const [id, item] of viewButtons) {
             item.setAttribute('aria-pressed', String(id === view));
+        }
+        for (const [id, item] of modeButtons) {
+            item.setAttribute('aria-pressed', String(id === (isAll ? 'all' : 'one')));
         }
         const grid = view === 'month' ? monthGrid() : timeGrid();
         body.replaceChildren(grid);
@@ -943,6 +1048,10 @@
      * and draws the view again with them.
      */
     async function readRuns() {
+        // all business units are shown as the run read them: nothing is read after it
+        if (isAll) {
+            return;
+        }
         const { first, after } = span();
         // the month view leaves out the automations that run more often than once an hour
         const isFull = view !== 'month';
@@ -1008,17 +1117,214 @@
     }
 
     /**
-     * Reads the automations and draws them.
+     * Forgets the runs that were read.
      */
-    async function read() {
-        const mine = ++reading;
-        data = undefined;
+    function forget() {
         past = new Map();
         readDays = new Map();
         askedDays = new Set();
         unreadRuns = new Set();
         failedRuns = new Set();
         facts = new Map();
+    }
+
+    /**
+     * The zone and the way the times are shown in, for a user.
+     *
+     * @param {{timeZone?: {key: string, name?: string}, locale?: string}} [user] the user as Marketing Cloud names them
+     * @returns {{zone: string, zoneLabel: string, locale?: string, is24Hour: boolean}} the user's zone, or the browser's if theirs is not known; and their locale
+     */
+    function shownOf(user) {
+        const zone = zones.zoneOf(user?.timeZone?.key);
+        return {
+            ...(zone
+                ? { zone, zoneLabel: user.timeZone.name ?? user.timeZone.key }
+                : {
+                      zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+                      zoneLabel: BROWSER_ZONE,
+                  }),
+            // dates and times are written in the way of the user's own setting in Marketing Cloud
+            locale: zones.localeOf(user?.locale),
+            is24Hour: zones.is24Hour(user?.locale),
+        };
+    }
+
+    /**
+     * Reads what the calendar shows of the business unit the session is in, for the run over all
+     * business units: its scheduled automations, and the runs that started between the two
+     * moments of the run. The runs of an automation that runs more often than once an hour are
+     * not read: over all business units they would be too many to keep.
+     *
+     * @returns {Promise.<{automations: object[], unread: string[], total: number, runs: Object.<string, Array[]|null>}>} the automations, and per automation its runs, each as start, end, planned moment, status if it is not complete, and whether it was started to run once; null for runs that cannot be read
+     */
+    async function readUnit() {
+        let kept = pending;
+        if (kept) {
+            // the moment the run starts, the same for every business unit: up to it the runs
+            // that happened are read and shown, after it the plan
+            kept.at ??= Date.now();
+        } else {
+            try {
+                kept = JSON.parse(sessionStorage.getItem(ALL_RUN))?.extra?.calendar;
+            } catch {
+                // not what this script kept
+            }
+        }
+        const result = kept && (await loader.load(ask));
+        if (!result) {
+            throw new Error(NOT_READ);
+        }
+        const rare = result.automations.filter((automation) => !isOften(automation));
+        const found = await loader.history(ask, rare, kept.from, kept.at);
+        const runs = {};
+        for (const { id } of rare) {
+            runs[id] =
+                found
+                    .get(id)
+                    ?.map(({ start, end = 0, planned = 0, status, once }) => [
+                        start,
+                        end,
+                        planned,
+                        status === COMPLETE ? 0 : status,
+                        Number(once),
+                    ]) ?? null;
+        }
+        return { ...result, runs };
+    }
+
+    /**
+     * Shows what the run over all business units read.
+     *
+     * @param {object} result what it read, as all-bus-run.js keeps it
+     */
+    function showAll(result) {
+        reading++;
+        if (!dialog) {
+            build();
+        }
+        isAll = true;
+        all = { ...result, at: result.calendar.at };
+        reader = result.calendar.user;
+        shown = shownOf(reader);
+        forget();
+        const automations = [];
+        const unread = [];
+        let total = 0;
+        const firstDay = dayNumber(zones.wall(result.calendar.from, shown.zone));
+        const lastDay = dayNumber(zones.wall(all.at, shown.zone));
+        for (let day = firstDay; day <= lastDay; day++) {
+            readDays.set(day, { at: all.at, isFull: false });
+        }
+        for (const unit of result.units) {
+            const read = result.results[unit.mid];
+            total += read.total;
+            unread.push(...read.unread.map((name) => nameOf({ name, unit })));
+            for (const automation of read.automations) {
+                const mine = { ...automation, unit };
+                automations.push(mine);
+                const runs = read.runs[automation.id];
+                if (runs === null) {
+                    unreadRuns.add(nameOf(mine));
+                    for (let day = firstDay; day <= lastDay; day++) {
+                        failedRuns.add(`${automation.id} ${day}`);
+                    }
+                } else if (runs) {
+                    past.set(
+                        automation.id,
+                        new Map(
+                            runs.map((kept) => [
+                                kept[0],
+                                {
+                                    start: kept[0],
+                                    end: kept[1] || undefined,
+                                    planned: kept[2] || undefined,
+                                    status: kept[3] || COMPLETE,
+                                    once: Boolean(kept[4]),
+                                },
+                            ]),
+                        ),
+                    );
+                }
+            }
+        }
+        data = {
+            automations: automations.toSorted(
+                (a, b) => a.name.localeCompare(b.name) || a.unit.name.localeCompare(b.unit.name),
+            ),
+            unread,
+            total,
+        };
+        anchor ??= today();
+        note.textContent = '';
+        if (!dialog.open) {
+            dialog.showModal();
+        }
+        render();
+    }
+
+    /**
+     * Shows the start of the run over all business units in place of the calendar: what it does,
+     * and which other tabs show Marketing Cloud. Nothing switches before "Start".
+     */
+    function startAll() {
+        if (!shown) {
+            return;
+        }
+        // a reading of runs that is on its way is dropped, and with it the days it asked for
+        reading++;
+        askedDays = new Set();
+        problem = undefined;
+        pending = { from: startOf(monthOf(today())[0]), user: reader };
+        below.replaceChildren();
+        engine.prepare(body, ALL_KIND, {
+            say: (text = '') => {
+                note.textContent = text;
+            },
+            onCancel: leaveStart,
+        });
+    }
+
+    /**
+     * Leaves the start of the run over all business units: back to what the calendar showed.
+     */
+    function leaveStart() {
+        pending = undefined;
+        note.textContent = '';
+        if (isAll) {
+            render();
+        } else {
+            read();
+        }
+    }
+
+    /**
+     * Switches between the business unit the session is in and all business units.
+     *
+     * @param {boolean} isForAll true for all business units
+     */
+    function setMode(isForAll) {
+        problem = undefined;
+        if (!isForAll) {
+            read();
+            return;
+        }
+        const kept = engine.loadResult(ALL_RESULT);
+        if (kept?.calendar) {
+            showAll(kept);
+        } else {
+            startAll();
+        }
+    }
+
+    /**
+     * Reads the automations and draws them.
+     */
+    async function read() {
+        const mine = ++reading;
+        isAll = false;
+        all = undefined;
+        data = undefined;
+        forget();
         body.replaceChildren();
         below.replaceChildren();
         note.textContent = 'Reading the automations of this business unit …';
@@ -1038,16 +1344,8 @@
                 'The automations could not be read. Your session may have ended: reload the page and try again.';
             return;
         }
-        const zone = zones.zoneOf(user?.timeZone?.key);
-        shown = zone
-            ? { zone, zoneLabel: user.timeZone.name ?? user.timeZone.key }
-            : {
-                  zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
-                  zoneLabel: BROWSER_ZONE,
-              };
-        // dates and times are written in the way of the user's own setting in Marketing Cloud
-        shown.locale = zones.localeOf(user?.locale);
-        shown.is24Hour = zones.is24Hour(user?.locale);
+        reader = { timeZone: user?.timeZone, locale: user?.locale };
+        shown = shownOf(reader);
         data = result;
         anchor ??= today();
         note.textContent = '';
@@ -1107,8 +1405,35 @@
             range,
             dateField,
             views,
-            button('step', 'Read again', 'Reads the automations and their schedules again', read),
+            button('step', 'Read again', 'Reads the automations and their schedules again', () =>
+                isAll ? startAll() : read(),
+            ),
         );
+        if (engine) {
+            const modes = make('span', 'views');
+            modeButtons = new Map([
+                [
+                    'one',
+                    button(
+                        'view',
+                        'This business unit',
+                        'Shows the automations of the business unit you are in',
+                        () => setMode(false),
+                    ),
+                ],
+                [
+                    'all',
+                    button(
+                        'view',
+                        'All business units',
+                        `${MADE_BY}: shows the automations of every business unit you have access to. To read them, this tab switches to each business unit, one after another, and back; nothing switches before you click Start.`,
+                        () => setMode(true),
+                    ),
+                ],
+            ]);
+            modes.append(...modeButtons.values());
+            bar.append(modes);
+        }
         note = make('p', 'note');
         // read out by a screen reader when it changes: that it is reading, or why nothing shows
         note.setAttribute('role', 'status');
@@ -1128,7 +1453,10 @@
         if (!dialog.open) {
             dialog.showModal();
         }
-        if (data) {
+        if (isAll) {
+            // Automation Studio opens the calendar of the business unit it shows
+            read();
+        } else if (data) {
             // today goes on: what happened since the calendar was last open is read again
             const read = readDays.get(today());
             if (read) {
@@ -1139,6 +1467,33 @@
             read();
         }
     }
+
+    // the run over all business units; a run that this tab holds goes on here
+    engine?.register(ALL_KIND, {
+        texts: {
+            running: 'Reading the automations of all business units',
+            about: 'reads the scheduled automations of all business units for the calendar.',
+            otherTab: 'Another tab is reading the automations of all business units.',
+            tooLarge:
+                'The automations of all business units are more than this browser tab can keep, so the calendar cannot show them.',
+            what: 'the scheduled automations and their runs of this month',
+            head: 'Read all business units',
+            done: 'read',
+        },
+        keys: { run: ALL_RUN, result: ALL_RESULT },
+        read: readUnit,
+        store: (run, mid, read) => {
+            run.extra.calendar ??= pending;
+            run.results[mid] = read;
+        },
+        onFinished: showAll,
+        onStartFailed: (message) => {
+            dialog.showModal();
+            leaveStart();
+            problem = `All business units were not read: ${message}`;
+            renderBelow();
+        },
+    });
 
     // only Automation Studio of the same stack opens the calendar
     window.addEventListener('message', (event) => {

@@ -231,18 +231,23 @@
      * @param {number} time the point in time, in milliseconds
      * @param {string} zone a zone the browser knows
      * @param {string} [locale] the locale of the Marketing Cloud user
-     * @returns {string} for example 6:15 AM, or 06:15 for "en-GB"
+     * @param {boolean} [isExact] true to write the seconds too
+     * @returns {string} for example 6:15 AM, or 06:15 for "en-GB"; with seconds 6:15:07 AM
      */
-    function timeOfDay(time, zone, locale) {
+    function timeOfDay(time, zone, locale, isExact = false) {
         const known = localeOf(locale);
         if (known) {
-            return new Intl.DateTimeFormat(known, { timeZone: zone, timeStyle: 'short' }).format(
-                time,
-            );
+            return new Intl.DateTimeFormat(known, {
+                timeZone: zone,
+                timeStyle: isExact ? 'medium' : 'short',
+            }).format(time);
         }
-        const { hour, minute } = wall(time, zone);
+        const { hour, minute, second } = wall(time, zone);
         const half = 12;
-        return `${hour % half || half}:${String(minute).padStart(2, '0')} ${hour < half ? 'AM' : 'PM'}`;
+        const parts = [minute, ...(isExact ? [second] : [])].map((part) =>
+            String(part).padStart(2, '0'),
+        );
+        return `${hour % half || half}:${parts.join(':')} ${hour < half ? 'AM' : 'PM'}`;
     }
 
     /**

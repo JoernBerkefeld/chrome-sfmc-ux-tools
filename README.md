@@ -405,10 +405,10 @@ Automation Studio shows the schedule of one automation at a time. There is no pl
 - **Three views:** **Day**, **Week** and **Month**. The arrows move one day, week or month, **Today** jumps back, and the date field jumps to any date.
 - **Day and week** show each run at its time of day. Automations that run at the same time stand side by side.
 - **Automations that run so often that their runs would touch** (for example every 15 minutes) are one tall striped block that says how often and how many times, for example **Import orders · Every 15 minutes (96×)**. The stripes say: many runs, not one long one.
-- **A run that happened is as long as it really took,** at least one line of text so that it can be read. Point at it to read its start, its end and how long it took.
+- **A run that happened is as long as it really took,** at least one line of text so that it can be read. Point at it to read its start and its end to the second, and how long it took.
 - **A run that is still to come is as long as the automation took on average so far.** Its hover says the average and over how many runs. An automation that never ran gets one line.
 - **What differs from the plan is said:**
-    - **Started late:** the hover says **Planned for 6:15 AM, started 6:22 AM** when the run started in another minute than planned.
+    - **Started late:** the hover says **Planned for 6:15 AM, started 6:22:10 AM** when the run started in another minute than planned.
     - **Started by hand:** the hover says so when a run was not started by the schedule.
     - **Did not complete:** the run has a red border and shows the status Marketing Cloud gives it, for example **Error**.
     - **No run found:** a run that today's schedule expected but that is not there is a dashed outline. The schedule of earlier days cannot be read, so this only shows after the first run of that automation the calendar has read.
@@ -424,6 +424,16 @@ Automation Studio shows the schedule of one automation at a time. There is no pl
 - **The month view shows the plan for automations that run more often than once an hour,** also before now, because their real runs would be thousands. The day and the week view show their real runs.
 - **How far back Marketing Cloud keeps runs is not known.** Days before that stay empty.
 - **Only automations with a schedule are shown.** Runs of automations without one, for example file drops, are not in the calendar.
+- **All business units in one calendar:** the button **All business units** shows the scheduled automations of every business unit you have access to.
+    - **Why the tab switches:** Marketing Cloud only answers for the business unit you are in. So the tab switches to each business unit, one after another, reads there, and switches back to where you started.
+    - **Nothing switches before you click Start.** The calendar first says what it will do and lists your other Marketing Cloud tabs, because each switch reloads them too. Save open work first.
+    - **What you see:** the real runs of the current month up to the moment you clicked **Start**, and the plan after it. Days of earlier months stay empty.
+    - **Each hover names the business unit,** and the lists below the calendar do too.
+    - **Automations that run more often than once an hour** show the plan there, also before that moment.
+    - **A run cannot be opened from there,** because an automation only opens in its own business unit.
+    - **It is a picture of that moment.** **Read again** reads all business units anew; **This business unit** goes back to the normal calendar.
+    - **Business units that could not be read are named** below the calendar. Only business units your user has access to can be read.
+    - **Kept only in the browser tab,** until you close it. Nothing is stored anywhere else.
 - **Read only:** opening the calendar reads the list of automations and each scheduled automation once. The runs that happened are read for the days you look at, once per day; today is read again each time you open the calendar. **Read again** reads everything anew. It changes nothing.
 - **Only inside Marketing Cloud:** the button does not appear when Automation Studio is opened in a tab of its own.
 - **Always on.** This line has no switch.

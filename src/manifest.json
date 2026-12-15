@@ -247,6 +247,20 @@
             "run_at": "document_start"
         },
         {
+            "matches": ["https://*.marketingcloudapps.com/contactsmeta/*"],
+            "js": ["contact-builder-reload.js"],
+            "css": ["contact-builder-reload.css"],
+            "all_frames": true,
+            "run_at": "document_idle"
+        },
+        {
+            "matches": ["https://*.marketingcloudapps.com/contactsmeta/*"],
+            "js": ["contact-builder-reload-page.js"],
+            "world": "MAIN",
+            "all_frames": true,
+            "run_at": "document_idle"
+        },
+        {
             "matches": [
                 "https://*.marketingcloudapps.com/MobileConnectFuel3/*",
                 "https://*.marketingcloudapps.com/mobileconnectfuel3/*",

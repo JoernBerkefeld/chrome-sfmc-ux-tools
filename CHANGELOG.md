@@ -51,6 +51,17 @@
         - **A run cannot be opened from there,** because an automation only opens in its own business unit. **This business unit** goes back to the normal calendar.
         - **Kept only in the browser tab,** until you close it.
     - **Read only:** it reads the list of automations and each scheduled automation once per opening of the page, and the runs that happened for the days you look at. **Read again** reads everything anew. It needs no new permission.
+- **Installed Packages: coloured bubbles for Last Auth Call and Client Secret Expires.** Under **Setup > Platform Tools > Apps > Installed Packages** both columns now show their value in a green, orange, red or grey bubble, so old or expiring API integrations stand out.
+    - **Client secret:** green when it expires in more than 3 months, orange from 2 weeks to 3 months, red within 2 weeks.
+    - **Expired secret:** red with a small yellow alert sign. Point at it: the secret can no longer be used and needs to be rotated, or the package deleted.
+    - **Expired, but a staged secret is still valid:** red without the sign. Point at it to see until when the staged secret is valid.
+    - **Last auth call:** green when used within the last 4 weeks, orange within the last 3 months, red when longer ago.
+    - **Grey:** Marketing Cloud has no value.
+    - **Web and public apps:** Marketing Cloud writes **N/A** as their last auth call although it knows the time. The extension writes that time instead, the way the list writes the others (for example **2 months ago**), and colours it. Its hover says that Marketing Cloud wrote **N/A**.
+    - **Point at a bubble** to read the exact date and time, and what to do.
+    - **Sorting fixed:** Marketing Cloud sorts every **N/A** into one unsorted block, including the web and public apps. Sorted by either column, the rows now follow their real times, and rows without a time always come last.
+    - **Exact times:** the list itself only says "3 months ago". The extension reads the exact times from the same data the list loads. Sorting and searching keep the right bubble on every row.
+    - **Read only.** It needs no new permission.
 
 ### Changed
 

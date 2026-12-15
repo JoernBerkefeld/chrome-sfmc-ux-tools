@@ -480,6 +480,29 @@ When you add or edit an API integration under **Setup → Platform Tools → App
 - Works for all three integration types: **Web App**, **Public App** and **Server-to-Server**.
 - **Offline Access**, which a web app or public app has above the scopes, is left as you set it.
 
+### Installed Packages: see at a glance which API integrations are old or expiring
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+Under **Setup → Platform Tools → Apps → Installed Packages**, the columns **Last Auth Call** and **Client Secret Expires** get coloured bubbles.
+
+- **Client secret expires:**
+    - green: in more than 3 months;
+    - orange: in 2 weeks to 3 months;
+    - red: today or within 2 weeks;
+    - red with a yellow alert sign: already expired. It can no longer be used and needs to be rotated, or the package deleted.
+    - red without the sign: the active secret expired, but a staged secret is still valid. Point at it to see until when, then give the staged secret to every client and activate it.
+- **Last auth call:**
+    - green: used within the last 4 weeks;
+    - orange: used within the last 3 months;
+    - red: longer ago.
+- **Grey:** Marketing Cloud has no value.
+- **Web and public apps:** Marketing Cloud writes **N/A** as their last auth call, although it knows the time. The extension writes that time instead, the way the list writes the others (for example **2 months ago**), and colours it. Point at it to see that Marketing Cloud wrote **N/A** there.
+- **Point at a bubble** to read the exact date and time, and what to do.
+- **Sorting by these two columns works properly.** Marketing Cloud puts every **N/A** in one unsorted block, including the web and public apps. The extension sorts the rows by their real times, and rows without a time always come last.
+- Searching the list keeps the right bubble on every row.
+- Read only: nothing is changed.
+
 ### Transactional messages: SMS, push and OTT
 
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)

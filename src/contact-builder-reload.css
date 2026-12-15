@@ -1,0 +1,20 @@
+/*
+ * SFMC UX Tools — the Reload button next to Clear Record on the Records tab of a data extension
+ * in Contact Builder. It has Contact Builder's own button classes; only its size, its room and
+ * its symbol are set here.
+ */
+.sfmc-ux-tools-reload.btn {
+    line-height: 1;
+    margin-left: 8px;
+    padding: 4px 6px;
+}
+.sfmc-ux-tools-reload svg {
+    fill: none;
+    height: 14px;
+    stroke: currentcolor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.6;
+    vertical-align: middle;
+    width: 14px;
+}

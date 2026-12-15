@@ -403,8 +403,8 @@ Automation Studio shows the schedule of one automation at a time. There is no pl
 - **Every run is shown like a meeting,** for all automations of the business unit you are in that have a schedule.
 - **Before now you see what really happened,** after now what is planned. On today a red line marks now.
 - **Three views:** **Day**, **Week** and **Month**. The arrows move one day, week or month, **Today** jumps back, and the date field jumps to any date.
-- **Day and week** show each run at its time of day. Automations that run at the same time stand side by side. An hour is tall enough to tell runs a few minutes apart from each other.
-- **With more than 10 scheduled automations, day and week count the runs per start time** instead of drawing each automation, for example **12 runs**. Click a count to see the automations and to open one. **⚠** marks a start time with more than 10 runs. Automations that run more often than once an hour are not counted, because they start all the time; they are named below the calendar. The month view still shows each automation.
+- **Day and week** show each run at its time of day. The name comes first, then the time. Automations that run at the same time stand side by side; a run with free space beside it is as wide as that space. An hour is tall enough to tell runs a few minutes apart from each other.
+- **With more than 10 scheduled automations, day and week count the runs per start time** instead of drawing each automation, for example **12 runs**. The longer the bar, the more runs. Click a count: a panel on the right lists the automations, and a click there opens one. **⚠** marks a start time with more than 10 runs. Automations that run more often than once an hour are not counted, because they start all the time; they are named below the calendar. The month view still shows each automation.
 - **Automations that run so often that their runs would touch** (for example every 5 minutes) are one tall striped block that says how often and how many times, for example **Import orders · Every 5 minutes (288×)**. The stripes say: many runs, not one long one.
 - **A run that happened is as long as it really took,** at least one line of text so that it can be read. Point at it to read its start and its end to the second, and how long it took.
 - **A run that is still to come is as long as the automation took on average so far.** Its hover says the average and over how many runs. An automation that never ran gets one line.
@@ -414,7 +414,11 @@ Automation Studio shows the schedule of one automation at a time. There is no pl
     - **Did not complete:** the run has a red border and shows the status Marketing Cloud gives it, for example **Error**.
     - **No run found:** a run that today's schedule expected but that is not there is a dashed outline. The schedule of earlier days cannot be read, so this only shows after the first run of that automation the calendar has read.
 - **Paused automations** show their real runs before now and nothing after now.
-- **Month** shows one line per automation and day, with the time or the number of runs. Click a day's number to see that day.
+- **Month** shows up to three lines per day (four if that is all there is), one per automation, with the time or the number of runs.
+    - **+6 more** opens that day. So does a click on the day's number.
+    - **Automations that run several times on every day** stand in one row above the month instead of in every day, for example **Import orders · Every hour**. They only show in a day where a run failed or is missing.
+    - **A red badge** such as **1 failed** says how many runs did not complete on that day. Those lines come first.
+    - **Automations that run more often than once an hour:** their real runs are not read for the month, so a failed run of theirs may only show in the day and the week view.
 - **Every automation has its own colour,** always the same one, in every view and for every user. The colour is calculated from the automation, nothing is stored.
 - **⚠ marks automations that run more often than once an hour.** They can use up the automation runs of the account quickly. There can be good reasons for such a schedule; the sign only asks you to check. They are also listed below the calendar.
 - **Click a run** to open that automation in Automation Studio.
@@ -428,16 +432,19 @@ Automation Studio shows the schedule of one automation at a time. There is no pl
 - **All business units in one calendar:** the button **All business units** shows the scheduled automations of every business unit you have access to.
     - **Why the tab switches:** Marketing Cloud only answers for the business unit you are in. So the tab switches to each business unit, one after another, reads there, and switches back to where you started.
     - **Nothing switches before you click Start.** The calendar first says what it will do and lists your other Marketing Cloud tabs, because each switch reloads them too. Save open work first.
-    - **What you see:** how many runs start at each time, for example **15 runs**. The week view shows the count alone and the time on hover; the day view shows both. The view is there to find the times at which too much runs at once, and the times that are free.
+    - **What you see:** how many runs start at each time, for example **15 runs**. The longer the bar, the more runs. The week view shows the count alone and the time on hover; the day view also shows the time and the names of the first automations beside the bar. The view is there to find the times at which too much runs at once, and the times that are free.
     - **⚠ marks a start time with more than 10 runs.**
     - **Automations that run more often than once an hour are not counted,** because they start all the time. They are named below the calendar.
-    - **Click a count** to see which automations of which business units run at that time, each in its own colour.
+    - **Start times a few minutes apart** stand below each other, so a bar can be a little lower than its exact time. The hover and the panel say the exact time.
+    - **Click a count** to open a panel on the right. It lists the automations that run at that time, sorted by business unit, each in its own colour. It stays open while you tick business units.
     - **Tick boxes** above the calendar choose which business units are counted; all are ticked at first.
     - **Day and week only:** there is no month view across business units.
     - **Automation runs per year against the editions (new):** a strip above the calendar estimates how many automation runs the account has in a year.
         - **One card per edition** shows what it includes per year: Pro 15,000, Corporate 45,000 and Enterprise 100,000. A bar in each card shows how much of that this account is likely to use, for example **61% used** or **4.1× the limit**. A card that is exceeded is orange.
         - **It is an estimate:** the runs of the current month up to the moment you clicked **Start**, scaled to 365 days. The hover says how many runs and days it is based on.
         - **What is counted:** scheduled automations. Automations that run more often than once an hour count with the runs their schedule plans. Automations started by a file drop or a trigger are not counted.
+        - **System automations are not counted:** Marketing Cloud creates automations for its own features, for example **1234567-_MobileSubscriptionView-PS** for Einstein Engagement Scoring, or the ones that send data to Data 360. The Salesforce help says that system automations do not count toward the limit. The hover says how many of their runs were left out. They are still shown in the calendar, because they do run at those times; the tick box **System automations** hides them.
+        - **How they are recognised:** all their activities are of the kind **Data Factory Utility**. Their names do not matter.
         - **⚠ when the estimate is above all three editions.** As soon as it is above one of them, the hover says to ask your customer success manager or account executive for the real count and, if needed, about a change of licence, to avoid an unexpected bill.
         - **Marketing Cloud does not say which edition an account has,** which is why all three are shown. A contract can name other numbers.
     - **Before and after Start:** the real runs of the current month up to the moment you clicked **Start**, and the plan after it. Days of earlier months stay empty.
@@ -447,6 +454,7 @@ Automation Studio shows the schedule of one automation at a time. There is no pl
     - **It is a picture of that moment.** **Read again** reads all business units anew; **This business unit** goes back to the normal calendar.
     - **Business units that could not be read are named** below the calendar. Only business units your user has access to can be read.
     - **Kept only in the browser tab,** until you close it. Nothing is stored anywhere else.
+- **Tick box System automations:** hides the automations that Marketing Cloud created for its own features, for example for Einstein, so that your own ones are easier to see. The tick box only appears if there are any, also in the calendar of one business unit. They are shown at first.
 - **Read only:** opening the calendar reads the list of automations and each scheduled automation once. The runs that happened are read for the days you look at, once per day; today is read again each time you open the calendar. **Read again** reads everything anew. It changes nothing.
 - **Only inside Marketing Cloud:** the button does not appear when Automation Studio is opened in a tab of its own.
 - **Always on.** This line has no switch.

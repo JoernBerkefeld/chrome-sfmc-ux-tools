@@ -39,13 +39,16 @@
     - **Named below the calendar:** paused schedules, schedules of a kind the extension does not know, and automations that could not be read.
     - **The month view shows the plan for automations that run more often than once an hour,** also before now. The day and the week view show their real runs.
     - **Only automations with a schedule are shown.**
-    - **With more than 10 scheduled automations, day and week count the runs per start time** instead of drawing each automation. Click a count to see the automations.
+    - **With more than 10 scheduled automations, day and week count the runs per start time** instead of drawing each automation. The longer the bar, the more runs. Click a count to see the automations in a panel on the right.
+    - **Day and week show the name first, then the time,** and a run is as wide as the free space beside it.
+    - **The month view shows up to three lines per day and "+6 more",** which opens the day. A red badge says how many runs failed. Automations that run several times on every day stand in one row above the month.
     - **An hour is three times as tall as before,** so that runs a few minutes apart can be told from each other.
     - **All business units in one calendar (new).** The button **All business units** shows the scheduled automations of every business unit you have access to.
         - **How it reads them:** Marketing Cloud only answers for the business unit you are in, so the tab switches to each business unit, one after another, and back. It tells you first, lists your other Marketing Cloud tabs, and nothing switches before you click **Start**.
-        - **What it shows:** how many runs start at each time, for example **15 runs**, in the day and the week view. The week shows the count alone and the time on hover; the day shows both. **⚠** marks a start time with more than 10 runs. Click a count to see which automations of which business units run then, each in its own colour.
+        - **What it shows:** how many runs start at each time, for example **15 runs**, in the day and the week view. The longer the bar, the more runs. The week shows the count alone and the time on hover; the day also shows the time and the first automation names. **⚠** marks a start time with more than 10 runs. Click a count to open a panel with the automations that run then, sorted by business unit.
         - **Tick boxes** choose which business units are counted.
-        - **Automation runs per year against the editions (new):** a strip above the calendar estimates the runs of a year from the current month and sets them against what Pro (15,000), Corporate (45,000) and Enterprise (100,000) include. The hover says what the estimate is based on and, above an edition's number, whom to ask.
+        - **Automation runs per year against the editions (new):** a strip above the calendar estimates the runs of a year from the current month and sets them against what Pro (15,000), Corporate (45,000) and Enterprise (100,000) include. The hover says what the estimate is based on and, above an edition's number, whom to ask. Automations that Marketing Cloud creates for itself, for example for Einstein, are not counted, because Salesforce does not count them either.
+        - **Tick box System automations:** hides those automations in the calendar, also in the calendar of one business unit.
         - **Before and after Start:** the real runs of the current month up to the moment you clicked Start, and the plan after it. Earlier months stay empty. **Read again** reads all business units anew.
         - **Automations that run more often than once an hour** show the plan there, also before that moment.
         - **A run cannot be opened from there,** because an automation only opens in its own business unit. **This business unit** goes back to the normal calendar.

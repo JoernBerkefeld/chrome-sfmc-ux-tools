@@ -214,9 +214,9 @@ test('a day with a clock change keeps its hour lines, and a late run stays reada
     goTo('2027-03-28');
     click('view', 'Day');
     const [first, second] = find('block');
-    assert.equal(first.textContent, '12:00 PM noon');
+    assert.equal(first.textContent, 'noon · 12:00 PM');
     assert.equal(first.style.top, '50%');
-    assert.equal(second.textContent, '11:55 PM late');
+    assert.equal(second.textContent, 'late · 11:55 PM');
     // one line high, ending with the day
     const top = Number(second.style.top.replace('%', ''));
     const height = Number(second.style.height.replace('%', ''));
@@ -321,7 +321,11 @@ function answer(path, { entries, automations, user = USER, health = {}, runs = {
         return (
             entries && {
                 totalResults: entries.length,
-                entry: entries.slice(skip, skip + Number(query.get('$top'))),
+                // the list counts pages, not automations
+                entry: entries.slice(
+                    skip * Number(query.get('$top')),
+                    (skip + 1) * Number(query.get('$top')),
+                ),
             }
         );
     }
@@ -357,7 +361,7 @@ test('the loader reads the list page by page and only the scheduled automations'
     );
     assert.deepEqual(asked.slice(0, 2), [
         'automations/automation/definition/?$top=50&$skip=0&view=gridView',
-        'automations/automation/definition/?$top=50&$skip=50&view=gridView',
+        'automations/automation/definition/?$top=50&$skip=1&view=gridView',
     ]);
     assert.equal(asked.length, 2 + 25);
     assert.ok(asked.includes('bulk/automations/automation/definition/id5%3D'));
@@ -376,6 +380,35 @@ test('the loader reads the list page by page and only the scheduled automations'
     assert.ok(asked.every((path) => !path.includes('/health/')));
     assert.equal(result.automations[0].name, 'name 05');
     assert.equal(steps.at(-1), '25/25');
+});
+
+test('the loader marks the automations Marketing Cloud made for itself', async () => {
+    const { window } = new JSDOM('', { runScripts: 'outside-only' });
+    window.eval(loadScript);
+    const kinds = {
+        einstein: [[425]],
+        mixed: [[425, 300]],
+        own: [[300], [43]],
+        empty: [],
+        'no counts': [undefined],
+    };
+    const entries = Object.entries(kinds).map(([name, steps]) => ({
+        ...entry(`${name}=`, name),
+        processes: steps.map((step) => ({
+            workerCounts: step?.map((objectTypeId) => ({ objectTypeId })),
+        })),
+    }));
+    const automations = Object.fromEntries(
+        entries.map(({ id, name }) => [id, { id, name, scheduleObject: {} }]),
+    );
+    const result = await window.sfmcUxToolsAutomationLoad.load(async (path) =>
+        answer(path, { entries, automations }),
+    );
+    assert.equal(result.automations.length, 5);
+    assert.deepEqual(
+        [...result.automations].filter(({ isSystem }) => isSystem).map(({ name }) => name),
+        ['einstein'],
+    );
 });
 
 test('the loader gives nothing when the list cannot be read', async () => {
@@ -488,7 +521,7 @@ test('the week view shows each run as a block, runs that follow closely as one s
     const monday = find('column')[0];
     assert.deepEqual(
         [...monday.children].map((block) => block.textContent),
-        ['⚠ quarter · Every 5 minutes (288×)', '6:15 AM daily'],
+        ['⚠ quarter · Every 5 minutes (288×)', 'daily · 6:15 AM'],
     );
     const [quarter, daily] = monday.children;
     assert.equal(quarter.style.top, '0%');
@@ -544,10 +577,10 @@ test('the month view shows a line per automation and day, and leads to the day',
         [...cell('14').children].map((child) => child.textContent),
         ['14', '288× ⚠ quarter', '6:15 AM daily'],
     );
-    cell('14').firstChild.click();
+    cell('14').querySelector('button').click();
     assert.deepEqual(texts('range'), ['Monday, December 14, 2026']);
     assert.equal(find('column').length, 1);
-    assert.deepEqual(texts('block'), ['⚠ quarter · Every 5 minutes (288×)', '6:15 AM daily']);
+    assert.deepEqual(texts('block'), ['⚠ quarter · Every 5 minutes (288×)', 'daily · 6:15 AM']);
 });
 
 const hue = (element) => element.style.getPropertyValue('--sfmc-ux-tools-calendar-hue');
@@ -574,7 +607,7 @@ test('a user whose clock counts to 24 gets all times that way', async () => {
     });
     await say(APP);
     goTo('2026-12-16');
-    assert.deepEqual(texts('block').slice(1, 2), ['06:15 daily']);
+    assert.deepEqual(texts('block').slice(1, 2), ['daily · 06:15']);
     assert.deepEqual(texts('hour').slice(0, 2).concat(texts('hour').at(-1)), [
         '00:00',
         '01:00',
@@ -598,7 +631,7 @@ test('a German user reads German dates', async () => {
     await say(APP);
     goTo('2026-12-16');
     assert.deepEqual(texts('day-title').slice(0, 1), ['Mo., 14. Dez.']);
-    assert.deepEqual(texts('block').slice(1, 2), ['06:15 daily']);
+    assert.deepEqual(texts('block').slice(1, 2), ['daily · 06:15']);
     click('view', 'Month');
     assert.deepEqual(texts('range'), ['Dezember 2026']);
     assert.deepEqual(texts('weekday').slice(0, 2), ['Mo', 'Di']);
@@ -612,7 +645,7 @@ test("a user without a known locale gets the clock of Automation Studio's own li
     await say(APP);
     goTo('2026-12-16');
     assert.deepEqual(texts('hour').slice(0, 2), ['12 AM', '1 AM']);
-    assert.deepEqual(texts('block').slice(1, 2), ['6:15 AM daily']);
+    assert.deepEqual(texts('block').slice(1, 2), ['daily · 6:15 AM']);
 });
 
 test('only an automation that runs more often than once an hour is marked', async () => {
@@ -641,9 +674,9 @@ test('only an automation that runs more often than once an hour is marked', asyn
     assert.doesNotMatch(find('block')[0].title, /Rule:|SFMC UX Tools|Time zone/);
     click('view', 'Day');
     assert.deepEqual(texts('block').slice(0, 3), [
-        '12:00 AM ⚠ half',
-        '12:30 AM ⚠ half',
-        '12:30 AM hourly',
+        '⚠ half · 12:00 AM',
+        '⚠ half · 12:30 AM',
+        'hourly · 12:30 AM',
     ]);
     assert.match(texts('line')[1], /^⚠ Run more often than once an hour \(1\): half\./);
 });
@@ -669,7 +702,7 @@ test('a click on a run opens the automation in Automation Studio and closes the 
     const { document, say, goTo, click, sent } = await shell();
     await say(APP);
     goTo('2026-12-16');
-    click('block', '6:15 AM daily');
+    click('block', 'daily · 6:15 AM');
     assert.deepEqual(sent, [{ type: SHOW, id: 'daily=', origin: APP }]);
     assert.equal(document.querySelector('dialog').hasAttribute('open'), false);
 });
@@ -906,10 +939,10 @@ test('the days before now show the runs that happened, and what differs from the
         ),
     );
     assert.deepEqual(columns.slice(0, 4), [
-        ['6:15 AM daily', '9:00 AM paused', '10:00 AM daily · Error'],
-        ['6:22 AM daily', '11:00 AM daily'],
-        ['6:15 AM daily · no run found'],
-        ['6:15 AM daily'],
+        ['daily · 6:15 AM', 'paused · 9:00 AM', 'daily · 10:00 AM · Error'],
+        ['daily · 6:22 AM', 'daily · 11:00 AM'],
+        ['daily · 6:15 AM · no run found'],
+        ['daily · 6:15 AM'],
     ]);
     const [monday, tuesday, wednesday, thursday] = find('column');
     const [first, , failed] = monday.querySelectorAll('.sfmc-ux-tools-calendar-block');
@@ -1058,7 +1091,9 @@ function engineOf(window) {
 }
 
 const blocks = (column) =>
-    [...column.querySelectorAll('.sfmc-ux-tools-calendar-block')].map((block) => block.textContent);
+    [...column.querySelectorAll('.sfmc-ux-tools-calendar-block')].map(
+        (block) => (block.querySelector('.sfmc-ux-tools-calendar-count-text') ?? block).textContent,
+    );
 const PARENT = { mid: '1', name: 'Parent' };
 const CHILD = { mid: '2', name: 'Child' };
 
@@ -1167,13 +1202,25 @@ test('all business units: the run reads the month up to its start, and the calen
     assert.equal(find('detail').length, 0);
     thursday.querySelector('.sfmc-ux-tools-calendar-block').click();
     const [detail] = find('detail');
-    assert.match(detail.textContent, /^Thursday, December 17, 2026, 6:15 AM · 2 runs/);
+    assert.equal(
+        detail.getAttribute('aria-label'),
+        'Thursday, December 17, 2026, 6:15 AM · 2 runs',
+    );
+    // beside the calendar, not over it, with a heading per business unit
+    assert.equal(detail.previousElementSibling, find('time')[0]);
+    assert.deepEqual(
+        [...detail.querySelector('.sfmc-ux-tools-calendar-detail-list').children].map(
+            (line) => line.textContent,
+        ),
+        ['Child', 'other', 'Parent', 'daily'],
+    );
+    assert.equal(find('is-picked').length, 1);
     const listed = [...detail.querySelectorAll('.sfmc-ux-tools-calendar-chip')];
     assert.deepEqual(
         listed.map((line) => line.textContent),
-        ['daily · Parent', 'other · Child'],
+        ['other', 'daily'],
     );
-    assert.match(listed[1].title, /^other\nBusiness unit: Child \(MID 2\)\n/);
+    assert.match(listed[0].title, /^other\nBusiness unit: Child \(MID 2\)\n/);
     assert.notEqual(hue(listed[0]), hue(listed[1]));
     assert.notEqual(hue(listed[0]), '');
     // a click on a run opens nothing: the automation may be of another business unit
@@ -1182,8 +1229,13 @@ test('all business units: the run reads the month up to its start, and the calen
     assert.ok(find('panel')[0].hasAttribute('open'));
     detail.querySelector('.sfmc-ux-tools-calendar-close').click();
     assert.equal(find('detail').length, 0);
+    assert.equal(find('is-picked').length, 0);
+    assert.equal(
+        thursday.ownerDocument.activeElement,
+        thursday.querySelector('.sfmc-ux-tools-calendar-block'),
+    );
     first.click();
-    // Escape closes the box first, then the calendar
+    // Escape closes the panel first, then the calendar
     const escape = new window.Event('cancel', { cancelable: true });
     find('panel')[0].dispatchEvent(escape);
     assert.ok(escape.defaultPrevented);
@@ -1196,7 +1248,7 @@ test('all business units: the run reads the month up to its start, and the calen
         [...find('detail')[0].querySelectorAll('.sfmc-ux-tools-calendar-chip')].map(
             (line) => line.textContent,
         ),
-        ['daily · Parent', 'daily · Parent · Error'],
+        ['daily', 'daily · Error'],
     );
     // there is no month view, and the hours are three times as high as a short run needs
     assert.ok(find('view').find((view) => view.textContent === 'Month').hidden);
@@ -1207,11 +1259,15 @@ test('all business units: the run reads the month up to its start, and the calen
         [...find('filter')[0].querySelectorAll('label')].map((label) => label.textContent.trim()),
         ['Parent', 'Child'],
     );
+    // the panel stays with what it lists, and the place in the day stays too
+    find('scroll')[0].scrollTop = 7;
     boxes[1].click();
-    assert.equal(find('detail').length, 0);
+    assert.equal(find('detail').length, 1);
+    assert.equal(find('scroll')[0].scrollTop, 7);
     assert.deepEqual(blocks(find('column')[3]), ['1 run']);
     click('step', 'None');
     assert.equal(find('block').length, 0);
+    assert.equal(find('detail').length, 0);
     // the estimate counts the whole account: the tick boxes do not change it
     assert.match(find('limit')[0].textContent, /^188estimated/);
     click('step', 'All');
@@ -1269,6 +1325,43 @@ test('all business units: the run reads the month up to its start, and the calen
     );
     assert.ok(find('limit-fill').every((fill) => fill.style.width === '100%'));
     assert.equal(over.querySelectorAll('.sfmc-ux-tools-calendar-is-over').length, 3);
+
+    // what Marketing Cloud runs for itself does not count, but is still drawn
+    const own = structuredClone(read);
+    own.automations.find(({ name }) => name === 'daily').isSystem = true;
+    // one whose runs are not read counts with its plan: every five minutes for 15.5 days
+    own.automations.push({ ...structuredClone(QUARTER), isSystem: true });
+    client.onFinished({
+        at: '2026-12-16T12:20:00.000Z',
+        start: PARENT,
+        units: [PARENT],
+        results: { 1: own },
+        extra: {},
+        calendar: structuredClone(run.extra.calendar),
+        failed: [],
+        isHome: true,
+    });
+    const [without] = find('limit');
+    assert.match(without.textContent, /^23estimated/);
+    assert.match(
+        without.title,
+        /\nNot counted either: 4,4\d\d more runs, happened or planned, of system automations, which /,
+    );
+    assert.deepEqual(blocks(find('column')[0]), ['2 runs · 1 did not complete', '1 run']);
+
+    // the tick box hides them; the estimate stays
+    const tick = find('filter-unit').find((label) => label.textContent.includes('System'));
+    assert.ok(!tick.hidden);
+    tick.querySelector('input').click();
+    assert.deepEqual(blocks(find('column')[0]), ['1 run']);
+    assert.match(find('limit')[0].textContent, /^23estimated/);
+    assert.ok(
+        texts('line').includes(
+            'System automations, not shown (2): tick "System automations" to show them.',
+        ),
+    );
+    tick.querySelector('input').click();
+    assert.deepEqual(blocks(find('column')[0]), ['2 runs · 1 did not complete', '1 run']);
 
     // back to the business unit the session is in: read live again
     click('view', 'This business unit');
@@ -1352,7 +1445,7 @@ test('all business units: a run that cannot start says why, and the calendar goe
     assert.ok(find('panel')[0].hasAttribute('open'));
     assert.equal(texts('line')[0], 'All business units were not read: No answer.');
     // the runs of this business unit are read again and drawn
-    assert.deepEqual(blocks(find('column')[1]), ['6:22 AM daily', '11:00 AM daily']);
+    assert.deepEqual(blocks(find('column')[1]), ['daily · 6:22 AM', 'daily · 11:00 AM']);
     // without Automation Studio on the page a click says where an automation opens
     document.querySelector('iframe').remove();
     find('block')[0].click();
@@ -1394,7 +1487,7 @@ test('with more than ten scheduled automations the day and week count the runs p
     assert.deepEqual(blocks(thursday), ['10 runs', '1 run']);
     assert.ok(
         texts('line').includes(
-            'The day and the week view count the runs per start time. Click a count to see the automations.',
+            'The day and the week view count the runs per start time: the longer the bar, the more runs. Click a count to see the automations.',
         ),
     );
     // the first start time is in sight: the view scrolls to an hour above it
@@ -1409,6 +1502,20 @@ test('with more than ten scheduled automations the day and week count the runs p
     assert.deepEqual(blocks(find('column')[0]), ['10 runs · 6:15 AM', '1 run · 7:00 AM']);
     click('view', 'Month');
     assert.ok(texts('chip').includes('6:15 AM at six 00'));
+    // three lines a day, and the rest is one click away
+    const cell = find('cell').find((each) => each.textContent.startsWith('17'));
+    assert.equal(cell.querySelectorAll('.sfmc-ux-tools-calendar-chip').length, 3);
+    const more = cell.querySelector('.sfmc-ux-tools-calendar-more');
+    assert.equal(more.textContent, '+8 more');
+    more.click();
+    assert.deepEqual(texts('range'), ['Thursday, December 17, 2026']);
+    // the day names the first automations beside the count
+    const [busy] = find('names');
+    assert.deepEqual(
+        [...busy.children].map((name) => name.textContent),
+        ['at six 00', 'at six 01', 'at six 02', 'at six 03', '+6 more'],
+    );
+    click('view', 'Month');
     assert.ok(texts('line').every((line) => !line.startsWith('The day and the week view count')));
     click('view', 'Week');
     // in one business unit a run of the list opens its automation
@@ -1431,9 +1538,149 @@ test('an automation that runs more often than once an hour is not counted per st
     assert.deepEqual(blocks(find('column')[3]), ['10 runs', '1 run']);
     assert.ok(
         texts('line').includes(
-            'The day and the week view count the runs per start time. Click a count to see the automations. Automations that run more often than once an hour are not counted: they start all the time.',
+            'The day and the week view count the runs per start time: the longer the bar, the more runs. Click a count to see the automations. Automations that run more often than once an hour are not counted: they start all the time.',
         ),
     );
+});
+
+const percent = (text) => Number(text.replace('%', ''));
+const scheduled = (name, start, rule) => ({
+    id: `${name}=`,
+    name,
+    scheduleObject: schedule(start, rule),
+});
+
+test('the bars of a view have one scale, and start times that nearly touch keep the whole width', async () => {
+    const account = crowd(20);
+    const at = (name, time) => {
+        account.entries.push(entry(`${name}=`, name));
+        account.automations[`${name}=`] = {
+            ...DAILY,
+            id: `${name}=`,
+            name,
+            scheduleObject: schedule(`2026-12-14T${time}`, 'FREQ=DAILY;INTERVAL=1'),
+        };
+    };
+    at('close', '06:17:00');
+    for (const minute of ['00', '01', '02']) {
+        at(`ten ${minute}`, `10:${minute}:00`);
+    }
+    const { say, find } = await shell(account, NOON);
+    await say(APP);
+    const drawn = [...find('column')[3].querySelectorAll('.sfmc-ux-tools-calendar-block')].map(
+        (block) => ({
+            start: block.title.split(': ', 1)[0],
+            top: percent(block.style.top),
+            width: percent(block.style.width),
+            share: percent(block.querySelector('.sfmc-ux-tools-calendar-count-bar').style.width),
+        }),
+    );
+    const [busy, close, , ...ten] = drawn;
+    assert.deepEqual([busy.width, busy.share], [100, 100]);
+    // 06:17 starts a line below 06:15
+    assert.equal(close.width, 100);
+    assert.equal((close.top - busy.top).toFixed(2), ((18 / 132 / 24) * 100).toFixed(2));
+    // an earlier start time never stands below a later one
+    const tops = drawn.map(({ top }) => top);
+    assert.deepEqual(
+        tops,
+        tops.toSorted((a, b) => a - b),
+    );
+    assert.deepEqual(
+        ten.map(({ start }) => start),
+        ['10:00 AM', '10:01 AM', '10:02 AM'],
+    );
+    // three start times within two minutes stand side by side: their bars are as long as that
+    // of any other single run
+    assert.ok(ten.some(({ width }) => width < 100));
+    for (const { width, share } of [close, ...ten]) {
+        assert.equal(((width * share) / 100).toFixed(2), '5.00');
+    }
+});
+
+test('on the day the clocks go back, no start time moves to another hour', async () => {
+    const account = crowd(11);
+    for (const name of ['02:55:00', '02:58:00']) {
+        account.entries.push(entry(`${name}=`, name));
+        account.automations[`${name}=`] = {
+            ...DAILY,
+            id: `${name}=`,
+            name,
+            scheduleObject: schedule(`2026-12-14T${name}`, 'FREQ=DAILY;INTERVAL=1'),
+        };
+    }
+    const { say, find, goTo, click } = await shell(account, NOON);
+    await say(APP);
+    goTo('2027-10-31');
+    click('view', 'Day');
+    const [first, second] = find('block');
+    assert.match(first.title, /^2:55 AM/);
+    assert.match(second.title, /^2:58 AM/);
+    assert.ok(percent(second.style.top) >= percent(first.style.top));
+});
+
+test('a run beside an automation that runs all day is as wide as the free space', async () => {
+    const { say, find } = await shell(
+        {
+            entries: [...crowd(3).entries, entry('quarter=', 'quarter')],
+            automations: { ...crowd(3).automations, 'quarter=': QUARTER },
+        },
+        NOON,
+    );
+    await say(APP);
+    const wide = [...find('column')[3].querySelectorAll('.sfmc-ux-tools-calendar-block')].map(
+        (block) => [block.textContent, block.style.left, block.style.width],
+    );
+    // three runs at 06:15 share the column with the block of the whole day; at 07:00 there is
+    // only one
+    assert.deepEqual(wide, [
+        ['⚠ quarter · Every 5 minutes (288×)', '0%', '25%'],
+        ['at six 00 · 6:15 AM', '25%', '25%'],
+        ['at six 01 · 6:15 AM', '50%', '25%'],
+        ['at six 02 · 6:15 AM', '75%', '25%'],
+        ['late · 7:00 AM', '25%', '75%'],
+    ]);
+});
+
+test('the month view lifts out what runs several times every day, and shows failed runs first', async () => {
+    const all = [
+        scheduled('hourly', '2026-11-01T00:30:00', 'FREQ=HOURLY;INTERVAL=1'),
+        scheduled('new hourly', '2026-12-10T00:30:00', 'FREQ=HOURLY;INTERVAL=1'),
+        ...['a', 'b', 'c', 'd'].map((name) =>
+            scheduled(name, '2026-11-01T06:15:00', 'FREQ=DAILY;INTERVAL=1'),
+        ),
+        scheduled('evening', '2026-11-01T20:00:00', 'FREQ=DAILY;INTERVAL=1'),
+    ];
+    const { say, find, click, settle } = await shell(
+        {
+            entries: all.map(({ id, name }) => entry(id, name)),
+            automations: Object.fromEntries(all.map((each) => [each.id, each])),
+            runs: {
+                'evening=': [
+                    run(
+                        '2026-12-14T19:00:00Z',
+                        '2026-12-14T19:01:00Z',
+                        '2026-12-14T19:00:00Z',
+                        'Error',
+                    ),
+                ],
+            },
+        },
+        NOON,
+    );
+    await say(APP);
+    click('view', 'Month');
+    await settle();
+    // it runs on every day of the month; the one that began on a day of it stays in its days
+    assert.equal(find('every-day')[0].textContent, 'Several times every day:hourly · Every hour');
+    const lines = (day) =>
+        [...find('cell').find((cell) => cell.textContent.startsWith(day)).children].map(
+            (line) => line.textContent,
+        );
+    assert.deepEqual(lines('17'), ['17', '24× new hourly', '6:15 AM a', '6:15 AM b', '+3 more']);
+    assert.deepEqual(lines('14'), ['141 failed', '8:00 PM evening · Error']);
+    assert.equal(find('badge').length, 1);
+    assert.equal(find('badge')[0].title, '1 run did not complete on this day.');
 });
 
 test('ten scheduled automations are still drawn one by one', async () => {
@@ -1441,8 +1688,31 @@ test('ten scheduled automations are still drawn one by one', async () => {
     await say(APP);
     const texts = blocks(find('column')[3]);
     assert.equal(texts.length, 10);
-    assert.ok(texts.includes('6:15 AM at six 00'));
+    assert.ok(texts.includes('at six 00 · 6:15 AM'));
     assert.equal(find('is-count').length, 0);
+    // without system automations there is nothing to tick
+    assert.ok(find('filter-unit').every((label) => label.hidden));
+});
+
+test('system automations that are hidden do not make the calendar count', async () => {
+    const account = crowd(11);
+    account.entries = account.entries.map((each) =>
+        each.name.startsWith('at six')
+            ? { ...each, processes: [{ workerCounts: [{ objectTypeId: 425 }] }] }
+            : each,
+    );
+    const { say, find, click } = await shell(account, NOON);
+    await say(APP);
+    assert.ok(find('is-count').length > 0);
+    const [tick] = find('filter-unit');
+    assert.ok(!tick.hidden);
+    tick.querySelector('input').click();
+    assert.equal(find('is-count').length, 0);
+    assert.deepEqual(blocks(find('column')[3]), ['late · 7:00 AM']);
+    // the line below counts only what is drawn
+    assert.match(find('line')[0].textContent, /^1 of 12 automations have an active schedule/);
+    click('view', 'Month');
+    assert.ok(find('chip').every((chip) => chip.textContent === '7:00 AM late'));
 });
 
 test('a start time with more than ten runs is marked', async () => {

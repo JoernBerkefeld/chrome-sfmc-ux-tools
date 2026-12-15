@@ -14,6 +14,9 @@
  * there are in all. A run the schedule started names the moment it was planned for; a run started
  * by hand names the next planned run instead. How long an automation takes on average, in
  * seconds, and over how many runs, is an answer of its own.
+ *
+ * Seen live (2026-12-15): "$skip" of the list counts pages, that of the runs counts runs. The
+ * list names the kinds of activities of each automation.
  */
 (() => {
     'use strict';
@@ -30,6 +33,10 @@
     // automations per request of the list, as asked and answered live
     const PAGE_SIZE = 50;
     const SCHEDULED = 'scheduled';
+    // the kind of the Data Factory Utility activity. Marketing Cloud creates automations of
+    // nothing else for its own features, such as Einstein Engagement Scoring and data sent to
+    // Data 360
+    const DATA_FACTORY_UTILITY = 425;
     // automations read at the same time: as many requests as a browser sends to one host at once
     const AT_ONCE = 6;
 
@@ -63,6 +70,20 @@
     const moment = (text) => (text && Date.parse(text)) || undefined;
 
     /**
+     * Whether Marketing Cloud created an automation for a feature of its own.
+     *
+     * @param {{processes?: {workerCounts?: {objectTypeId: number}[]}[]}} entry the automation as the list has it
+     * @returns {boolean} whether all its activities are of the kind such automations have
+     */
+    function isSystem({ processes = [] }) {
+        const kinds = processes.flatMap(({ workerCounts = [] }) => workerCounts);
+        return (
+            kinds.length > 0 &&
+            kinds.every(({ objectTypeId }) => objectTypeId === DATA_FACTORY_UTILITY)
+        );
+    }
+
+    /**
      * Reads the list of automations, page by page.
      *
      * @param {(path: string) => Promise.<object|undefined>} ask asks Marketing Cloud's API
@@ -70,10 +91,8 @@
      */
     async function list(ask) {
         const entries = [];
-        for (;;) {
-            const page = await ask(
-                `${LIST}?$top=${PAGE_SIZE}&$skip=${entries.length}&view=gridView`,
-            );
+        for (let index = 0; ; index++) {
+            const page = await ask(`${LIST}?$top=${PAGE_SIZE}&$skip=${index}&view=gridView`);
             if (!Array.isArray(page?.entry)) {
                 return;
             }
@@ -89,7 +108,7 @@
      *
      * @param {(path: string) => Promise.<object|undefined>} ask asks Marketing Cloud's API; nothing for no answer
      * @param {(done: number, of: number) => void} [progress] told after each automation that was read
-     * @returns {Promise.<{automations: object[], unread: string[], total: number}|undefined>} the automations with a schedule (id, key, name, status, scheduledTime, scheduleObject, and where it has run: average, how long it takes in milliseconds, and runCount, over how many runs), the names of those that could not be read, and how many automations there are; nothing if the list cannot be read
+     * @returns {Promise.<{automations: object[], unread: string[], total: number}|undefined>} the automations with a schedule (id, key, name, status, scheduledTime, scheduleObject, isSystem if Marketing Cloud created it for itself, and where it has run: average, how long it takes in milliseconds, and runCount, over how many runs), the names of those that could not be read, and how many automations there are; nothing if the list cannot be read
      */
     async function load(ask, progress = () => {}) {
         const entries = await list(ask);
@@ -108,6 +127,9 @@
             } else if (answer.scheduleObject) {
                 const { id, key, name, status, scheduledTime, scheduleObject } = answer;
                 const automation = { id, key, name, status, scheduledTime, scheduleObject };
+                if (isSystem(entry)) {
+                    automation.isSystem = true;
+                }
                 // only a schedule that is active has runs to come, which are drawn that long
                 const health =
                     scheduleObject.scheduleStatus === ACTIVE &&

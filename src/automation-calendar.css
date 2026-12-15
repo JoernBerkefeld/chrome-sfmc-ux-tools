@@ -292,3 +292,153 @@
     border-left-color: #c23934;
     color: #8e030f;
 }
+
+/* with all business units: which of them are shown */
+.sfmc-ux-tools-calendar-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+    margin: 0 0 6px;
+    font-size: 12px;
+}
+.sfmc-ux-tools-calendar-filter[hidden],
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-view[hidden] {
+    display: none;
+}
+.sfmc-ux-tools-calendar-filter-unit {
+    white-space: nowrap;
+}
+/* the runs that start in one minute, counted: not the colour of one automation */
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-count {
+    border: 1px solid #fff;
+    border-left: 3px solid #5c6b7a;
+    background: #e6ebf0;
+    color: #1f2a36;
+}
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-count:hover,
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-count:focus-visible {
+    background: #d3dbe4;
+}
+/* more runs start at once than is good */
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-busy {
+    border-left: 3px solid #b86e00;
+    background: #fde9c8;
+    font-weight: 700;
+}
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-busy:hover,
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-busy:focus-visible {
+    background: #fbd9a0;
+}
+/* a start time at which a run did not complete, and one at which no run was found */
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-count.sfmc-ux-tools-calendar-is-failed {
+    border: 1px solid #c23934;
+    border-left: 3px solid #c23934;
+    color: #8e030f;
+}
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-count.sfmc-ux-tools-calendar-is-missing {
+    border: 1px dashed #5c6b7a;
+    background: #fff;
+}
+/* the runs of one start time, over the calendar */
+.sfmc-ux-tools-calendar-detail {
+    position: absolute;
+    top: 15%;
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: min(560px, 90%);
+    max-height: 70%;
+    padding: 12px;
+    transform: translateX(-50%);
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 4px 24px rgb(0 0 0 / 30%);
+}
+.sfmc-ux-tools-calendar-detail-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+.sfmc-ux-tools-calendar-detail-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-y: auto;
+}
+
+/* with all business units: the runs per year, and a card per edition with what it includes */
+.sfmc-ux-tools-calendar-limit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+    margin: 2px 0 8px;
+    font-size: 12px;
+}
+.sfmc-ux-tools-calendar-limit[hidden] {
+    display: none;
+}
+.sfmc-ux-tools-calendar-limit-total {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-right: 12px;
+}
+.sfmc-ux-tools-calendar-limit-number {
+    font-size: 22px;
+    line-height: 26px;
+}
+.sfmc-ux-tools-calendar-limit-what {
+    color: #444;
+}
+.sfmc-ux-tools-calendar-limit-card {
+    box-sizing: border-box;
+    flex: 1 1 180px;
+    padding: 5px 10px 7px;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    background: #fff;
+}
+.sfmc-ux-tools-calendar-limit-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 8px;
+    margin-bottom: 4px;
+}
+.sfmc-ux-tools-calendar-limit-head strong {
+    font-size: 13px;
+}
+.sfmc-ux-tools-calendar-limit-head span {
+    color: #444;
+}
+/* how much of the edition the account is likely to use: the words stand over the fill */
+.sfmc-ux-tools-calendar-limit-meter {
+    position: relative;
+    overflow: hidden;
+    height: 18px;
+    border-radius: 3px;
+    background: #e5e5e5;
+    line-height: 18px;
+    text-align: center;
+}
+.sfmc-ux-tools-calendar-limit-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: #8fc7f7;
+}
+.sfmc-ux-tools-calendar-limit-share {
+    position: relative;
+    color: #181818;
+    font-weight: 700;
+}
+.sfmc-ux-tools-calendar-is-over .sfmc-ux-tools-calendar-limit-fill {
+    background: #ffb75d;
+}

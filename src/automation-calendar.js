@@ -62,6 +62,24 @@
     const ALL_RUN = 'sfmcUxToolsCalendarRun';
     const ALL_RESULT = 'sfmcUxToolsCalendarAll';
     const NOT_READ = 'The automations could not be read.';
+    // with more automations than this, the day and the week view count the runs per start time
+    // in place of drawing each automation; and a start time with more runs than this is marked.
+    // Both numbers are the user's choice
+    const MANY_AUTOMATIONS = 10;
+    const MANY_STARTS = 10;
+    const COUNTED_NOTE =
+        'The day and the week view count the runs per start time. Click a count to see the automations.';
+    // the automation runs per year that an edition of Marketing Cloud Engagement includes, by
+    // the Salesforce product terms (https://ptd.salesforce.com/, read 2026-12-14)
+    const EDITIONS = [
+        ['Pro', 15_000],
+        ['Corporate', 45_000],
+        ['Enterprise', 100_000],
+    ];
+    const DAYS_OF_YEAR = 365;
+    const number = new Intl.NumberFormat('en-US');
+    const OFTEN_LEFT_OUT =
+        'Automations that run more often than once an hour are not counted: they start all the time.';
     const DAY = 86_400_000;
     const MINUTE = 60_000;
     const SECOND = 1000;
@@ -76,7 +94,7 @@
     const SPREAD = 31;
     // the day and week views, in pixels: the height of an hour and of a line of text. A run is
     // drawn one line high, which is the smallest block that can be read
-    const HOUR_HEIGHT = 44;
+    const HOUR_HEIGHT = 132;
     const LINE_HEIGHT = 18;
     // the time a block of one line covers at that scale
     const BLOCK = (LINE_HEIGHT / HOUR_HEIGHT) * (DAY / HOURS_OF_DAY);
@@ -136,6 +154,14 @@
     let modeButtons = new Map();
     // why the last run over all business units did not start, said below the calendar
     let problem;
+    // with all business units: the tick boxes of the business units, and the MIDs that are
+    // not ticked
+    let filterBar;
+    // with all business units: the runs per year against what the editions include
+    let limitBar;
+    let hiddenUnits = new Set();
+    // the box that lists the runs of one start time, while it is open
+    let detail;
 
     /**
      * Creates an element of the calendar.
@@ -594,6 +620,9 @@
         const found = [];
         const byId = new Map(plans.map((plan) => [plan.automation.id, plan]));
         for (const automation of data.automations) {
+            if (automation.unit && hiddenUnits.has(automation.unit.mid)) {
+                continue;
+            }
             const plan = byId.get(automation.id);
             const isRead = isKnown(automation, day);
             // a day of the month view shows the plan of an automation that runs often, also
@@ -617,6 +646,7 @@
                     runs.push({
                         kind: 'real',
                         time: run.start,
+                        planned: run.planned,
                         end: run.end ?? edge,
                         status: isFailed ? run.status : undefined,
                         isFailed,
@@ -736,14 +766,173 @@
             }
         }
         blocks.sort((a, b) => a.top - b.top || a.automation.name.localeCompare(b.automation.name));
-        // side by side where they would cover each other: each in the first lane that is free
-        const lanes = [];
+        return laned(blocks);
+    }
+
+    /**
+     * Puts blocks side by side where they would cover each other: each in the first lane that
+     * is free.
+     *
+     * @param {{top: number, end: number}[]} blocks the blocks, in the order of their tops
+     * @returns {object[]} the same blocks, each with its lane and with how many lanes the blocks it touches take
+     */
+    function laned(blocks) {
+        let lanes = [];
+        // the blocks that touch each other, one after the other: they share the width
+        let group = [];
+        const close = () => {
+            for (const block of group) {
+                block.lanes = lanes.length;
+            }
+        };
         for (const block of blocks) {
+            if (lanes.every((end) => end <= block.top)) {
+                close();
+                lanes = [];
+                group = [];
+            }
             const free = lanes.findIndex((end) => end <= block.top);
             block.lane = free === -1 ? lanes.length : free;
             lanes[block.lane] = block.end;
+            group.push(block);
         }
+        close();
         return blocks;
+    }
+
+    /**
+     * Whether the day and the week view count the runs per start time in place of drawing each
+     * automation: with all business units, and with many automations in one.
+     *
+     * @returns {boolean} whether they do
+     */
+    function isCounted() {
+        return (
+            isAll ||
+            data.automations.filter(
+                ({ scheduleObject }) =>
+                    scheduleObject.scheduleStatus === ACTIVE &&
+                    rules.runs(scheduleObject, { zones, from: 0, to: 0 }),
+            ).length > MANY_AUTOMATIONS
+        );
+    }
+
+    /**
+     * The blocks of one day when the runs are counted: one block per minute in which runs
+     * start, one line high. A run the schedule started counts for the minute it was planned
+     * for, so that the days before now and the days to come count alike.
+     *
+     * @param {{automation: object, label: string, runs: object[]}[]} shows the automations with what they have on the day
+     * @param {number} from the moment the day begins
+     * @param {number} to the moment the day ends
+     * @returns {{start: number, top: number, end: number, lane: number, runs: {automation: object, label: string, run: object}[]}[]} the blocks, in order, each with its runs
+     */
+    function countedBlocks(shows, from, to) {
+        const starts = new Map();
+        for (const { automation, label, runs } of shows) {
+            // an automation that runs more often than once an hour starts all the time: it
+            // would fill every minute and say nothing about a time of day
+            if (isOften(automation)) {
+                continue;
+            }
+            for (const run of runs) {
+                const isPlanned = run.kind === 'real' && !run.isByHand && run.planned;
+                const at = Math.max(from, Math.min(to - 1, isPlanned ? run.planned : run.time));
+                const minute = Math.floor(at / MINUTE);
+                const block = starts.get(minute) ?? { start: minute * MINUTE, runs: [] };
+                starts.set(minute, block);
+                block.runs.push({ automation, label, run });
+            }
+        }
+        const blocks = starts
+            .values()
+            .toArray()
+            .toSorted((a, b) => a.start - b.start);
+        for (const block of blocks) {
+            block.top = Math.min(block.start, to - BLOCK);
+            block.end = block.top + BLOCK;
+            block.runs.sort((a, b) => nameOf(a.automation).localeCompare(nameOf(b.automation)));
+        }
+        return laned(blocks);
+    }
+
+    /**
+     * What a block of counted runs says, and its mouse-over.
+     *
+     * @param {{start: number, runs: {run: object}[]}} block the block
+     * @returns {{text: string, words: string, hover: string, isBusy: boolean, failed: number, isMissing: boolean}} what it says with and without its time, its mouse-over, whether more runs start than is good at one time, how many did not complete, and whether all of them are runs that were not found
+     */
+    function countText({ start, runs }) {
+        const missing = runs.filter(({ run }) => run.kind === 'missing').length;
+        const failed = runs.filter(({ run }) => run.isFailed).length;
+        const count = runs.length - missing;
+        const isBusy = count > MANY_STARTS;
+        const words = [
+            count && `${count} ${count === 1 ? 'run' : 'runs'}`,
+            failed && `${failed} did not complete`,
+            missing && `${missing} no run found`,
+        ]
+            .filter(Boolean)
+            .join(' · ');
+        return {
+            // the count first: a narrow block cuts off what comes last. A week has no room for
+            // the time, which the place of the block and its mouse-over say
+            text: `${isBusy ? OFTEN_MARK : ''}${words}${view === 'day' ? ` · ${clock(start)}` : ''}`,
+            words,
+            hover: [
+                `${clock(start)}: ${words}`,
+                ...(isBusy
+                    ? [`${OFTEN_MARK}More than ${MANY_STARTS} automations start at this time.`]
+                    : []),
+                'Click to see the automations.',
+            ].join('\n'),
+            isBusy,
+            failed,
+            isMissing: count === 0,
+        };
+    }
+
+    /**
+     * Closes the box that lists the runs of one start time.
+     */
+    function closeDetail() {
+        detail?.remove();
+        detail = undefined;
+    }
+
+    /**
+     * Lists the runs of one start time in a box over the calendar, each in the colour of its
+     * automation.
+     *
+     * @param {{start: number, runs: {automation: object, label: string, run: object}[]}} block the block of counted runs
+     * @param {number} day the day it is on
+     */
+    function showDetail(block, day) {
+        closeDetail();
+        detail = make('div', 'detail');
+        detail.setAttribute('role', 'group');
+        const title = `${dayText('longDay', day)}, ${clock(block.start)} · ${countText(block).words}`;
+        detail.setAttribute('aria-label', title);
+        const close = button('close', '×', 'Close', closeDetail);
+        close.setAttribute('aria-label', 'Close');
+        const head = make('div', 'detail-head');
+        head.append(make('strong', undefined, title), close);
+        const list = make('div', 'detail-list');
+        for (const { automation, label, run } of block.runs) {
+            const tail = run.kind === 'missing' ? 'no run found' : run.status;
+            const line = runButton(
+                'chip',
+                [label, automation.unit?.name, tail].filter(Boolean).join(' · '),
+                run.hover,
+                automation,
+            );
+            line.classList.toggle(`${NAME}-is-missing`, run.kind === 'missing');
+            line.classList.toggle(`${NAME}-is-failed`, Boolean(run.isFailed));
+            list.append(line);
+        }
+        detail.append(head, list);
+        dialog.append(detail);
+        close.focus();
     }
 
     /**
@@ -782,6 +971,38 @@
     }
 
     /**
+     * The button of a block of runs of one automation.
+     *
+     * @param {object} block the block
+     * @returns {HTMLButtonElement} the button
+     */
+    function oneButton(block) {
+        const { text, hover } = blockText(block);
+        const item = runButton('block', text, hover, block.automation);
+        item.classList.toggle(`${NAME}-is-many`, block.count > 1);
+        item.classList.toggle(`${NAME}-is-missing`, block.kind === 'missing');
+        item.classList.toggle(`${NAME}-is-failed`, block.failed > 0);
+        return item;
+    }
+
+    /**
+     * The button of a block of counted runs: a click lists them.
+     *
+     * @param {object} block the block
+     * @param {number} day the day it is on
+     * @returns {HTMLButtonElement} the button
+     */
+    function countButton(block, day) {
+        const { text, hover, isBusy, failed, isMissing } = countText(block);
+        const item = button('block', text, hover, () => showDetail(block, day));
+        item.classList.add(`${NAME}-is-count`);
+        item.classList.toggle(`${NAME}-is-busy`, isBusy);
+        item.classList.toggle(`${NAME}-is-missing`, isMissing);
+        item.classList.toggle(`${NAME}-is-failed`, failed > 0);
+        return item;
+    }
+
+    /**
      * Builds the day or week view: a column per day with an hour grid, the runs as blocks.
      *
      * @returns {HTMLElement} the view
@@ -789,6 +1010,7 @@
     function timeGrid() {
         const { first, after } = span();
         const plans = planned(startOf(first), startOf(after));
+        const isPerStart = isCounted();
         const grid = make('div', 'time');
         const head = make('div', 'days');
         head.append(make('span', 'corner'));
@@ -817,7 +1039,8 @@
             const from = startOf(day);
             const to = startOf(day + 1);
             const column = make('div', 'column');
-            const blocks = blocksOf(onDay(plans, day), to);
+            const shows = onDay(plans, day);
+            const blocks = isPerStart ? countedBlocks(shows, from, to) : blocksOf(shows, to);
             const lanes = Math.max(0, ...blocks.map(({ lane }) => lane)) + 1;
             const edge = edgeOf(day);
             if (edge > from && edge < to) {
@@ -827,21 +1050,21 @@
                 column.append(now);
             }
             for (const block of blocks) {
-                const { automation, end, count } = block;
-                const { text, hover } = blockText(block);
-                const item = runButton('block', text, hover, automation);
-                item.classList.toggle(`${NAME}-is-many`, count > 1);
-                item.classList.toggle(`${NAME}-is-missing`, block.kind === 'missing');
-                item.classList.toggle(`${NAME}-is-failed`, block.failed > 0);
+                const { end } = block;
+                // a block of many runs of one automation covers much of the day: it does not
+                // say where to look
+                const isOne = isPerStart || block.count === 1;
+                const item = isPerStart ? countButton(block, day) : oneButton(block);
                 // by what the clocks show, so that a day with a clock change keeps its hour lines
                 const top = place(block.top);
                 item.style.top = `${top}%`;
                 item.style.height = `${(end < to ? place(end) : WHOLE) - top}%`;
-                item.style.left = `${(block.lane / lanes) * WHOLE}%`;
-                item.style.width = `${WHOLE / lanes}%`;
+                // counted start times are as wide as they can be, so that the count is readable
+                const of = isPerStart ? block.lanes : lanes;
+                item.style.left = `${(block.lane / of) * WHOLE}%`;
+                item.style.width = `${WHOLE / of}%`;
                 column.append(item);
-                // a block of many runs covers much of the day: it does not say where to look
-                if (count === 1) {
+                if (isOne) {
                     firstTop = Math.min(firstTop ?? top, top);
                 }
             }
@@ -989,6 +1212,9 @@
                 view === 'month' &&
                 often.length &&
                 'The month view shows the plan for automations that run more often than once an hour, also before now. The day and the week view show their real runs.',
+            view !== 'month' &&
+                isCounted() &&
+                COUNTED_NOTE + (often.length ? ` ${OFTEN_LEFT_OUT}` : ''),
             isAll &&
                 often.length &&
                 'Automations that run more often than once an hour show the plan, also before that moment.',
@@ -1023,6 +1249,14 @@
         if (!data) {
             return;
         }
+        closeDetail();
+        // all business units are counted per start time, which a month does not show
+        if (isAll && view === 'month') {
+            view = 'week';
+        }
+        viewButtons.get('month').hidden = isAll;
+        filterBar.hidden = !isAll;
+        limitBar.hidden = !isAll;
         range.textContent = spanTitle();
         const { year, month, day } = dateOf(anchor);
         dateField.value = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -1256,10 +1490,157 @@
         };
         anchor ??= today();
         note.textContent = '';
+        hiddenUnits = new Set();
+        fillFilter();
+        fillLimits();
         if (!dialog.open) {
             dialog.showModal();
         }
         render();
+    }
+
+    /**
+     * Estimates the automation runs of a year from what was read: the runs that happened from
+     * the start of the month to the moment of the read, and for automations whose runs were
+     * not read the runs their schedule plans in that time, scaled to a year.
+     *
+     * @returns {{real: number, plan: number, days: number, perYear?: number}} the runs that happened, the planned runs, the days they cover, and the runs per year unless less than a day was read
+     */
+    function yearly() {
+        const { from } = all.calendar;
+        let real = 0;
+        let plan = 0;
+        for (const automation of data.automations) {
+            const runs = past.get(automation.id);
+            if (runs) {
+                real += runs.size;
+            } else if (automation.scheduleObject.scheduleStatus === ACTIVE) {
+                plan +=
+                    rules.runs(automation.scheduleObject, { zones, from, to: all.at })?.length ?? 0;
+            }
+        }
+        const days = (all.at - from) / DAY;
+        return {
+            real,
+            plan,
+            days,
+            perYear: days < 1 ? undefined : Math.round(((real + plan) / days) * DAYS_OF_YEAR),
+        };
+    }
+
+    /**
+     * The card of an edition: what it includes, and how much of that the account is likely to
+     * use.
+     *
+     * @param {string} name the edition
+     * @param {number} runs the automation runs per year it includes
+     * @param {number} perYear the estimated runs per year of the account
+     * @returns {HTMLElement} the card
+     */
+    function editionCard(name, runs, perYear) {
+        const isOver = perYear > runs;
+        const share = perYear / runs;
+        const card = make('div', 'limit-card');
+        card.classList.toggle(`${NAME}-is-over`, isOver);
+        const head = make('div', 'limit-head');
+        head.append(
+            make('strong', undefined, name),
+            make('span', undefined, `${number.format(runs)} included`),
+        );
+        const meter = make('div', 'limit-meter');
+        const fill = make('span', 'limit-fill');
+        fill.style.width = `${Math.min(1, share) * WHOLE}%`;
+        // rounded away from the limit, so that 100% never stands for a little more or less
+        const percent = isOver ? Math.ceil(share * WHOLE) : Math.floor(share * WHOLE);
+        const times = number.format(Number(share.toFixed(1)));
+        const words = share < 2 ? `${percent}% used` : `${times}× the limit`;
+        meter.append(fill, make('span', 'limit-share', words));
+        card.append(head, meter);
+        return card;
+    }
+
+    /**
+     * Fills the strip that sets the runs per year against what the editions include. The
+     * business units that are ticked do not change it: the editions count the whole account.
+     */
+    function fillLimits() {
+        const { real, plan, days, perYear } = yearly();
+        const month = dayText('month', dayNumber(zones.wall(all.calendar.from, shown.zone)));
+        if (perYear === undefined) {
+            limitBar.title = '';
+            limitBar.replaceChildren(
+                make(
+                    'span',
+                    'limit-text',
+                    `Automation runs per year: ${month} is less than a day old, which is too little to estimate from.`,
+                ),
+            );
+            return;
+        }
+        const text = `About ${number.format(perYear)} automation runs per year, estimated from the runs of ${month} so far`;
+        const over = EDITIONS.filter(([, runs]) => perYear > runs).map(([name]) => name);
+        const hover = [
+            `${text}.`,
+            `This is an estimate, not a count by Salesforce: ${number.format(real + plan)} runs of scheduled automations from ${zones.dateTime(all.calendar.from, shown.zone, shown.locale)} to ${zones.dateTime(all.at, shown.zone, shown.locale)} (${days.toFixed(1)} days), scaled to ${DAYS_OF_YEAR} days.`,
+            `${number.format(real)} of them happened.${plan ? ` ${number.format(plan)} are runs planned by the schedule, for automations that run more often than once an hour or whose runs could not be read.` : ''}`,
+            [
+                'Not counted: automations started by a file drop or a trigger',
+                all.failed.length
+                    ? `, automations that could not be read, and business units that could not be read (${all.failed.length}).`
+                    : ', and automations that could not be read.',
+            ].join(''),
+            `The cards show the automation runs per year that the editions include by the Salesforce product terms: ${EDITIONS.map(([name, runs]) => `${name} ${number.format(runs)}`).join(', ')}. They count the whole account, so the tick boxes do not change the estimate. Marketing Cloud does not say which edition an account has, and a contract can name other numbers.`,
+            ...(over.length
+                ? [
+                      `${OFTEN_MARK}The estimate is more than ${new Intl.ListFormat('en-GB').format(over)} ${over.length === 1 ? 'includes' : 'include'}. Ask your customer success manager or account executive for the real count and, if needed, about a change of licence, to avoid an unexpected bill.`,
+                  ]
+                : []),
+        ].join('\n');
+        limitBar.title = hover;
+        const total = make('div', 'limit-total');
+        // the edition is not known: only above the highest number it is certain that the account
+        // runs more than its edition includes
+        const isOverAll = over.length === EDITIONS.length;
+        total.append(
+            make('strong', 'limit-number', (isOverAll ? OFTEN_MARK : '') + number.format(perYear)),
+            make('span', 'limit-what', 'estimated automation runs per year'),
+        );
+        limitBar.replaceChildren(
+            total,
+            ...EDITIONS.map(([name, runs]) => editionCard(name, runs, perYear)),
+        );
+    }
+
+    /**
+     * Fills the row of tick boxes with the business units that were read, all ticked.
+     */
+    function fillFilter() {
+        const boxes = all.units.map((unit) => {
+            const label = make('label', 'filter-unit');
+            label.title = `MID ${unit.mid}`;
+            const box = make('input');
+            box.type = 'checkbox';
+            box.checked = true;
+            box.addEventListener('change', () => {
+                hiddenUnits[box.checked ? 'delete' : 'add'](unit.mid);
+                render();
+            });
+            label.append(box, ` ${unit.name}`);
+            return { box, label, unit };
+        });
+        const tick = (isTicked) => {
+            hiddenUnits = new Set(isTicked ? [] : all.units.map(({ mid }) => mid));
+            for (const { box } of boxes) {
+                box.checked = isTicked;
+            }
+            render();
+        };
+        filterBar.replaceChildren(
+            make('strong', undefined, 'Business units:'),
+            ...boxes.map(({ label }) => label),
+            button('step', 'All', 'Shows the runs of all business units', () => tick(true)),
+            button('step', 'None', 'Shows no business unit, to tick only a few', () => tick(false)),
+        );
     }
 
     /**
@@ -1275,6 +1656,9 @@
         askedDays = new Set();
         problem = undefined;
         pending = { from: startOf(monthOf(today())[0]), user: reader };
+        closeDetail();
+        filterBar.hidden = true;
+        limitBar.hidden = true;
         below.replaceChildren();
         engine.prepare(body, ALL_KIND, {
             say: (text = '') => {
@@ -1325,6 +1709,9 @@
         all = undefined;
         data = undefined;
         forget();
+        closeDetail();
+        filterBar.hidden = true;
+        limitBar.hidden = true;
         body.replaceChildren();
         below.replaceChildren();
         note.textContent = 'Reading the automations of this business unit …';
@@ -1358,6 +1745,15 @@
     function build() {
         dialog = make('dialog', 'panel');
         dialog.setAttribute('aria-label', TITLE);
+        // Escape closes the box that lists the runs of one start time first, then the calendar
+        dialog.addEventListener('cancel', (escape) => {
+            if (!detail) {
+                return;
+            }
+
+            escape.preventDefault();
+            closeDetail();
+        });
         const head = make('header', 'head');
         const madeBy = make('span', 'made-by', MADE_BY);
         const icon = make('span', 'icon');
@@ -1434,12 +1830,16 @@
             modes.append(...modeButtons.values());
             bar.append(modes);
         }
+        filterBar = make('div', 'filter');
+        filterBar.hidden = true;
+        limitBar = make('div', 'limit');
+        limitBar.hidden = true;
         note = make('p', 'note');
         // read out by a screen reader when it changes: that it is reading, or why nothing shows
         note.setAttribute('role', 'status');
         body = make('div', 'body');
         below = make('div', 'below');
-        dialog.append(head, bar, note, body, below);
+        dialog.append(head, bar, filterBar, limitBar, note, body, below);
         document.body.append(dialog);
     }
 

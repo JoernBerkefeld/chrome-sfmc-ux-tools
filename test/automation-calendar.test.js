@@ -221,7 +221,7 @@ test('a day with a clock change keeps its hour lines, and a late run stays reada
     const top = Number(second.style.top.replace('%', ''));
     const height = Number(second.style.height.replace('%', ''));
     assert.equal(Math.round(top + height), 100);
-    assert.equal(height.toFixed(2), ((18 / 44 / 24) * 100).toFixed(2));
+    assert.equal(height.toFixed(2), ((18 / 132 / 24) * 100).toFixed(2));
 });
 
 test('a weekly rule without days runs on the day of its start', () => {
@@ -259,7 +259,8 @@ const DAILY = {
 const QUARTER = {
     id: 'quarter=',
     name: 'quarter',
-    scheduleObject: schedule('2026-12-01T00:00:00', 'FREQ=MINUTELY;INTERVAL=15'),
+    // every five minutes: its runs touch, as a run is drawn one line high, which is eight minutes
+    scheduleObject: schedule('2026-12-01T00:00:00', 'FREQ=MINUTELY;INTERVAL=5'),
 };
 const PAUSED = {
     id: 'paused=',
@@ -487,7 +488,7 @@ test('the week view shows each run as a block, runs that follow closely as one s
     const monday = find('column')[0];
     assert.deepEqual(
         [...monday.children].map((block) => block.textContent),
-        ['⚠ quarter · Every 15 minutes (96×)', '6:15 AM daily'],
+        ['⚠ quarter · Every 5 minutes (288×)', '6:15 AM daily'],
     );
     const [quarter, daily] = monday.children;
     assert.equal(quarter.style.top, '0%');
@@ -537,16 +538,16 @@ test('the month view shows a line per automation and day, and leads to the day',
         );
     assert.deepEqual(
         [...cell('13').children].map((child) => child.textContent),
-        ['13', '96× ⚠ quarter'],
+        ['13', '288× ⚠ quarter'],
     );
     assert.deepEqual(
         [...cell('14').children].map((child) => child.textContent),
-        ['14', '96× ⚠ quarter', '6:15 AM daily'],
+        ['14', '288× ⚠ quarter', '6:15 AM daily'],
     );
     cell('14').firstChild.click();
     assert.deepEqual(texts('range'), ['Monday, December 14, 2026']);
     assert.equal(find('column').length, 1);
-    assert.deepEqual(texts('block'), ['⚠ quarter · Every 15 minutes (96×)', '6:15 AM daily']);
+    assert.deepEqual(texts('block'), ['⚠ quarter · Every 5 minutes (288×)', '6:15 AM daily']);
 });
 
 const hue = (element) => element.style.getPropertyValue('--sfmc-ux-tools-calendar-hue');
@@ -913,7 +914,7 @@ test('the days before now show the runs that happened, and what differs from the
     const [monday, tuesday, wednesday, thursday] = find('column');
     const [first, , failed] = monday.querySelectorAll('.sfmc-ux-tools-calendar-block');
     // a run of 40 seconds is one line high, one of half an hour as high as half an hour
-    assert.equal(height(first), ((18 / 44 / 24) * 100).toFixed(2));
+    assert.equal(height(first), ((18 / 132 / 24) * 100).toFixed(2));
     assert.equal(height(failed), ((0.5 / 24) * 100).toFixed(2));
     assert.match(first.title, /^daily\nRan 6:15:20 AM – 6:16:00 AM \(40 s\)\nClick to open/);
     assert.match(failed.title, /Ran 10:00:00 AM – 10:30:00 AM \(30 min\)\nStatus: Error\n/);
@@ -967,11 +968,11 @@ test('the month view reads no runs of an automation that runs more often than ho
             'daily=': HAPPENED.runs['daily='],
             'quarter=': [
                 run('2026-12-14T00:00:05Z', '2026-12-14T00:00:45Z', '2026-12-14T00:00:00Z'),
-                run('2026-12-14T00:15:05Z', '2026-12-14T00:15:45Z', '2026-12-14T00:15:00Z'),
+                run('2026-12-14T00:05:05Z', '2026-12-14T00:05:45Z', '2026-12-14T00:05:00Z'),
                 run(
-                    '2026-12-14T00:30:05Z',
-                    '2026-12-14T00:35:45Z',
-                    '2026-12-14T00:30:00Z',
+                    '2026-12-14T00:10:05Z',
+                    '2026-12-14T00:15:45Z',
+                    '2026-12-14T00:10:00Z',
                     'Error',
                 ),
                 run('2026-12-14T03:00:05Z', '2026-12-14T03:00:45Z', '2026-12-14T03:00:00Z'),
@@ -988,7 +989,7 @@ test('the month view reads no runs of an automation that runs more often than ho
     const many = blocks.find((block) => block.textContent === '⚠ quarter · 3 runs');
     assert.match(
         many.title,
-        /^quarter\n3 runs from 1:00:05 AM to 1:35:45 AM\n1 did not complete\.\n/,
+        /^quarter\n3 runs from 1:00:05 AM to 1:15:45 AM\n1 did not complete\.\n/,
     );
     assert.ok(many.classList.contains('sfmc-ux-tools-calendar-is-failed'));
     assert.ok(blocks.some((block) => /^⚠ quarter · \d+ no run found$/.test(block.textContent)));
@@ -1007,12 +1008,12 @@ test('the month view reads no runs of an automation that runs more often than ho
     // a day the week view has read shows what happened there, a line per automation
     assert.deepEqual(chips('14'), [
         '4× ⚠ quarter | 4 runs happened.',
-        '88× ⚠ quarter · no run found | 88 runs expected by the schedule of today, but none was found.',
+        '272× ⚠ quarter · no run found | 272 runs expected by the schedule of today, but none was found.',
         '2× daily | 2 runs happened.',
     ]);
     // a day only the month view has read shows the plan of that automation
     assert.deepEqual(chips('7'), [
-        '96× ⚠ quarter | ⚠ Runs more often than once an hour. That can use up the automation runs of the account quickly.',
+        '288× ⚠ quarter | ⚠ Runs more often than once an hour. That can use up the automation runs of the account quickly.',
     ]);
 });
 
@@ -1069,7 +1070,7 @@ test('without the run over all business units the calendar has no such view', as
 
 test('all business units: the run reads the month up to its start, and the calendar shows it as read', async () => {
     let engine;
-    const { say, find, texts, click, asked, sent, settle, setNow } = await shell(
+    const { window, say, find, texts, click, asked, sent, settle, setNow, goTo } = await shell(
         HAPPENED,
         NOON,
         (page) => {
@@ -1125,24 +1126,96 @@ test('all business units: the run reads the month up to its start, and the calen
     await settle();
     // nothing is read after the run
     assert.deepEqual(asked, []);
+    // the runs per year, estimated from the month so far, against what the editions include:
+    // 5 runs happened, 3 are planned for the automation whose runs could not be read
+    const [limit] = find('limit');
+    assert.equal(
+        limit.querySelector('.sfmc-ux-tools-calendar-limit-total').textContent,
+        '188estimated automation runs per year',
+    );
+    assert.deepEqual(
+        find('limit-card').map((card) => card.textContent),
+        [
+            'Pro15,000 included1% used',
+            'Corporate45,000 included0% used',
+            'Enterprise100,000 included0% used',
+        ],
+    );
+    assert.equal(find('limit-fill')[2].style.width, '0.188%');
+    const hover = limit.title.split('\n');
+    assert.equal(
+        hover[1],
+        'This is an estimate, not a count by Salesforce: 8 runs of scheduled automations from Dec 1, 2026 12:00 AM to Dec 16, 2026 1:00 PM (15.5 days), scaled to 365 days.',
+    );
+    assert.match(hover[2], /^5 of them happened\. 3 are runs planned by the schedule/);
+    assert.match(hover[3], /and business units that could not be read \(1\)\.$/);
+    assert.ok(hover.every((line) => !line.includes('customer success manager')));
     const [monday, , wednesday, thursday] = find('column');
-    assert.deepEqual(blocks(monday), ['6:15 AM daily', '9:00 AM paused', '10:00 AM daily · Error']);
+    // the runs are counted per start time; a run that started late counts for its planned time
+    assert.deepEqual(blocks(monday), ['2 runs · 1 did not complete', '1 run']);
     // the automation whose runs could not be read shows nothing before the start of the run
-    assert.deepEqual(blocks(wednesday), ['6:15 AM daily · no run found']);
-    assert.deepEqual(blocks(thursday), ['6:15 AM daily', '6:15 AM other']);
+    assert.deepEqual(blocks(wednesday), ['1 no run found']);
+    assert.deepEqual(blocks(thursday), ['2 runs']);
     const [first] = monday.querySelectorAll('.sfmc-ux-tools-calendar-block');
+    assert.ok(first.classList.contains('sfmc-ux-tools-calendar-is-count'));
+    assert.ok(first.classList.contains('sfmc-ux-tools-calendar-is-failed'));
     assert.equal(
         first.title,
-        'daily\nBusiness unit: Parent (MID 1)\nRan 6:15:20 AM – 6:16:00 AM (40 s)',
+        '6:15 AM: 2 runs · 1 did not complete\nClick to see the automations.',
     );
-    assert.match(
-        thursday.querySelectorAll('.sfmc-ux-tools-calendar-block')[1].title,
-        /^other\nBusiness unit: Child \(MID 2\)\n/,
+    // a click lists the runs of that start time, each in the colour of its automation
+    assert.equal(find('detail').length, 0);
+    thursday.querySelector('.sfmc-ux-tools-calendar-block').click();
+    const [detail] = find('detail');
+    assert.match(detail.textContent, /^Thursday, December 17, 2026, 6:15 AM · 2 runs/);
+    const listed = [...detail.querySelectorAll('.sfmc-ux-tools-calendar-chip')];
+    assert.deepEqual(
+        listed.map((line) => line.textContent),
+        ['daily · Parent', 'other · Child'],
     );
-    // a click opens nothing: the automation may be of another business unit
-    first.click();
+    assert.match(listed[1].title, /^other\nBusiness unit: Child \(MID 2\)\n/);
+    assert.notEqual(hue(listed[0]), hue(listed[1]));
+    assert.notEqual(hue(listed[0]), '');
+    // a click on a run opens nothing: the automation may be of another business unit
+    listed[0].click();
     assert.deepEqual(sent, []);
     assert.ok(find('panel')[0].hasAttribute('open'));
+    detail.querySelector('.sfmc-ux-tools-calendar-close').click();
+    assert.equal(find('detail').length, 0);
+    first.click();
+    // Escape closes the box first, then the calendar
+    const escape = new window.Event('cancel', { cancelable: true });
+    find('panel')[0].dispatchEvent(escape);
+    assert.ok(escape.defaultPrevented);
+    assert.equal(find('detail').length, 0);
+    const again = new window.Event('cancel', { cancelable: true });
+    find('panel')[0].dispatchEvent(again);
+    assert.ok(!again.defaultPrevented);
+    first.click();
+    assert.deepEqual(
+        [...find('detail')[0].querySelectorAll('.sfmc-ux-tools-calendar-chip')].map(
+            (line) => line.textContent,
+        ),
+        ['daily · Parent', 'daily · Parent · Error'],
+    );
+    // there is no month view, and the hours are three times as high as a short run needs
+    assert.ok(find('view').find((view) => view.textContent === 'Month').hidden);
+    assert.equal(find('time')[0].style.getPropertyValue('--sfmc-ux-tools-calendar-hour'), '132px');
+    // unticking a business unit leaves its runs out
+    const boxes = [...find('filter')[0].querySelectorAll('input')];
+    assert.deepEqual(
+        [...find('filter')[0].querySelectorAll('label')].map((label) => label.textContent.trim()),
+        ['Parent', 'Child'],
+    );
+    boxes[1].click();
+    assert.equal(find('detail').length, 0);
+    assert.deepEqual(blocks(find('column')[3]), ['1 run']);
+    click('step', 'None');
+    assert.equal(find('block').length, 0);
+    // the estimate counts the whole account: the tick boxes do not change it
+    assert.match(find('limit')[0].textContent, /^188estimated/);
+    click('step', 'All');
+    assert.deepEqual(blocks(find('column')[3]), ['2 runs']);
     const lines = texts('line');
     assert.match(lines[0], /^2 of 4 automations of 2 business units have an active schedule/);
     assert.ok(
@@ -1162,17 +1235,45 @@ test('all business units: the run reads the month up to its start, and the calen
     // looked at a day later, the plan still follows the moment of the run, without a gap
     setNow('2026-12-17T12:00:00Z');
     click('step', 'Today');
-    assert.deepEqual(blocks(find('column')[3]), ['6:15 AM daily', '6:15 AM other']);
-    assert.deepEqual(blocks(find('column')[2]), ['6:15 AM daily · no run found']);
+    assert.deepEqual(blocks(find('column')[3]), ['2 runs']);
+    assert.deepEqual(blocks(find('column')[2]), ['1 no run found']);
 
     // an earlier month was not read: it stays empty
-    click('view', 'Month');
-    click('step', '‹');
-    assert.equal(find('chip').length, 0);
+    goTo('2026-11-18');
+    assert.equal(find('block').length, 0);
+    goTo('2026-12-16');
+
+    // an account that is likely to run more than an edition includes is told whom to ask
+    const busy = structuredClone(read);
+    busy.automations.push(structuredClone(QUARTER));
+    client.onFinished({
+        at: '2026-12-16T12:20:00.000Z',
+        start: PARENT,
+        units: [PARENT],
+        results: { 1: busy },
+        extra: {},
+        calendar: structuredClone(run.extra.calendar),
+        failed: [],
+        isHome: true,
+    });
+    const [over] = find('limit');
+    assert.match(over.textContent, /^⚠ 105,2\d\d/);
+    assert.match(over.title, /^About 105,2\d\d automation runs per year, estimated from/);
+    assert.match(
+        over.title,
+        /\n⚠ The estimate is more than Pro, Corporate and Enterprise include\. Ask your customer success manager or account executive for the real count/,
+    );
+    assert.deepEqual(
+        find('limit-share').map((share) => share.textContent),
+        ['7× the limit', '2.3× the limit', '106% used'],
+    );
+    assert.ok(find('limit-fill').every((fill) => fill.style.width === '100%'));
+    assert.equal(over.querySelectorAll('.sfmc-ux-tools-calendar-is-over').length, 3);
 
     // back to the business unit the session is in: read live again
     click('view', 'This business unit');
     await settle();
+    assert.ok(find('limit')[0].hidden);
     assert.ok(asked.some((path) => path.includes('/instance/')));
     click('view', 'Week');
     await settle();
@@ -1258,4 +1359,99 @@ test('all business units: a run that cannot start says why, and the calendar goe
     assert.deepEqual(sent, []);
     assert.ok(find('panel')[0].hasAttribute('open'));
     assert.deepEqual(texts('note'), ['Open Automation Studio first: the automation opens there.']);
+});
+
+/**
+ * An account with automations that all run daily at 06:15, and one more at 07:00.
+ *
+ * @param {number} count how many run at 06:15
+ * @returns {object} the account
+ */
+function crowd(count) {
+    const names = Array.from(
+        { length: count },
+        (_, index) => `at six ${String(index).padStart(2, '0')}`,
+    );
+    const automations = Object.fromEntries(
+        names.map((name) => [`${name}=`, { ...DAILY, id: `${name}=`, name }]),
+    );
+    automations['late='] = {
+        ...DAILY,
+        id: 'late=',
+        name: 'late',
+        scheduleObject: schedule('2026-12-14T07:00:00', 'FREQ=DAILY;INTERVAL=1'),
+    };
+    return {
+        entries: Object.values(automations).map(({ id, name }) => entry(id, name)),
+        automations,
+    };
+}
+
+test('with more than ten scheduled automations the day and week count the runs per start time', async () => {
+    const { say, find, texts, click, sent, goTo } = await shell(crowd(10), NOON);
+    await say(APP);
+    const thursday = find('column')[3];
+    assert.deepEqual(blocks(thursday), ['10 runs', '1 run']);
+    assert.ok(
+        texts('line').includes(
+            'The day and the week view count the runs per start time. Click a count to see the automations.',
+        ),
+    );
+    // the first start time is in sight: the view scrolls to an hour above it
+    assert.equal(
+        Number(find('time')[0].dataset.firstTop).toFixed(2),
+        ((6.25 / 24) * 100).toFixed(2),
+    );
+    // the month view still shows each automation
+    // a day has room for the time
+    click('view', 'Day');
+    goTo('2026-12-17');
+    assert.deepEqual(blocks(find('column')[0]), ['10 runs · 6:15 AM', '1 run · 7:00 AM']);
+    click('view', 'Month');
+    assert.ok(texts('chip').includes('6:15 AM at six 00'));
+    assert.ok(texts('line').every((line) => !line.startsWith('The day and the week view count')));
+    click('view', 'Week');
+    // in one business unit a run of the list opens its automation
+    find('column')[3].querySelector('.sfmc-ux-tools-calendar-block').click();
+    const [line] = find('detail')[0].querySelectorAll('.sfmc-ux-tools-calendar-chip');
+    assert.equal(line.textContent, 'at six 00');
+    line.click();
+    assert.deepEqual(
+        sent.map(({ id }) => id),
+        ['at six 00='],
+    );
+});
+
+test('an automation that runs more often than once an hour is not counted per start time', async () => {
+    const account = crowd(10);
+    account.entries.push(entry('quarter=', 'quarter'));
+    account.automations['quarter='] = QUARTER;
+    const { say, find, texts } = await shell(account, NOON);
+    await say(APP);
+    assert.deepEqual(blocks(find('column')[3]), ['10 runs', '1 run']);
+    assert.ok(
+        texts('line').includes(
+            'The day and the week view count the runs per start time. Click a count to see the automations. Automations that run more often than once an hour are not counted: they start all the time.',
+        ),
+    );
+});
+
+test('ten scheduled automations are still drawn one by one', async () => {
+    const { say, find } = await shell(crowd(9), NOON);
+    await say(APP);
+    const texts = blocks(find('column')[3]);
+    assert.equal(texts.length, 10);
+    assert.ok(texts.includes('6:15 AM at six 00'));
+    assert.equal(find('is-count').length, 0);
+});
+
+test('a start time with more than ten runs is marked', async () => {
+    const { say, find } = await shell(crowd(11), NOON);
+    await say(APP);
+    const [busy, calm] = find('column')[3].querySelectorAll('.sfmc-ux-tools-calendar-block');
+    assert.equal(busy.textContent, '⚠ 11 runs');
+    assert.ok(busy.classList.contains('sfmc-ux-tools-calendar-is-busy'));
+    assert.match(busy.title, /\n⚠ More than 10 automations start at this time\.\n/);
+    assert.equal(calm.textContent, '1 run');
+    assert.ok(!calm.classList.contains('sfmc-ux-tools-calendar-is-busy'));
 });

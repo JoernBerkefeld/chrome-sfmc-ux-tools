@@ -39,9 +39,14 @@
     - **Named below the calendar:** paused schedules, schedules of a kind the extension does not know, and automations that could not be read.
     - **The month view shows the plan for automations that run more often than once an hour,** also before now. The day and the week view show their real runs.
     - **Only automations with a schedule are shown.**
-    - **All business units in one calendar (new).** The button **All business units** shows the scheduled automations of every business unit you have access to. Each hover names the business unit.
+    - **With more than 10 scheduled automations, day and week count the runs per start time** instead of drawing each automation. Click a count to see the automations.
+    - **An hour is three times as tall as before,** so that runs a few minutes apart can be told from each other.
+    - **All business units in one calendar (new).** The button **All business units** shows the scheduled automations of every business unit you have access to.
         - **How it reads them:** Marketing Cloud only answers for the business unit you are in, so the tab switches to each business unit, one after another, and back. It tells you first, lists your other Marketing Cloud tabs, and nothing switches before you click **Start**.
-        - **What it shows:** the real runs of the current month up to the moment you clicked Start, and the plan after it. Earlier months stay empty. **Read again** reads all business units anew.
+        - **What it shows:** how many runs start at each time, for example **15 runs**, in the day and the week view. The week shows the count alone and the time on hover; the day shows both. **⚠** marks a start time with more than 10 runs. Click a count to see which automations of which business units run then, each in its own colour.
+        - **Tick boxes** choose which business units are counted.
+        - **Automation runs per year against the editions (new):** a strip above the calendar estimates the runs of a year from the current month and sets them against what Pro (15,000), Corporate (45,000) and Enterprise (100,000) include. The hover says what the estimate is based on and, above an edition's number, whom to ask.
+        - **Before and after Start:** the real runs of the current month up to the moment you clicked Start, and the plan after it. Earlier months stay empty. **Read again** reads all business units anew.
         - **Automations that run more often than once an hour** show the plan there, also before that moment.
         - **A run cannot be opened from there,** because an automation only opens in its own business unit. **This business unit** goes back to the normal calendar.
         - **Kept only in the browser tab,** until you close it.

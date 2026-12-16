@@ -5,7 +5,8 @@
  *
  * This script runs first: it moves the address to the one of the Records tab, and puts a stand-in
  * for the server's requests in place before the built scripts wrap them. Once the page is read, it
- * draws the tab and asks for the fields of the data extension, as Contact Builder does.
+ * draws the tab and asks for the fields of the data extension, as Contact Builder does. The record
+ * count the reload script reads comes from the same stand-in.
  */
 (() => {
     'use strict';
@@ -29,6 +30,9 @@
     ];
     const DONE = 4;
     const FOUND = 200;
+
+    // what Marketing Cloud's API tells of the data extension: its name and its record count
+    const DATA_EXTENSION = { name: NAME, rowCount: ROWS.length };
 
     // the address of the Records tab in Contact Builder; the page itself stays where it is
     history.replaceState(null, '', `/contactsmeta/admin.html#admin/data-extension/${ID}/records`);
@@ -108,6 +112,14 @@
 
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the built scripts wrap and read the page's requests
     globalThis.XMLHttpRequest = DemoRequest;
+    // the reload script reads the record count with fetch; it gets the same made-up data extension
+    // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the built scripts read the API with fetch
+    globalThis.fetch = async (url) => {
+        const { pathname } = new URL(url, location.href);
+        return pathname.endsWith(`/customobjects/${ID}`)
+            ? Response.json(DATA_EXTENSION)
+            : new Response('', { status: 404 });
+    };
 
     /**
      * Builds an element.
@@ -157,7 +169,9 @@
         button.dataset.testid = 'records-search-button';
         inputGroup.append(input, button);
         search.append(inputGroup);
-        bar.append(dropdown, search);
+        const clear = element('button', 'btn btn-default clear-record', 'Clear Record');
+        clear.type = 'button';
+        bar.append(dropdown, search, clear);
         // Bootstrap opens the menu in Contact Builder; here a click on its button does
         toggle.addEventListener('click', () => group.classList.toggle('open'));
         return bar;
@@ -192,13 +206,24 @@
     function draw() {
         const app = document.querySelector('#app');
         const header = element('header', 'demo-records-header');
-        header.append(element('p', 'demo-records-kind', 'Data Extension'), element('h1', '', NAME));
+        // Contact Builder shows the name in a read-only field of its placard
+        const name = element('div', 'demo-records-name');
+        name.id = 'name';
+        const field = element('input', 'placard-field');
+        field.readOnly = true;
+        field.value = NAME;
+        name.append(field);
+        header.append(element('p', 'demo-records-kind', 'Data Extension'), name);
         const tabs = element('nav', 'demo-records-tabs');
         for (const name of ['Properties', 'Records', 'Data Retention']) {
             tabs.append(element('span', name === 'Records' ? 'is-active' : '', name));
         }
         const repeater = element('div', 'repeater repeater-records');
-        const count = element('p', 'demo-records-count', `${ROWS.length} records`);
+        const count = element('p', 'demo-records-count');
+        // the count Contact Builder kept from an earlier visit; the reload script reads the new one
+        const number = element('span', '', String(ROWS.length - 1));
+        number.id = 'row-count';
+        count.append(number, ' records');
         repeater.append(buildBar(), count, buildGrid());
         app.append(header, tabs, repeater);
         // Contact Builder asks for the fields of the data extension once its tab is drawn

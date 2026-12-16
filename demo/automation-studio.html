@@ -1,0 +1,35 @@
+<!doctype html>
+<!--
+    SFMC UX Tools: demo page of the Marketing Cloud page around Automation Studio, for the pictures
+    of the README. The capture script opens it under a made-up address of Marketing Cloud's page
+    (https://mc.demo.exacttarget.com/demo/automation-studio.html), where the calendar of the
+    extension runs, and answers every request to that address with the file of the local server.
+    Automation Studio is the frame, automation-studio-list.html, under the made-up address of
+    Automation Studio of the same stack. demo/automation-studio.js answers the requests of both to
+    Marketing Cloud's API with one made-up dataset. With `?all` on the address, it also keeps in
+    the tab what the run over all business units (all-bus-run.js) keeps once it read the made-up
+    business units, so that the calendar's "All business units" shows them at once.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>SFMC UX Tools: Automation Studio calendar demo (made-up content)</title>
+        <link rel="icon" href="data:," />
+        <link rel="stylesheet" href="../dist/extension/automation-calendar.css" />
+        <link rel="stylesheet" href="automation-studio.css" />
+        <script src="chrome-stub.js"></script>
+        <script src="automation-studio.js"></script>
+    </head>
+    <body class="demo-shell">
+        <iframe
+            class="demo-app"
+            title="Automation Studio"
+            src="https://mc.demo.marketingcloudapps.com/AutomationStudioFuel3/demo/automation-studio-list.html"
+        ></iframe>
+        <script src="../dist/extension/automation-schedule-zones.js"></script>
+        <script src="../dist/extension/automation-schedule-rule.js"></script>
+        <script src="../dist/extension/automation-schedule-load.js"></script>
+        <script src="../dist/extension/all-bus-run.js"></script>
+        <script src="../dist/extension/automation-calendar.js"></script>
+    </body>
+</html>

@@ -37,6 +37,9 @@ const NEXT_ORIGIN = 'https://demo.lightning.force.com';
 // the comparison of the settings of all business units starts only under an address of Marketing
 // Cloud's own page; the demo page of the panel is opened under this one, answered the same way
 const MC_ORIGIN = 'https://mc.demo.exacttarget.com';
+// Automation Studio is a frame of that page under this address of the same stack; the demo page
+// of its list is opened there, answered the same way
+const AUTOMATION_STUDIO = 'https://mc.demo.marketingcloudapps.com/AutomationStudioFuel3';
 // the address of Email Studio's page, where the demo page of an open data extension is served
 const EMAIL_STUDIO = 'C12/Default.aspx';
 const TYPES = {
@@ -164,7 +167,9 @@ async function openPage(browser, origin, problems, scale) {
             request.continue();
             return;
         }
-        const mapped = [NEXT_ORIGIN, MC_ORIGIN].find((other) => url.startsWith(`${other}/`));
+        const mapped = [NEXT_ORIGIN, MC_ORIGIN, AUTOMATION_STUDIO].find((other) =>
+            url.startsWith(`${other}/`),
+        );
         if (mapped) {
             answerLocally(request, `${origin}${url.slice(mapped.length)}`, problems);
             return;
@@ -1202,7 +1207,8 @@ async function sqlCheck(context) {
 
 /**
  * Contact Builder: the search of the Records tab of a data extension, with its menu open on every
- * field, the primary key on top, and the hint in the search box.
+ * field, the primary key on top, the hint in the search box, and the Reload button right after
+ * Clear Record.
  *
  * @param {object} context browser, origin and problems
  */
@@ -1216,6 +1222,13 @@ async function recordSearch(context) {
             document.querySelector('input[data-testid="records-search-input"]')?.placeholder ===
                 'Starts with… (% = any text)' &&
             document.querySelector('.repeater-search + .sfmc-ux-tools-record-search-icon'),
+    );
+    await expect(
+        page,
+        'the Reload button right after Clear Record',
+        () =>
+            document.querySelector('.clear-record + .sfmc-ux-tools-reload svg') &&
+            document.querySelector('#row-count')?.textContent === '5',
     );
     await page.click('.de-search-dropdown .dropdown-toggle');
     await expect(
@@ -1555,6 +1568,324 @@ async function securitySettingsAll(context) {
     );
 }
 
+/**
+ * Setup > Installed Packages: Last Auth Call and Client Secret Expires in coloured bubbles, an
+ * expired secret with its alert sign, and the time written for a web app instead of N/A.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function installedPackages(context) {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.goto(`${context.origin}/demo/installed-packages.html`);
+    await expect(page, 'the bubbles of every colour, the expired secret and a written time', () => {
+        const count = (level) =>
+            document.querySelectorAll(`table .sfmc-ux-tools-health--${level}`).length;
+        const written = document.querySelector('table [data-sfmc-ux-tools-wrote]');
+        return (
+            count('good') > 0 &&
+            count('warn') > 0 &&
+            count('bad') > 0 &&
+            count('expired') === 1 &&
+            count('none') > 0 &&
+            written?.textContent.trim() === '2 months ago'
+        );
+    });
+    await pause(200);
+    await picture(page, 'installed-packages.png', await regionOf(page, ['.demo-setup']));
+    await page.close();
+}
+
+/**
+ * Setup > Users: Last Login in coloured bubbles, MFA "Not Enrolled" with its alert sign, and a
+ * disabled user greyed out.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function users(context) {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.goto(`${context.origin}/demo/users.html`);
+    await expect(page, 'the last logins, the missing MFA and the disabled user', () => {
+        const count = (level) =>
+            document.querySelectorAll(`#grid1 .sfmc-ux-tools-health--${level}`).length;
+        return (
+            count('good') > 0 &&
+            count('warn') > 0 &&
+            count('bad') > 0 &&
+            count('expired') > 0 &&
+            document.querySelectorAll('#grid1 tr.sfmc-ux-tools-user--disabled').length === 1
+        );
+    });
+    await pause(200);
+    await picture(page, 'users.png', await regionOf(page, ['.demo-setup']));
+    await page.close();
+}
+
+/**
+ * Content Builder: the picker of Preview and Test on a data extension, with the menu of every
+ * field open next to the search box, the sendable field marked, the hint, the icon of the
+ * extension, and the newest rows first.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function previewSearch(context) {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.goto(`${context.origin}/demo/preview-search.html`);
+    await expect(
+        page,
+        'the hint in the search box, the icon of the extension and the newest row first',
+        () =>
+            document.querySelector('.repeater-search input[type="search"]')?.placeholder ===
+                'Starts with… (% = any text)' &&
+            document.querySelector('.search.input-group + .sfmc-ux-tools-preview-search-icon') &&
+            document.querySelector('.demo-preview-grid tbody tr td:nth-child(2)')?.textContent ===
+                'DEMO-0006',
+    );
+    await page.click('.gridsearch-type-button .dropdown-toggle');
+    await expect(page, 'the open menu with every field, the sendable one marked', () => {
+        const menu = document.querySelector('.gridsearch-type-button.open .dropdown-menu');
+        const entries = [
+            ...(menu?.querySelectorAll(':scope > .sfmc-ux-tools-preview-search-field') ?? []),
+        ];
+        return (
+            entries.map((entry) => entry.dataset.value).join(',') ===
+                'City,EmailAddress,FirstName,SignupDate,SubscriberKey' &&
+            entries.at(-1).classList.contains('sfmc-ux-tools-preview-search-sendable') &&
+            menu.querySelectorAll(':scope > li:not(.sfmc-ux-tools-preview-search-hidden)')
+                .length === entries.length
+        );
+    });
+    await pause(200);
+    await picture(
+        page,
+        'preview-search.png',
+        await regionOf(page, ['.demo-preview-dialog', '.gridsearch-type-button .dropdown-menu']),
+    );
+    await page.close();
+}
+
+// the calendar of Automation Studio, and its part that scrolls through the hours of a day
+const CALENDAR = '.sfmc-ux-tools-calendar-panel';
+const CALENDAR_HOURS = '.sfmc-ux-tools-calendar-scroll';
+
+/**
+ * Opens the demo Marketing Cloud page with Automation Studio in its frame, once the list shows a
+ * schedule line under each scheduled automation. The frame fills the page, so that its places
+ * are those of the page.
+ *
+ * @param {object} context browser, origin and problems
+ * @param {string} [query] added to the address of the page, such as `?all`
+ * @returns {Promise.<{page: object, frame: object}>} the page and Automation Studio's frame
+ */
+async function automationStudioPage(context, query = '') {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.goto(`${MC_ORIGIN}/demo/automation-studio.html${query}`);
+    const frame = await page.waitForFrame((one) => one.url().startsWith(AUTOMATION_STUDIO));
+    await expect(
+        frame,
+        'a schedule line under each of the 10 scheduled automations',
+        () => document.querySelectorAll('.sfmc-ux-tools-automation-schedule').length === 10,
+    );
+    return { page, frame };
+}
+
+/**
+ * Automation Studio: how often each automation runs and when next, under its description.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function automationSchedule(context) {
+    // the list on its own, not in the frame: a browser without a window draws a frame of another
+    // address at the wrong size in a picture
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.goto(`${AUTOMATION_STUDIO}/demo/automation-studio-list.html`);
+    await expect(page, 'the lines of an hourly, a paused and a one-time schedule', () => {
+        const lines = [...document.querySelectorAll('.sfmc-ux-tools-automation-schedule')].map(
+            (line) => line.textContent,
+        );
+        return (
+            lines.length === 10 &&
+            lines.some((line) => line.startsWith('Every hour · next')) &&
+            lines.some((line) => line.startsWith('Paused · ')) &&
+            lines.some((line) => line.startsWith('Once · '))
+        );
+    });
+    await pause(200);
+    await picture(
+        page,
+        'automation-schedule.png',
+        await regionOf(page, ['.repeater-list thead', '.repeater-list tbody tr:nth-child(6)']),
+    );
+    await page.close();
+}
+
+/**
+ * Opens the calendar of Automation Studio from its button, at a view, once the runs that
+ * happened are read.
+ *
+ * @param {object} context browser, origin and problems
+ * @param {string} view Day or Month
+ * @returns {Promise.<object>} the page
+ */
+async function automationCalendarPage(context, view) {
+    const { page, frame } = await automationStudioPage(context);
+    await expect(frame, 'the button Calendar', () =>
+        document.querySelector('.sfmc-ux-tools-automation-calendar-button'),
+    );
+    // clicked in the page: a frame of another address is drawn at the wrong size without a window
+    await frame.$eval('.sfmc-ux-tools-automation-calendar-button', (button) => button.click());
+    await expect(
+        page,
+        'the calendar',
+        (selector) => document.querySelector(selector)?.open,
+        CALENDAR,
+    );
+    await page.$$eval(
+        `${CALENDAR} .sfmc-ux-tools-calendar-view`,
+        (buttons, name) => buttons.find((one) => one.textContent === name).click(),
+        view,
+    );
+    await expect(
+        page,
+        `the ${view.toLowerCase()} view with the runs that happened`,
+        (name) =>
+            document.querySelector('.sfmc-ux-tools-calendar-range')?.textContent &&
+            document.querySelector('.sfmc-ux-tools-calendar-view[aria-pressed="true"]')
+                ?.textContent === name &&
+            document.querySelector('.sfmc-ux-tools-calendar-note')?.textContent === '' &&
+            document.querySelector('.sfmc-ux-tools-calendar-is-failed'),
+        view,
+    );
+    return page;
+}
+
+/**
+ * Automation Studio: today in the calendar, with the runs that happened before now (one failed,
+ * one missing), the red line of now, the plan after it and the striped block of the ⚠ automation
+ * that runs every 5 minutes. The day reads better than the week, whose columns cut the names.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function automationCalendarDay(context) {
+    const page = await automationCalendarPage(context, 'Day');
+    // the morning of the day, from half past six on: the hours the user scrolls to
+    await page.$eval(CALENDAR_HOURS, (scroll) => {
+        scroll.scrollTop = 6.5 * 132;
+    });
+    await expect(page, 'the line of now, a failed run and the ⚠ striped block', () => {
+        const blocks = [...document.querySelectorAll('.sfmc-ux-tools-calendar-block')];
+        return (
+            document.querySelector('.sfmc-ux-tools-calendar-now') &&
+            blocks.some((block) => block.textContent.includes('Error')) &&
+            blocks.some(
+                (block) =>
+                    block.textContent.startsWith('⚠ Five_Minute_Feed_Demo') &&
+                    block.classList.contains('sfmc-ux-tools-calendar-is-many'),
+            )
+        );
+    });
+    await pause(200);
+    await picture(
+        page,
+        'automation-calendar-day.png',
+        await regionOf(page, [CALENDAR], { margin: 0 }),
+    );
+    await page.close();
+}
+
+/**
+ * Automation Studio: the month of the calendar, with three lines a day, "+N more" and the red
+ * badge of a day with a run that failed.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function automationCalendarMonth(context) {
+    const page = await automationCalendarPage(context, 'Month');
+    await expect(page, 'the line above the month, "+2 more" and a failed badge', () => {
+        const panel = document.querySelector('.sfmc-ux-tools-calendar-panel');
+        return (
+            panel.querySelector('.sfmc-ux-tools-calendar-every-day') &&
+            [...panel.querySelectorAll('.sfmc-ux-tools-calendar-more')].some(
+                (more) => more.textContent === '+2 more',
+            ) &&
+            panel.querySelector('.sfmc-ux-tools-calendar-badge')?.textContent === '1 failed'
+        );
+    });
+    await pause(200);
+    await picture(
+        page,
+        'automation-calendar-month.png',
+        await regionOf(page, [CALENDAR], { margin: 0 }),
+    );
+    await page.close();
+}
+
+/**
+ * Automation Studio: the calendar of all business units in the week, with the runs counted per
+ * start time (⚠ on 6:00 AM, where more than 10 start), the strip that sets the runs per year
+ * against the editions, the tick boxes of the business units, and the panel of the busiest start
+ * time of today, sorted by business unit. The run that reads all business units is kept in the
+ * tab by the demo page (`?all`), in the shape all-bus-run.js keeps it.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function automationCalendarAll(context) {
+    const { page, frame } = await automationStudioPage(context, '?all');
+    await expect(page, 'all business units kept in the tab', () =>
+        sessionStorage.getItem('sfmcUxToolsCalendarAll'),
+    );
+    await expect(frame, 'the button Calendar', () =>
+        document.querySelector('.sfmc-ux-tools-automation-calendar-button'),
+    );
+    await frame.$eval('.sfmc-ux-tools-automation-calendar-button', (button) => button.click());
+    await expect(
+        page,
+        'the calendar',
+        (selector) => document.querySelector(selector)?.open,
+        CALENDAR,
+    );
+    await page.$$eval(`${CALENDAR} .sfmc-ux-tools-calendar-view`, (buttons) =>
+        buttons.find((one) => one.textContent === 'All business units').click(),
+    );
+    await page.$$eval(`${CALENDAR} .sfmc-ux-tools-calendar-view`, (buttons) =>
+        buttons.find((one) => one.textContent === 'Week').click(),
+    );
+    await expect(page, 'the counts per start time, ⚠ 15 runs, the strip and the tick boxes', () => {
+        const panel = document.querySelector('.sfmc-ux-tools-calendar-panel');
+        const counts = [...panel.querySelectorAll('.sfmc-ux-tools-calendar-is-count')];
+        return (
+            counts.some((count) => count.textContent.startsWith('⚠ 15 runs')) &&
+            document
+                .querySelector('.sfmc-ux-tools-calendar-limit:not([hidden])')
+                ?.textContent.includes('Enterprise') &&
+            document.querySelectorAll('.sfmc-ux-tools-calendar-filter input').length === 6
+        );
+    });
+    // the morning, from half past three on: the ⚠ count of 6:00 AM and the hourly ones around it
+    await page.$eval(CALENDAR_HOURS, (scroll) => {
+        scroll.scrollTop = 3.5 * 132;
+    });
+    // today's 6:00 AM, the busiest start time, one run of which failed
+    await page.$$eval('.sfmc-ux-tools-calendar-is-count', (counts) =>
+        counts
+            .findLast((count) => count.title.startsWith('6:00 AM: 15 runs · 1 did not complete'))
+            .click(),
+    );
+    await expect(page, 'the panel of 6:00 AM, sorted by business unit', () => {
+        const detail = document.querySelector('.sfmc-ux-tools-calendar-detail');
+        return (
+            detail?.querySelectorAll('.sfmc-ux-tools-calendar-detail-unit').length === 6 &&
+            detail.textContent.includes('Demo France')
+        );
+    });
+    await pause(200);
+    await picture(
+        page,
+        'automation-calendar-all.png',
+        await regionOf(page, [CALENDAR], { margin: 0 }),
+    );
+    await page.close();
+}
+
 const CAPTURES = {
     colours,
     completion,
@@ -1583,10 +1914,17 @@ const CAPTURES = {
     scopes,
     sqlCheck,
     recordSearch,
+    previewSearch,
     mobileDelete,
     auditChanges,
     auditSignIns,
     linkDialog,
+    installedPackages,
+    users,
+    automationSchedule,
+    automationCalendarDay,
+    automationCalendarMonth,
+    automationCalendarAll,
     options,
 };
 

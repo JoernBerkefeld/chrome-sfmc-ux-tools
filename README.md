@@ -18,10 +18,14 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **Tidy code with one click:** the **{ }** button or **Shift+Alt+F**, and **Ctrl+S** saves.
 - **Readable keys instead of random ones:** new automations, activities, data extensions, journeys, API events, sender profiles, send classifications, file locations, roles and users get a key made from their name, such as `Welcome_series`.
 - **No more "New Journey - 18 November…":** Journey Builder asks you for a real name before a new journey is saved.
+- **A calendar of all automations:** a new **Calendar** button in Automation Studio shows every scheduled automation by day, week or month: what ran, what failed and what comes next. **All business units** counts the runs of every business unit you can open and estimates how many automation runs a year that makes.
+- **How often an automation runs, and when next:** Automation Studio's list says it under each scheduled automation. Before, it only said when the automation ran last.
 - **Transactional SMS, push and OTT messages in a list:** a new entry in the Mobile Studio menu shows them, and lets you create, change and delete them. Transactional emails are there too, to look at only. Marketing Cloud itself has no place for this.
 - **The Audit Trail on screen:** a new entry **Audit Trail** in your user menu, below **Setup**, lists what was changed in the account and who signed in. Marketing Cloud records this but has no screen for it.
 - **Business rules on screen:** a new entry **Business Rules & Settings** in your user menu lists the switches and limits of your account, such as which features are on, in plain words. Marketing Cloud has no screen for them.
 - **Settings of all business units side by side:** the same panel, or a button on Marketing Cloud's Security Settings, Login IP Allowlist or Account Settings page, compares session, login and password settings, the Login IP Allowlist and the Account Settings of every business unit you can open. Marketing Cloud shows them one business unit at a time.
+- **Old or expiring API integrations stand out:** in Setup's list of installed packages, the last auth call and the date the client secret expires are coloured green, orange or red. An expired secret gets an alert sign.
+- **Users at a glance:** in Setup's list of users, an old last login is coloured, a user without multi-factor authentication (MFA) is marked, and disabled users are greyed out.
 - **Delete in Mobile Studio:** MobileConnect and MobilePush get what they lack, a way to delete one message or many, after a question that names each of them.
 - **Links to a Content Builder asset:** the address shows which asset is open, and in which business unit, so you can send it to a coworker who also has the extension. In another business unit, the link offers to switch first.
 - **Links into Email Studio:** the same for data extensions and lists, and for folders of data extensions, lists, groups and data filters.
@@ -71,9 +75,11 @@ Every section below starts with the platforms it works on: [![Engagement](images
 - **Journey Builder**: new journeys and their API events, for readable keys and for [a real name before saving](#journey-builder-a-real-name-before-saving).
 - **Setup**: the pages for a new sender profile, send classification, delivery profile, file location, role or user, for readable keys.
 - **Read-only editors**, such as the summary step of an activity, get colours, explanations and underlines, but no suggestions and no fixes.
-- **Setup → Installed Packages**: the dialog with the list of scopes.
+- **Setup → Installed Packages**: the dialog with the list of scopes, and the list of packages, for [Last Auth Call and Client Secret Expires in colour](#installed-packages-see-at-a-glance-which-api-integrations-are-old-or-expiring).
+- **Setup → Users**: the list of users, for [Last Login, MFA and disabled users at a glance](#users-see-at-a-glance-who-has-not-logged-in-for-a-while).
+- **Setup → Security Settings, Login IP Allowlist and Account Settings**: the button **Compare business units**, for [the settings of all business units](#settings-all-business-units-side-by-side).
 - **The Mobile Studio menu** at the top of Marketing Cloud: the entry for [transactional messages](#transactional-messages-sms-push-and-ott).
-- **The user menu** at the top right of Marketing Cloud: the entries for [the Audit Trail](#audit-trail-changes-and-sign-ins) and [the business rules](#business-rules-switches-and-limits).
+- **The user menu** at the top right of Marketing Cloud: the entries for [the Audit Trail](#audit-trail-changes-and-sign-ins) and **Business Rules & Settings**, with [the business rules](#business-rules-switches-and-limits) and [the settings of all business units](#settings-all-business-units-side-by-side).
 - **MobileConnect and MobilePush**: the list of messages in both, and the page of a message in MobileConnect, for [deleting messages](#delete-in-mobile-studio).
 
 #### Marketing Cloud ![Next](images/badge-next.svg)
@@ -383,6 +389,8 @@ In Automation Studio you name a new automation in the small field at the top lef
 
 Automation Studio's list says when each automation ran last. How often it runs and when it runs next is only shown on each automation's own page.
 
+![Automation Studio's list with six made-up automations; under each description a line says how often it runs and when next, such as Daily at 7:00 AM · next Dec 17, 2026, 7:00 AM, Every hour, Every 5 minutes, Paused · Weekly on Mon at 8:00 AM and Once · next Dec 31, 2026, 10:00 AM; a file drop automation without a schedule has no line](images/automation-schedule.png)
+
 - **One more line per automation:** under the description of every scheduled automation, the list now says how often it runs and when it runs next, for example **Every hour · next Dec 14, 2026 12:30 AM** or **Every 2 weeks on Mon, Thu at 3:00 PM · next Dec 14, 2026 3:00 PM**.
 - **Paused schedules** start with **Paused** and show no next run, for example **Paused · Daily at 6:15 AM**.
 - **Schedules that run only once** say **Once** and the date and time.
@@ -402,6 +410,8 @@ Automation Studio's list says when each automation ran last. How often it runs a
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
 
 Automation Studio shows the schedule of one automation at a time. There is no place to see what runs when across all automations.
+
+![The month view of December 2026 with made-up automations: the three that run several times a day stand above the grid, each day lists up to three runs and +2 more, and two days carry a red 1 failed badge](images/automation-calendar-month.png)
 
 - **A new button Calendar** next to **New Automation** opens a calendar over the page.
 - **Every run is shown like a meeting,** for all automations of the business unit you are in that have a schedule.
@@ -434,6 +444,7 @@ Automation Studio shows the schedule of one automation at a time. There is no pl
 - **How far back Marketing Cloud keeps runs is not known.** Days before that stay empty.
 - **Only automations with a schedule are shown.** Runs of automations without one, for example file drops, are not in the calendar.
 - **All business units in one calendar:** the button **All business units** shows the scheduled automations of every business unit you have access to.
+
     - **Why the tab switches:** Marketing Cloud only answers for the business unit you are in. So the tab switches to each business unit, one after another, reads there, and switches back to where you started.
     - **Nothing switches before you click Start.** The calendar first says what it will do and lists your other Marketing Cloud tabs, because each switch reloads them too. Save open work first.
     - **What you see:** how many runs start at each time, for example **15 runs**. The longer the bar, the more runs. The week view shows the count alone and the time on hover; the day view also shows the time and the names of the first automations beside the bar. The view is there to find the times at which too much runs at once, and the times that are free.
@@ -498,6 +509,8 @@ When you add or edit an API integration under **Setup → Platform Tools → App
 
 Under **Setup → Platform Tools → Apps → Installed Packages**, the columns **Last Auth Call** and **Client Secret Expires** get coloured bubbles.
 
+![Setup's list of installed packages with six made-up packages: Last Auth Call and Client Secret Expires in green, orange, red and grey bubbles; Demo Legacy Import has a red secret that expired 2 months ago with a yellow alert sign, and the web app Demo Newsletter Signup and the public app Demo Mobile Companion show a time where Marketing Cloud writes N/A](images/installed-packages.png)
+
 - **Client secret expires:**
     - green: in more than 3 months;
     - orange: in 2 weeks to 3 months;
@@ -520,6 +533,8 @@ Under **Setup → Platform Tools → Apps → Installed Packages**, the columns 
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
 
 Under **Setup → Administration → Users → Users**:
+
+![Setup's list of users with six made-up users: Last Login in green, orange and red bubbles, two enabled users with a red Not Enrolled for MFA and a yellow alert sign, and the disabled user Robin Demo greyed out without bubbles](images/users.png)
 
 - **Last Login** of enabled users gets a bubble:
     - green: within the last 2 months;
@@ -1142,7 +1157,7 @@ In Contact Builder, the address in the browser stays the same whatever you open.
 
 In Contact Builder, the **Records** tab of a data extension only searches its primary key fields. A data extension without a primary key cannot be searched at all. The extension lets you search on any field.
 
-![The Records tab of a made-up data extension in Contact Builder: the field menu of the search is open and lists the primary key field SubscriberKey on top, marked as primary key, then every other field from A to Z below a line; the search box says "Starts with… (% = any text)" and has the extension's icon next to it](images/record-search.png)
+![The Records tab of a made-up data extension in Contact Builder: the field menu of the search is open and lists the primary key field SubscriberKey on top, marked as primary key, then every other field from A to Z below a line; the search box says "Starts with… (% = any text)" and has the extension's icon next to it; after Clear Record is the extension's small reload button](images/record-search.png)
 
 - **Where:**
     - Contact Builder → **Data Extensions** → open a data extension → **Records**.
@@ -1189,6 +1204,8 @@ In Contact Builder, the **Records** tab of a data extension only searches its pr
 
 To preview an email for a row of a data extension, Content Builder's **Preview and Test** has a picker. It lists the oldest rows first and searches only the sendable field, such as the subscriber key. The row you just added is at the very end, and a row you know by its city or its email address cannot be found. The extension changes both.
 
+![The Select a Subscriber picker of Preview and Test on the made-up data extension Demo_Subscribers: the field menu next to the search box is open and lists every field from A to Z, with SubscriberKey marked as sendable; the search box says "Starts with… (% = any text)" with the extension's icon next to it, and the rows are listed newest first, from a sign-up on 2026-06-12 down to 2026-01-15](images/preview-search.png)
+
 - **Where:**
     - Content Builder → open an email → **Preview and Test** → the folder button next to the subscriber box → **Data Extensions** → pick a data extension.
 - **What you see:**
@@ -1226,6 +1243,8 @@ To preview an email for a row of a data extension, Content Builder's **Preview a
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
 
 Contact Builder keeps the view of a data extension. Opened again, it shows the record count it read the first time, even when rows were added in between, and its **Records** tab has no way to read the rows again while you stay on it. Until now, the way out was another folder or a reload of the whole page.
+
+The picture under [Search the records of a data extension on every field](#search-the-records-of-a-data-extension-on-every-field) shows the extension's reload button **↻** right after **Clear Record**.
 
 - **Where:** Contact Builder → **Data Extensions** → open a data extension.
 - **The count on Properties is read again** whenever you open a data extension, from the list or from another data extension. Switching between **Properties** and **Records** does not read it again.
@@ -1320,7 +1339,7 @@ Marketing Cloud hides two things about a data extension that matter before you r
 
 ### Options
 
-![The options page with its seven groups: theme, menu of the code editor, format on save, readable keys, journey names and saved logins, each with its default ticked, and links to a Content Builder asset with the button that forgets the business units this browser has seen](images/options.png)
+![The options page with its eight groups: theme, menu of the code editor, format on save, readable keys, journey names, record count in Contact Builder and saved logins, each with its default ticked, and links to a Content Builder asset with the button that forgets the business units this browser has seen](images/options.png)
 
 Click the extension's icon in Chrome's toolbar. Every change applies at once; no reload is needed.
 
@@ -1331,7 +1350,7 @@ Click the extension's icon in Chrome's toolbar. Every change applies at once; no
 - **Journey names**: ask for a real name before a new journey is saved, on (default) or off.
 - **Saved logins on Setup's user pages**: keep the browser's saved logins out of a new or existing user (default), or leave it to the browser.
 - **Record count in Contact Builder**: read it again whenever a data extension is opened (default), or only with the **Reload** button.
-- **Links to a Content Builder asset**: a button that deletes the list of business units this browser has seen. It is not on the picture above yet.
+- **Links to a Content Builder asset**: a button that deletes the list of business units this browser has seen.
 
 The same options are on the extension's page in `chrome://extensions` (SFMC UX Tools → Details → Extension options).
 

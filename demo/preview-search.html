@@ -1,0 +1,28 @@
+<!doctype html>
+<!--
+    SFMC UX Tools: demo page of the picker of Preview and Test in Content Builder, for the pictures
+    of the README. It loads the built scripts of the search of the picker from dist/extension the
+    way a Content Builder page gets them, around a picker drawn here with made-up content only.
+    Open it through `npm run screenshots`, which serves the repository locally.
+
+    preview-search.js of this folder stands in for the server's requests before the built scripts
+    wrap them, so every address here starts at the root.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>SFMC UX Tools: Preview and Test picker demo (made-up content)</title>
+        <link rel="icon" href="data:," />
+        <link rel="stylesheet" href="/demo/demo.css" />
+        <link rel="stylesheet" href="/demo/preview-search.css" />
+        <!-- after the look of the page, as Chrome adds the stylesheet of the extension -->
+        <link rel="stylesheet" href="/dist/extension/preview-search.css" />
+        <script src="/demo/preview-search.js"></script>
+        <script src="/dist/extension/record-search-rule.js"></script>
+        <script src="/dist/extension/preview-search-rule.js"></script>
+        <script src="/dist/extension/preview-search.js"></script>
+    </head>
+    <body class="page-preview">
+        <main id="app"></main>
+    </body>
+</html>

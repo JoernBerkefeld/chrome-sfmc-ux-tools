@@ -1,0 +1,25 @@
+<!doctype html>
+<!--
+    SFMC UX Tools: demo page of the list Setup > Users, for the pictures of the README. It loads
+    the built scripts from dist/extension around a grid drawn by demo/users.js with made-up users
+    only. Open it through `npm run screenshots`, which serves the repository locally.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>SFMC UX Tools: Users demo (made-up content)</title>
+        <link rel="icon" href="data:," />
+        <link rel="stylesheet" href="setup-list.css" />
+        <link rel="stylesheet" href="/dist/extension/installed-packages-health.css" />
+        <link rel="stylesheet" href="/dist/extension/users-health.css" />
+        <script src="users.js"></script>
+    </head>
+    <body>
+        <div class="demo-setup">
+            <h1>Users</h1>
+            <table id="grid1"></table>
+        </div>
+        <script src="/dist/extension/installed-packages-health-rule.js"></script>
+        <script src="/dist/extension/users-health.js"></script>
+    </body>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<!--
+    SFMC UX Tools: demo page of Automation Studio's list of automations, for the pictures of the
+    README. It is the frame of automation-studio.html, opened under a made-up address of
+    Automation Studio (https://mc.demo.marketingcloudapps.com/AutomationStudioFuel3/demo/...),
+    where the scripts of the extension for Automation Studio run; it has the parts of the list that
+    those scripts find. demo/automation-studio.js fills the list and answers the requests to
+    Marketing Cloud's API with made-up automations.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>SFMC UX Tools: Automation Studio demo (made-up content)</title>
+        <link rel="icon" href="data:," />
+        <link rel="stylesheet" href="../dist/extension/automation-schedule.css" />
+        <link rel="stylesheet" href="automation-studio.css" />
+        <script src="automation-studio.js"></script>
+    </head>
+    <body class="demo-studio">
+        <div class="demo-studio-head">
+            <h1>Automation Studio</h1>
+            <div class="demo-studio-actions">
+                <button type="button" id="createAutomationBtn" class="btn btn-lg btn-brand">
+                    New Automation
+                </button>
+            </div>
+        </div>
+        <div class="repeater-list">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Last Run</th>
+                    </tr>
+                </thead>
+                <tbody id="demo-automations"></tbody>
+            </table>
+        </div>
+        <script src="../dist/extension/automation-schedule-zones.js"></script>
+        <script src="../dist/extension/automation-schedule-rule.js"></script>
+        <script src="../dist/extension/automation-schedule.js"></script>
+    </body>
+</html>

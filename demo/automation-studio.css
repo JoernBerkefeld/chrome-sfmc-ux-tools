@@ -1,0 +1,116 @@
+/*
+ * SFMC UX Tools — layout of the demo pages of Automation Studio and of the Marketing Cloud page
+ * around it: plain, in the manner of Automation Studio's list, so that the pictures show the
+ * extension.
+ */
+body {
+    margin: 0;
+    background: #f3f3f3;
+    color: #181818;
+    font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+/* Automation Studio fills the Marketing Cloud page, so that it stands where the page does */
+.demo-app {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+/* Chrome fills the id of the extension into the address of the icon; here it is the icon of the
+   build */
+.sfmc-ux-tools-automation-schedule-icon,
+.sfmc-ux-tools-calendar-icon {
+    background-image: url('../dist/extension/icons/icon.svg');
+}
+
+.demo-studio {
+    padding: 20px 24px;
+}
+
+.demo-studio-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 940px;
+    margin-bottom: 12px;
+}
+
+.demo-studio-head h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.demo-studio-actions {
+    display: flex;
+    flex-direction: row-reverse;
+    gap: 8px;
+}
+
+.btn {
+    height: 32px;
+    padding: 0 16px;
+    border: 1px solid #d8dde6;
+    border-radius: 3px;
+    background: #fff;
+    color: #0070d2;
+    font:
+        600 13px 'Segoe UI',
+        Arial,
+        sans-serif;
+}
+
+.btn.btn-brand {
+    border-color: #0070d2;
+    background: #0070d2;
+    color: #fff;
+}
+
+.repeater-list {
+    width: 940px;
+    border: 1px solid #d8dde6;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.repeater-list table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.repeater-list th {
+    padding: 8px 12px;
+    border-bottom: 1px solid #d8dde6;
+    background: #fafaf9;
+    color: #54698d;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.repeater-list td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #eef1f6;
+    vertical-align: top;
+}
+
+.repeater-list td.overviewName {
+    width: 52%;
+}
+
+.repeater-list td.overviewName a {
+    color: #0070d2;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.repeater-list .description,
+.repeater-list .demo-run-status {
+    color: #54698d;
+    font-size: 12px;
+}

@@ -1,0 +1,171 @@
+/*
+ * SFMC UX Tools — demo page of the picker of Preview and Test in Content Builder: a plain look
+ * close to the one of Content Builder, so that the picture shows the search of the extension.
+ */
+.page-preview #app {
+    box-sizing: border-box;
+    width: 900px;
+    padding: 24px;
+    color: #16325c;
+    font-size: 13px;
+}
+
+.demo-preview-dialog {
+    border: 1px solid #d8dde6;
+    border-radius: 4px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+}
+
+.demo-preview-title {
+    padding: 14px 16px;
+    border-bottom: 1px solid #d8dde6;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.demo-preview-path {
+    margin: 0;
+    padding: 12px 16px 0;
+    color: #54698d;
+}
+
+.demo-preview-path strong {
+    color: #16325c;
+}
+
+.subscriberselector-grid {
+    padding: 12px 16px 16px;
+}
+
+.repeater-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.demo-preview-dialog .btn {
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid #d8dde6;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #0070d2;
+    font: inherit;
+}
+
+.demo-preview-dialog .btn-primary {
+    border-color: #0070d2;
+    background: #0070d2;
+    color: #ffffff;
+}
+
+/* the picker hides the menu for a data extension; the extension shows it again */
+.gridsearch-type-button.no-dropdown {
+    display: none;
+}
+
+.gridsearch-type-button {
+    position: relative;
+}
+
+.gridsearch-type-button .dropdown-toggle {
+    min-width: 150px;
+    text-align: left;
+    color: #16325c;
+}
+
+.gridsearch-type-button .caret {
+    float: right;
+    margin: 13px 0 0 8px;
+    border-top: 5px solid #54698d;
+    border-right: 4px solid transparent;
+    border-left: 4px solid transparent;
+}
+
+.gridsearch-type-button .dropdown-menu {
+    display: none;
+    position: absolute;
+    z-index: 10;
+    top: 100%;
+    left: 0;
+    margin: 2px 0 0;
+    padding: 4px 0;
+    list-style: none;
+    border: 1px solid #d8dde6;
+    border-radius: 4px;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 16%);
+}
+
+.gridsearch-type-button.open > .dropdown-menu {
+    display: block;
+}
+
+.gridsearch-type-button .dropdown-menu > li > a {
+    display: block;
+    padding: 6px 14px;
+    color: #16325c;
+    text-decoration: none;
+}
+
+.repeater-search {
+    display: flex;
+    align-items: center;
+}
+
+.repeater-search .input-group {
+    display: flex;
+}
+
+.repeater-search .form-control {
+    box-sizing: border-box;
+    width: 260px;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid #d8dde6;
+    border-right: none;
+    border-radius: 4px 0 0 4px;
+    font: inherit;
+}
+
+.repeater-search .btn {
+    border-radius: 0 4px 4px 0;
+}
+
+/* Chrome fills the id of the extension into the address of its icon; here it is the icon of the build */
+html .sfmc-ux-tools-preview-search-icon {
+    background-image: url('/dist/extension/icons/icon16.png');
+}
+
+.demo-preview-grid {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.demo-preview-grid th,
+.demo-preview-grid td {
+    padding: 7px 10px;
+    border-bottom: 1px solid #e8ebf0;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.demo-preview-grid th {
+    background: #f4f6f9;
+    color: #54698d;
+    font-weight: 600;
+}
+
+.demo-preview-choice {
+    width: 16px;
+}
+
+.demo-preview-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid #d8dde6;
+}

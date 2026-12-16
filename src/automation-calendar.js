@@ -909,24 +909,27 @@
      * What a block of counted runs says, and its mouse-over.
      *
      * @param {{start: number, runs: {run: object}[]}} block the block
-     * @returns {{text: string, count: number, words: string, hover: string, isBusy: boolean, failed: number, isMissing: boolean}} what it says, how many runs there are, what it says without its time, its mouse-over, whether more runs start than is good at one time, how many did not complete, and whether all of them are runs that were not found
+     * @returns {{lead: string, failure: string, rest: string, count: number, words: string, hover: string, isBusy: boolean, failed: number, isMissing: boolean}} what it says first, about runs that failed and last, how many runs there are, what it says without its time, its mouse-over, whether more runs start than is good at one time, how many did not complete, and whether all of them are runs that were not found
      */
     function countText({ start, runs }) {
         const missing = runs.filter(({ run }) => run.kind === 'missing').length;
         const failed = runs.filter(({ run }) => run.isFailed).length;
         const count = runs.length - missing;
         const isBusy = count > MANY_STARTS;
-        const words = [
-            count && `${count} ${count === 1 ? 'run' : 'runs'}`,
-            failed && `${failed} did not complete`,
-            missing && `${missing} no run found`,
-        ]
-            .filter(Boolean)
-            .join(' · ');
+        const counted = count && `${count} ${count === 1 ? 'run' : 'runs'}`;
+        const incomplete = failed && `${failed} did not complete`;
+        const absent = missing && `${missing} no run found`;
+        const isDay = view === 'day';
+        const words = [counted, incomplete, absent].filter(Boolean).join(' · ');
         return {
-            // the count first: a narrow block cuts off what comes last. A week has no room for
-            // the time, which the place of the block and its mouse-over say
-            text: `${isBusy ? OFTEN_MARK : ''}${words}${view === 'day' ? ` · ${clock(start)}` : ''}`,
+            lead: (isBusy ? OFTEN_MARK : '') + (counted || absent),
+            // a week has no room for the whole sentence, which the mouse-over and the panel say
+            failure: failed ? ` · ${isDay ? incomplete : `${failed} failed`}` : '',
+            // nor for the time, which the place of the block and its mouse-over say
+            rest: [counted && absent, isDay && clock(start)]
+                .filter(Boolean)
+                .map((part) => ` · ${part}`)
+                .join(''),
             count,
             words,
             hover: [
@@ -1050,7 +1053,10 @@
      */
     function oneButton(block) {
         const { text, hover } = blockText(block);
-        const item = runButton('block', text, hover, block.automation);
+        const item = runButton('block', undefined, hover, block.automation);
+        // an element of its own: it stays in sight while the block scrolls
+        item.append(make('span', 'block-text', text));
+        item.classList.toggle(`${NAME}-is-tall`, block.end - block.top > DAY / HOURS_OF_DAY);
         item.classList.toggle(`${NAME}-is-many`, block.count > 1);
         item.classList.toggle(`${NAME}-is-missing`, block.kind === 'missing');
         item.classList.toggle(`${NAME}-is-failed`, block.failed > 0);
@@ -1067,7 +1073,7 @@
      * @returns {HTMLButtonElement} the button
      */
     function countButton(block, day, most) {
-        const { text, count, hover, isBusy, failed, isMissing } = countText(block);
+        const { lead, failure, rest, count, hover, isBusy, failed, isMissing } = countText(block);
         const key = `${day} ${block.start}`;
         const item = button('block', undefined, hover, () => {
             showDetail(key);
@@ -1083,7 +1089,14 @@
         // the same number is as long in a narrow block as in a wide one
         bar.style.width = `${((count * block.lanes) / (block.span * most)) * WHOLE}%`;
         const meter = make('span', 'count');
-        meter.append(bar, make('span', 'count-text', text));
+        // in a narrow block the failed runs stay, and the words around them give way
+        const says = make('span', 'count-text');
+        says.append(
+            make('span', 'count-lead', lead),
+            make('span', 'count-failure', failure),
+            make('span', 'count-rest', rest),
+        );
+        meter.append(bar, says);
         item.append(meter);
         if (view === 'day') {
             const names = make('span', 'names');

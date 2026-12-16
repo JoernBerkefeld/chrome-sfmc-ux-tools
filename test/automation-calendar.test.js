@@ -528,6 +528,13 @@ test('the week view shows each run as a block, runs that follow closely as one s
     assert.equal(quarter.style.height, '100%');
     assert.ok(quarter.classList.contains('sfmc-ux-tools-calendar-is-many'));
     assert.ok(!daily.classList.contains('sfmc-ux-tools-calendar-is-many'));
+    // a block longer than an hour says its name at its top, in an element that stays in sight
+    assert.ok(quarter.classList.contains('sfmc-ux-tools-calendar-is-tall'));
+    assert.ok(!daily.classList.contains('sfmc-ux-tools-calendar-is-tall'));
+    assert.equal(
+        quarter.querySelector('.sfmc-ux-tools-calendar-block-text').textContent,
+        quarter.textContent,
+    );
     // 06:15 of 24 hours, next to the block that covers the day
     assert.equal(
         Number(daily.style.top.replace('%', '')).toFixed(2),
@@ -1187,7 +1194,7 @@ test('all business units: the run reads the month up to its start, and the calen
     assert.ok(hover.every((line) => !line.includes('customer success manager')));
     const [monday, , wednesday, thursday] = find('column');
     // the runs are counted per start time; a run that started late counts for its planned time
-    assert.deepEqual(blocks(monday), ['2 runs · 1 did not complete', '1 run']);
+    assert.deepEqual(blocks(monday), ['2 runs · 1 failed', '1 run']);
     // the automation whose runs could not be read shows nothing before the start of the run
     assert.deepEqual(blocks(wednesday), ['1 no run found']);
     assert.deepEqual(blocks(thursday), ['2 runs']);
@@ -1198,6 +1205,15 @@ test('all business units: the run reads the month up to its start, and the calen
         first.title,
         '6:15 AM: 2 runs · 1 did not complete\nClick to see the automations.',
     );
+    // in a narrow block the part about the failed runs is the one that is not cut
+    assert.equal(
+        first.querySelector('.sfmc-ux-tools-calendar-count-failure').textContent,
+        ' · 1 failed',
+    );
+    // the panel says the whole sentence
+    first.click();
+    assert.equal(find('detail-count')[0].textContent, '2 runs · 1 did not complete');
+    find('detail')[0].querySelector('button').click();
     // a click lists the runs of that start time, each in the colour of its automation
     assert.equal(find('detail').length, 0);
     thursday.querySelector('.sfmc-ux-tools-calendar-block').click();
@@ -1347,7 +1363,7 @@ test('all business units: the run reads the month up to its start, and the calen
         without.title,
         /\nNot counted either: 4,4\d\d more runs, happened or planned, of system automations, which /,
     );
-    assert.deepEqual(blocks(find('column')[0]), ['2 runs · 1 did not complete', '1 run']);
+    assert.deepEqual(blocks(find('column')[0]), ['2 runs · 1 failed', '1 run']);
 
     // the tick box hides them; the estimate stays
     const tick = find('filter-unit').find((label) => label.textContent.includes('System'));
@@ -1361,7 +1377,11 @@ test('all business units: the run reads the month up to its start, and the calen
         ),
     );
     tick.querySelector('input').click();
-    assert.deepEqual(blocks(find('column')[0]), ['2 runs · 1 did not complete', '1 run']);
+    assert.deepEqual(blocks(find('column')[0]), ['2 runs · 1 failed', '1 run']);
+    // the day view has room for the whole sentence
+    find('day-title')[0].click();
+    assert.equal(find('count-text')[0].textContent, '2 runs · 1 did not complete · 6:15 AM');
+    click('view', 'Week');
 
     // back to the business unit the session is in: read live again
     click('view', 'This business unit');

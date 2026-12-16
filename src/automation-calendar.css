@@ -183,9 +183,12 @@
 }
 .sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-block {
     position: absolute;
+    display: flex;
+    align-items: center;
     box-sizing: border-box;
     padding: 0 4px;
-    overflow: hidden;
+    /* not "hidden": the text of a block sticks to the part that scrolls, not to the block */
+    overflow: clip;
     border: 1px solid #fff;
     border-left: 3px solid hsl(var(--sfmc-ux-tools-calendar-hue) 65% 40%);
     border-radius: 3px;
@@ -194,8 +197,20 @@
     font-size: 12px;
     line-height: 16px;
     text-align: left;
-    text-overflow: ellipsis;
     white-space: nowrap;
+}
+/* what a block says stays in sight as long as a part of the block is */
+.sfmc-ux-tools-calendar-block-text {
+    position: sticky;
+    top: 0;
+    bottom: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+/* longer than an hour: it starts at the top of the block, not in its middle */
+.sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-tall {
+    align-items: flex-start;
 }
 .sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-block:hover,
 .sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-chip:hover {
@@ -337,7 +352,6 @@
 /* the runs that start in one minute, counted: a bar as long as there are runs, and not in the
    colour of one automation */
 .sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-count {
-    display: flex;
     padding: 0;
     border: 1px solid #fff;
     border-left: 3px solid #5c6b7a;
@@ -352,7 +366,6 @@
     flex: 1 1 0;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
 }
 .sfmc-ux-tools-calendar-count-bar {
     position: absolute;
@@ -362,7 +375,28 @@
 }
 .sfmc-ux-tools-calendar-count-text {
     position: relative;
-    padding: 0 4px;
+    display: flex;
+    height: 16px;
+    padding-left: 4px;
+}
+/* where it is too narrow, the word "runs" drops to a second line that is not shown: the number
+   is never cut in two */
+.sfmc-ux-tools-calendar-count-lead {
+    flex: 0 1 auto;
+    overflow: hidden;
+    white-space: normal;
+}
+.sfmc-ux-tools-calendar-count-failure {
+    flex: none;
+    white-space: pre;
+}
+/* only takes the room that is left */
+.sfmc-ux-tools-calendar-count-rest {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: pre;
 }
 /* more runs start at once than is good */
 .sfmc-ux-tools-calendar-panel .sfmc-ux-tools-calendar-is-busy {

@@ -32,6 +32,7 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **Retention and synchronization explained:** in Email Studio, an open data extension shows its retention, which Email Studio hides; in Email Studio and Contact Builder, a synchronized one says what Marketing Cloud Connect means for it.
 - **Fresh records and count in Contact Builder:** a data extension opened again shows its current record count, and a **Reload** button on its Records tab reads the rows and the count again.
 - **Search data extension records on every field:** in Contact Builder, the search above the records of a data extension works on any field, also when the data extension has no primary key.
+- **Preview and Test with the right row, fast:** in Content Builder, the picker of Preview and Test lists the newest rows of a data extension first and searches any of its fields, not only the subscriber key.
 - **Small fixes for everyday annoyances:** select all scopes of an installed package, and a pasted name or key that Marketing Cloud would ignore is used.
 - **Marketing Cloud Next:** the same help for AMPscript and for Handlebars in the content editor.
 - **Private:** nothing is collected and nothing leaves Marketing Cloud.
@@ -49,6 +50,7 @@ Every section below starts with the platforms it works on: [![Engagement](images
 - **Content Builder**: the code view of emails, templates and content blocks, and new content blocks and emails for [readable keys](#readable-keys).
 - **Content Builder, the Content tab of a free form block and a text block**: the warning for [a tag typed into the text editor](#mistakes-are-underlined).
 - **Content Builder, opened from the Marketing Cloud menu**: the address of the page, for [links to an asset](#links-to-a-content-builder-asset).
+- **Content Builder, Preview and Test**: the picker of a data extension, for [newest rows first and a search on every field](#preview-and-test-newest-rows-first-and-a-search-on-every-field).
 - **Email Studio, opened from the Marketing Cloud menu**: the address of the page, for [links into Email Studio](#links-into-email-studio).
 - **Contact Builder, opened from the Marketing Cloud menu**: the address of the page, for [links into Contact Builder](#links-into-contact-builder).
 - **Email Studio and CloudPages**: both open Content Builder's code view, so everything said about Content Builder applies there too.
@@ -1179,6 +1181,44 @@ In Contact Builder, the **Records** tab of a data extension only searches its pr
 - **Limits:**
     - One field at a time.
     - A search on a field that is not a primary key comes back in the order Marketing Cloud gives, not in the order of a column you sorted by.
+- **Always on:** there is no option for it.
+
+### Preview and Test: newest rows first and a search on every field
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+To preview an email for a row of a data extension, Content Builder's **Preview and Test** has a picker. It lists the oldest rows first and searches only the sendable field, such as the subscriber key. The row you just added is at the very end, and a row you know by its city or its email address cannot be found. The extension changes both.
+
+- **Where:**
+    - Content Builder → open an email → **Preview and Test** → the folder button next to the subscriber box → **Data Extensions** → pick a data extension.
+- **What you see:**
+    - The newest row is on top, then the older ones, page after page.
+    - The menu next to the search box lists every field of the data extension. The sendable field is marked **(sendable)**, primary key fields **(primary key)**.
+    - The sendable field is chosen to begin with, as before.
+    - The search box says **Starts with… (% = any text)**.
+    - The extension's icon next to the search box shows that the search was extended. Rest the mouse on it to read how the search works.
+- **How to search:**
+    - Pick a field in the menu, type the start of a value into the search box and press Enter.
+    - The rules are the same as for the [search on every field in Contact Builder](#search-the-records-of-a-data-extension-on-every-field): starts with, upper and lower case do not matter, `%` stands for any text, `_` for one character.
+    - Dates: a year (`2026`), a month (`2026-01`) or a day (`2026-01-15`).
+    - Booleans: `true` or `1`, `false` or `0`.
+    - The rows found come newest first too.
+    - Empty the search box and press Enter to see all rows again.
+- **Select works as before:**
+    - Click a row and **Select**: the preview shows that row.
+    - This also holds when several rows share one subscriber key.
+- **Lists and groups** are left as they are.
+- **Nothing is changed in Marketing Cloud:** the picker only reads rows.
+- **How it works:**
+    - The extension answers the picker's own request for a page of rows, so the rows are shown in the picker's own table.
+    - For the newest rows first, it reads the last pages first.
+    - A search on another field goes to another address of Marketing Cloud that reads the rows of a data extension. That address does not give the number of a row, which the preview needs, so each row found is looked up once more in the picker's own list by its sendable value.
+    - So a search sends a few more small requests than before: one or two for each value of the sendable field found, more when many values start the same way.
+    - If a request fails, the picker shows what Marketing Cloud itself sent.
+- **Limits:**
+    - One field at a time.
+    - A row that was changed or deleted between the search and the lookup is left out.
+    - A search on another field leaves out rows whose sendable field is empty, because they cannot be looked up by it.
 - **Always on:** there is no option for it.
 
 ### Fresh records and count in Contact Builder

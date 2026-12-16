@@ -1,0 +1,48 @@
+/*
+ * SFMC UX Tools — search a data extension on every field in the picker of Preview and Test, in
+ * Content Builder. Everything here applies inside the menu button that preview-search.js marked.
+ */
+
+/* a data extension can have many fields: the menu scrolls instead of leaving the page */
+.sfmc-ux-tools-preview-search .gridsearch-type-selector {
+    max-height: 60vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-width: max-content;
+}
+.sfmc-ux-tools-preview-search .gridsearch-type-selector > li > a {
+    white-space: nowrap;
+}
+/* the entries of the extension have no address, so the browser shows no hand by itself */
+.sfmc-ux-tools-preview-search .sfmc-ux-tools-preview-search-field > a {
+    cursor: pointer;
+}
+/* the marks are part of the link, so that a click on them is a click on the field */
+.sfmc-ux-tools-preview-search .sfmc-ux-tools-preview-search-key > a::after {
+    content: ' (primary key)';
+    opacity: 0.6;
+}
+.sfmc-ux-tools-preview-search .sfmc-ux-tools-preview-search-sendable > a::after {
+    content: ' (sendable)';
+    opacity: 0.6;
+}
+.sfmc-ux-tools-preview-search
+    .sfmc-ux-tools-preview-search-key.sfmc-ux-tools-preview-search-sendable
+    > a::after {
+    content: ' (primary key, sendable)';
+}
+/* the picker's own entries, meant for lists */
+.sfmc-ux-tools-preview-search .sfmc-ux-tools-preview-search-hidden {
+    display: none !important;
+}
+/* the extension's icon next to the search: it says that the extension changed the search */
+.sfmc-ux-tools-preview-search-icon {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin: 0 6px;
+    vertical-align: middle;
+    cursor: help;
+    background: url('chrome-extension://__MSG_@@extension_id__/icons/icon.svg') center / contain
+        no-repeat;
+}

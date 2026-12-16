@@ -77,6 +77,16 @@
     - **Limits:** right after rows were added, the count or the rows can still be the earlier ones for a moment; Reload can be clicked again.
     - **Option:** **Record count in Contact Builder**, on by default; off, only the Reload button reads the count.
     - The extension runs two more scripts and a stylesheet in Contact Builder (`https://*.marketingcloudapps.com/contactsmeta/`), where it ran already. Outside a data extension they read no setting and watch nothing. No new permission.
+- **Preview and Test: search a data extension on any field, newest rows first** ([#13](https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues/13)): the picker of Preview and Test in Content Builder lists the rows of a data extension oldest first and searches its sendable field only, such as the subscriber key.
+    - **Newest first:** the rows now come with the newest row on top, page after page.
+    - **Any field:** the menu next to the search box lists every field of the data extension. Pick one, type the start of a value and press Enter.
+    - **Same search rules as the record search in Contact Builder:** starts with, `%` for any text, `_` for one character, dates as `2026`, `2026-01` or `2026-01-15`, booleans as `true` or `1`, `false` or `0`.
+    - **Select works as before:** the preview shows the row you picked, also when several rows share one subscriber key.
+    - **Marked:** the search box says **Starts with… (% = any text)**, the sendable field is marked **(sendable)** in the menu, and the extension's icon next to the box explains the search when you point at it.
+    - **Lists and groups** are left as they are.
+    - **How:** the extension answers the picker's own request for a page of rows. A search on another field than the sendable one goes to Marketing Cloud's documented route for the rows of a data extension (`data/v1/customobjectdata/{id}/rowset`); each row found is then looked up in the picker's own list by its sendable value, so that the preview gets its row number. A search therefore sends some more small requests than before: one or two for each value of the sendable field found, more when many values start the same way.
+    - **Limits:** one field at a time. Rows that were changed or deleted between the search and the lookup are left out, and so are rows with an empty sendable field.
+    - The extension runs three more scripts and a stylesheet in Content Builder, where it ran already. No new permission.
 
 ### Changed
 

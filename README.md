@@ -411,6 +411,8 @@ Automation Studio's list says when each automation ran last. How often it runs a
 
 Automation Studio shows the schedule of one automation at a time. There is no place to see what runs when across all automations.
 
+![The day view of the automation calendar for a made-up business unit on December 16, 2026: coloured runs of several automations, a failed run of Daily_Import_Demo with a red border, a dashed outline where an hourly run was expected but not found, the red line of now, the plan after it, and the striped blocks of Five_Minute_Feed_Demo, which runs every 5 minutes, marked with ⚠ and labelled with its 116 runs so far and its planned runs after now](images/automation-calendar-day.png)
+
 ![The month view of December 2026 with made-up automations: the three that run several times a day stand above the grid, each day lists up to three runs and +2 more, and two days carry a red 1 failed badge](images/automation-calendar-month.png)
 
 - **A new button Calendar** next to **New Automation** opens a calendar over the page.
@@ -444,6 +446,8 @@ Automation Studio shows the schedule of one automation at a time. There is no pl
 - **How far back Marketing Cloud keeps runs is not known.** Days before that stay empty.
 - **Only automations with a schedule are shown.** Runs of automations without one, for example file drops, are not in the calendar.
 - **All business units in one calendar:** the button **All business units** shows the scheduled automations of every business unit you have access to.
+
+    ![The automation calendar for all business units, week of December 14 to 20, 2026, with six made-up business units ticked: a strip estimates 39,598 automation runs per year, 2.6 times what Pro includes, 87% of Corporate and 39% of Enterprise; the week counts the runs per start time, with ⚠ 15 runs at 6:00 AM on working days and ⚠ 15 runs · 1 failed on Wednesday, and a panel on the right lists the 15 automations of Wednesday 6:00 AM by business unit, one of them marked Error](images/automation-calendar-all.png)
 
     - **Why the tab switches:** Marketing Cloud only answers for the business unit you are in. So the tab switches to each business unit, one after another, reads there, and switches back to where you started.
     - **Nothing switches before you click Start.** The calendar first says what it will do and lists your other Marketing Cloud tabs, because each switch reloads them too. Save open work first.

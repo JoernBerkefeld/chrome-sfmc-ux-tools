@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [4.0.0] - 2026-12-16
 
 ### Added
 
@@ -42,7 +42,7 @@
     - **With more than 10 scheduled automations, day and week count the runs per start time** instead of drawing each automation. The longer the bar, the more runs. Click a count to see the automations in a panel on the right.
     - **Day and week show the name first, then the time,** and a run is as wide as the free space beside it.
     - **The month view shows up to three lines per day and "+6 more",** which opens the day. A red badge says how many runs failed. Automations that run several times on every day stand in one row above the month.
-    - **An hour is three times as tall as before,** so that runs a few minutes apart can be told from each other.
+    - **An hour is tall enough** that runs a few minutes apart can be told from each other.
     - **All business units in one calendar (new).** The button **All business units** shows the scheduled automations of every business unit you have access to.
         - **How it reads them:** Marketing Cloud only answers for the business unit you are in, so the tab switches to each business unit, one after another, and back. It tells you first, lists your other Marketing Cloud tabs, and nothing switches before you click **Start**.
         - **What it shows:** how many runs start at each time, for example **15 runs**, in the day and the week view. The longer the bar, the more runs. The week shows the count alone and the time on hover; the day also shows the time and the first automation names. **⚠** marks a start time with more than 10 runs. Click a count to open a panel with the automations that run then, sorted by business unit.

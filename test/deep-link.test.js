@@ -250,8 +250,12 @@ function shell(hash, has = {}) {
     if (account.hasNavigation) {
         window.navigation = {
             addEventListener: (type, act) => {
-                assert.equal(type, 'navigate');
-                navigations.push(act);
+                // the other one is for the links to the extension's panels (panel-links.test.js)
+                if (type === 'navigate') {
+                    navigations.push(act);
+                } else {
+                    assert.equal(type, 'currententrychange');
+                }
             },
         };
     }

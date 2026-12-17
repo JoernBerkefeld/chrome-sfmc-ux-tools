@@ -1,0 +1,206 @@
+/*
+ * SFMC UX Tools — the bar, checkboxes and dialog on the pages "Manage Assignments" of a role and
+ * "Manage Users" of a business unit. Every rule starts with a class of the script, so that nothing
+ * of Marketing Cloud itself is restyled.
+ */
+.sfmc-ux-tools-manage-users-bar {
+    align-items: center;
+    background: #f3f3f3;
+    border-bottom: 1px solid #c9c9c9;
+    color: #181818;
+    display: flex;
+    flex-wrap: wrap;
+    font:
+        13px/1.5 system-ui,
+        sans-serif;
+    gap: 8px;
+    padding: 8px 12px;
+}
+.sfmc-ux-tools-manage-users-status,
+.sfmc-ux-tools-manage-users-progress {
+    margin: 0;
+}
+.sfmc-ux-tools-manage-users-panel {
+    flex-basis: 100%;
+}
+.sfmc-ux-tools-manage-users-panel[hidden] {
+    display: none;
+}
+.sfmc-ux-tools-manage-users-button,
+.sfmc-ux-tools-manage-users-cancel,
+.sfmc-ux-tools-manage-users-save,
+.sfmc-ux-tools-manage-users-drop {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    color: #181818;
+    cursor: pointer;
+    font: inherit;
+    padding: 3px 10px;
+}
+.sfmc-ux-tools-manage-users-save {
+    background: #0b5cab;
+    border-color: #0b5cab;
+    color: #fff;
+}
+.sfmc-ux-tools-manage-users-button:disabled,
+.sfmc-ux-tools-manage-users-cancel:disabled,
+.sfmc-ux-tools-manage-users-save:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+.sfmc-ux-tools-manage-users-check {
+    cursor: pointer;
+    margin: 0 6px 0 0;
+    vertical-align: middle;
+}
+.sfmc-ux-tools-manage-users-said {
+    color: #5c5c5c;
+}
+.sfmc-ux-tools-manage-users-why {
+    color: #8c4b02;
+}
+.sfmc-ux-tools-manage-users-badge {
+    background: #fff;
+    border: 1px solid #8c4b02;
+    border-radius: 8px;
+    color: #8c4b02;
+    font-size: 11px;
+    padding: 0 6px;
+}
+.sfmc-ux-tools-manage-users-search {
+    box-sizing: border-box;
+    font: inherit;
+    max-width: 480px;
+    padding: 4px 8px;
+    width: 100%;
+}
+.sfmc-ux-tools-manage-users-options {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    max-height: 200px;
+    max-width: 480px;
+    overflow: auto;
+}
+.sfmc-ux-tools-manage-users-option {
+    background: none;
+    border: 0;
+    color: #181818;
+    cursor: pointer;
+    display: block;
+    font: inherit;
+    padding: 3px 8px;
+    text-align: left;
+    width: 100%;
+}
+.sfmc-ux-tools-manage-users-option:hover,
+.sfmc-ux-tools-manage-users-option:focus-visible {
+    background: #eef4ff;
+}
+.sfmc-ux-tools-manage-users-list {
+    margin: 8px 0;
+    padding-left: 20px;
+}
+.sfmc-ux-tools-manage-users-list li {
+    margin: 4px 0;
+    overflow-wrap: anywhere;
+}
+.sfmc-ux-tools-manage-users-done {
+    color: #2e844a;
+}
+.sfmc-ux-tools-manage-users-failed,
+.sfmc-ux-tools-manage-users-stop {
+    color: #ba0517;
+}
+.sfmc-ux-tools-manage-users-notice {
+    background: #fff;
+    border-left: 3px solid #8c4b02;
+    font:
+        13px/1.5 system-ui,
+        sans-serif;
+    margin: 8px;
+    padding: 4px 12px;
+}
+.sfmc-ux-tools-manage-users-dialog {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
+    color: #181818;
+    font:
+        13px/1.5 system-ui,
+        sans-serif;
+    max-height: 80vh;
+    max-width: 720px;
+    overflow: auto;
+    padding: 16px;
+    width: 80vw;
+}
+.sfmc-ux-tools-manage-users-dialog::backdrop {
+    background: rgb(0 0 0 / 40%);
+}
+.sfmc-ux-tools-manage-users-head {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+}
+.sfmc-ux-tools-manage-users-head h2,
+.sfmc-ux-tools-manage-users-body h3 {
+    background: none;
+    border: 0;
+    color: #181818;
+    font-family: system-ui, sans-serif;
+    font-weight: 600;
+    padding: 0;
+}
+.sfmc-ux-tools-manage-users-head h2 {
+    font-size: 18px;
+    margin: 0 auto 0 0;
+}
+.sfmc-ux-tools-manage-users-body h3 {
+    font-size: 14px;
+    margin: 12px 0 4px;
+}
+.sfmc-ux-tools-manage-users-buttons {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+/* The entries line up in front of their checkboxes; disabled users are grey, as in the list of users. */
+.sfmc-ux-tools-manage-users-entry {
+    line-height: 1.7;
+    list-style: none;
+}
+.sfmc-ux-tools-manage-users-off,
+.sfmc-ux-tools-manage-users-off .sfmc-ux-tools-manage-users-said {
+    color: #8a8f94 !important;
+}
+.sfmc-ux-tools-manage-users-move {
+    background: #fef7ec;
+    border-left: 3px solid #8c4b02;
+    padding: 8px 12px;
+}
+.sfmc-ux-tools-manage-users-move select {
+    display: block;
+    font: inherit;
+    margin-top: 4px;
+    max-width: 100%;
+}
+.sfmc-ux-tools-manage-users-move p {
+    margin: 4px 0 0;
+}
+/*
+ * The hidden frame with one of Marketing Cloud's pages, and the field a link is copied from: both
+ * have a size, because the page in the frame lays itself out, but are outside of what is seen.
+ */
+.sfmc-ux-tools-manage-users-frame,
+.sfmc-ux-tools-manage-users-copy {
+    border: 0;
+    height: 600px;
+    left: -10000px;
+    pointer-events: none;
+    position: fixed;
+    top: 0;
+    width: 1000px;
+}

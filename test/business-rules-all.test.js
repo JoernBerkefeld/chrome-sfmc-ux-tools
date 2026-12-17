@@ -1104,6 +1104,10 @@ test('a part too large for the tab is said on its tab; the other part is kept', 
     assert.deepEqual(tab.texts('warning'), [
         'The settings of all business units are more than this browser tab can keep, so there is no comparison. The tab is back in the business unit you started in.',
     ]);
+    // a new run is one click away, and starts nothing by itself
+    tab.panel().querySelector(':scope .sfmc-ux-tools-rules-compare').click();
+    await settle();
+    assert.ok(tab.panel().querySelector('.sfmc-ux-tools-rules-start'));
 });
 
 test('a run too large for both comparisons says so once, over the page', async () => {
@@ -1127,6 +1131,72 @@ test('the Cancel of the start step goes back to the business rules of this busin
     assert.equal(tab.panel().getAttribute('open'), '');
     assert.equal(tab.texts('prepare-head').length, 0);
     assert.deepEqual(tab.state.gone, []);
+});
+
+test('the Cancel of an empty comparison tab goes back to the business rules and keeps the panel open', async () => {
+    const tab = browser();
+    tab.load();
+    for (const view of ['all', 'security']) {
+        tab.state.page.sfmcUxToolsBusinessRules.open(view);
+        await settle();
+        tab.panel().querySelector('.sfmc-ux-tools-rules-back').click();
+        await settle();
+        assert.equal(tab.panel().getAttribute('open'), '');
+        const chosen = tab.panel().querySelector(':scope [role="tab"][aria-selected="true"]');
+        assert.equal(chosen.dataset.view, 'one');
+    }
+});
+
+test('all three tabs always show; an empty one shows the start of a run and starts nothing', async () => {
+    const tab = browser();
+    tab.load();
+    const { page } = tab.state;
+    page.document.querySelector('[data-sfmc-ux-tools-rules]').firstElementChild.click();
+    await settle();
+    const row = tab.panel().querySelector(':scope .sfmc-ux-tools-rules-views');
+    const views = [...row.children];
+    assert.equal(row.hidden, false);
+    // no count while there is no result
+    assert.deepEqual(
+        views.map((view) => [view.textContent, view.hidden]),
+        [
+            ['This business unit', false],
+            ['Business rules of all business units', false],
+            ['Settings of all business units', false],
+        ],
+    );
+    assert.ok(tab.panel().querySelector('.sfmc-ux-tools-rules-compare'));
+    for (const index of [1, 2]) {
+        views[index].click();
+        await settle();
+        assert.equal(views[index].getAttribute('aria-selected'), 'true');
+        assert.equal(tab.texts('prepare-head').length, 1);
+        assert.match(tab.texts('prepare-told')[0], /the business rules and the settings/u);
+        assert.ok(tab.panel().querySelector('.sfmc-ux-tools-rules-start'));
+    }
+    assert.deepEqual(tab.state.gone, []);
+    assert.equal(tab.state.securityReads, 0);
+    // opened on it, as a link does
+    tab.panel().close();
+    page.sfmcUxToolsBusinessRules.open('all');
+    await settle();
+    assert.equal(views[1].getAttribute('aria-selected'), 'true');
+    assert.ok(tab.panel().querySelector('.sfmc-ux-tools-rules-start'));
+    assert.deepEqual(tab.state.gone, []);
+});
+
+test('the start of a run that is ready late does not replace the tab chosen meanwhile', async () => {
+    const tab = browser();
+    tab.load();
+    const { page } = tab.state;
+    page.document.querySelector('[data-sfmc-ux-tools-rules]').firstElementChild.click();
+    await settle();
+    const views = [...tab.panel().querySelector(':scope .sfmc-ux-tools-rules-views').children];
+    views[1].click();
+    views[0].click();
+    await settle();
+    assert.equal(tab.texts('prepare-head').length, 0);
+    assert.ok(tab.panel().querySelector(':scope tbody'));
 });
 
 test('both comparisons stay while the tab is open: closing the panel drops neither, reopening reads nothing', async () => {

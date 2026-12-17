@@ -11,6 +11,8 @@
     font:
         13px/1.5 system-ui,
         sans-serif;
+    /* the tabs stay where they are, however much the open one shows */
+    margin-top: 10vh;
     max-height: 80vh;
     max-width: 1000px;
     overflow: auto;

@@ -10,7 +10,8 @@
  * Marketing Cloud and offers to bring each to the front.
  *
  * The comparison stays in the tab's session storage, for the panel's tab "Business rules of all
- * business units", until the browser tab is closed. Nothing is kept anywhere else.
+ * business units", until the browser tab is closed. Nothing is kept anywhere else. While there is
+ * none, that tab shows the start of a run.
  */
 (() => {
     'use strict';
@@ -250,16 +251,31 @@
     }
 
     /**
-     * Shows the comparison kept in this tab in the panel.
+     * Makes the button that leads to the start of a new run.
+     *
+     * @returns {HTMLButtonElement} the button
+     */
+    function readAgain() {
+        const again = make('button', 'compare', 'Read again');
+        again.type = 'button';
+        again.title =
+            'Reads the business rules and the Security Settings of all business units anew';
+        again.addEventListener('click', () => prepare());
+        return again;
+    }
+
+    /**
+     * Shows the comparison kept in this tab in the panel; why it could not be kept, or the start
+     * of a run when there is none.
      */
     function show() {
         const result = engine.loadResult(RESULT);
         const { body } = shared.panel();
         if (!result) {
             if (tooLarge) {
-                body.replaceChildren(make('p', 'warning', tooLarge));
+                body.replaceChildren(make('p', 'warning', tooLarge), readAgain());
             } else {
-                shared.open('one');
+                prepare();
             }
             return;
         }
@@ -293,12 +309,7 @@
         const download = make('button', 'download', 'Download CSV');
         download.type = 'button';
         download.title = 'Saves the comparison on show as a CSV file';
-        const again = make('button', 'compare', 'Read again');
-        again.type = 'button';
-        again.title =
-            'Reads the business rules and the Security Settings of all business units anew';
-        again.addEventListener('click', () => prepare());
-        bar.append(search, only, download, again);
+        bar.append(search, only, download, readAgain());
         const count = make('p', 'count');
         const table = make('table', 'list');
         table.classList.add(`${NAME}-compare-table`);

@@ -766,6 +766,45 @@ test('the same allowlist in most business units is not marked', async () => {
     );
 });
 
+// every business unit names the enterprise list, the top parent too
+const enterpriseLevel = (start) => ({
+    ...sourced(ENTERPRISE),
+    allowlist: { entries: [{ start, end: start, description: '', source: 'Any' }], total: 1 },
+});
+
+test('the top parent shows its own Login IP Allowlist, which is the enterprise list', async () => {
+    const tab = browser();
+    tab.state.storage[RESULT] = JSON.stringify({
+        at: '2026-01-02T03:04:05.000Z',
+        isHome: true,
+        start: ALLOWLIST_UNITS[1],
+        enterprise: ALLOWLIST_UNITS[0].mid,
+        units: ALLOWLIST_UNITS.slice(0, 2),
+        results: {
+            300000001: enterpriseLevel('192.0.2.1'),
+            300000002: enterpriseLevel('192.0.2.2'),
+        },
+        failed: [],
+    });
+    tab.load();
+    await settle();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    const row = [...tab.panel().querySelectorAll(':scope tbody tr')].at(-1);
+    assert.deepEqual(
+        [...row.children].map((cell) => [
+            cell.textContent,
+            cell.classList.contains('sfmc-ux-tools-rules-not-sent'),
+        ]),
+        [
+            ['Login IP Allowlist', false],
+            ['192.0.2.1 – 192.0.2.1 (API+GUI)', false],
+            // its own list does not apply
+            ['Uses the enterprise list', true],
+        ],
+    );
+});
+
 test('the CSV has the entries of the Login IP Allowlist on one line', async () => {
     const tab = await keptAllowlist();
     const saved = [];

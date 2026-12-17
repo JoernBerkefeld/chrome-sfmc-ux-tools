@@ -58,8 +58,18 @@
  * seen that business unit before: the script keeps the ids and names of the business units of
  * each account it ran in, in the extension's storage on this computer.
  *
- * It only ever writes the address of this page, only while that address is the one of the app
- * that told what it shows, and only with ids made of digits and a route of a fixed form. It reads the business units through Marketing Cloud's API and
+ * The extension's own panels on this page (Transactional Messages, Business Rules & Settings,
+ * the Automation calendar and the Audit Trail) have links too, in the query of the address:
+ * ?ux-tools-panel=<mid>.<panel>.<tab or view>. The scripts of the panels say here what they show
+ * and when they are closed, and get their button "Copy link" from here. Such a link opens the
+ * panel over whatever app the address names, and a link into an app may stand in the same
+ * address: both belong to one business unit, so at most one dialog asks about the two. Seen
+ * live: Marketing Cloud drops a field of its query that it does not know when it is loaded. So
+ * the script reads it at its own start, from the browser's record of the navigation when the
+ * address has lost it already, and writes it again while the panel is open.
+ *
+ * Apart from that field, it only ever writes the address of this page while that address is the
+ * one of the app that told what it shows, and only with ids made of digits and a route of a fixed form. It reads the business units through Marketing Cloud's API and
  * changes nothing in Marketing Cloud.
  */
 (() => {
@@ -173,6 +183,131 @@
     // unit was just read to be the right one, is kept in the tab's session storage for the one
     // load of the page that opens it
     const PASS = 'sfmcUxToolsDeepLinkPass';
+
+    // the field of this page's query that names one of the extension's panels, as
+    // <mid>.<panel>.<tab or view>, and the only panels, tabs and views it is taken for
+    const PANEL_FIELD = 'ux-tools-panel=';
+    const PANEL_VALUE = new RegExp(String.raw`^(${DIGITS})\.([a-z-]+)\.([a-z-]+)$`);
+    const PANELS = new Map([
+        ['transactional-messages', ['sms', 'push', 'ott', 'email']],
+        ['business-rules', ['one', 'all', 'security']],
+        ['automation-calendar', ['day', 'week', 'month', 'all-day', 'all-week']],
+        ['audit-trail', ['changes', 'sign-ins']],
+    ]);
+    // a link to a panel alone, where a link into one of the three apps has its app
+    const PANEL = 'panel';
+    // where a link to a panel is kept for the switch of the business unit, next to a link into
+    // an app
+    const CARRIED_PANEL = 'sfmcUxToolsPanelLink';
+    // the app that an address names, without what follows it
+    const APP_NAME = /^#app\/(?:[A-Za-z\d-]|%20)+/;
+    const COPY = 'Copy link';
+
+    /**
+     * Writes a link to a panel as the address holds it.
+     *
+     * @param {{mid: string, name: string, view: string}} panel the link
+     * @returns {string} the value of its field
+     */
+    const panelValue = ({ mid, name, view }) => `${mid}.${name}.${view}`;
+
+    /**
+     * Reads a link to a panel. Only a panel, a tab and a view that the extension has are taken.
+     *
+     * @param {string|null} [value] what the field of an address or the session storage holds
+     * @returns {{mid: string, name: string, view: string}|null} the link; null for anything else
+     */
+    function readPanel(value) {
+        const [, mid, name, view] = PANEL_VALUE.exec(value) ?? [];
+        return PANELS.get(name)?.includes(view) ? { mid, name, view } : null;
+    }
+
+    /**
+     * Reads the link to a panel from the query of an address.
+     *
+     * @param {string} search the query, from the ?
+     * @returns {{mid: string, name: string, view: string}|null} the link; null when it has none
+     */
+    function parsePanel(search) {
+        const found = search
+            .slice(1)
+            .split('&')
+            .find((part) => part.startsWith(PANEL_FIELD));
+        return readPanel(found?.slice(PANEL_FIELD.length));
+    }
+
+    /**
+     * Writes the query of an address with a link to a panel, and the rest of it as it was.
+     *
+     * @param {string} search the query, from the ?; empty for none
+     * @param {{mid: string, name: string, view: string}|null} panel the link; null for none
+     * @returns {string} the query, from the ?; empty when nothing is left
+     */
+    function withPanel(search, panel) {
+        const parts = search
+            .slice(1)
+            .split('&')
+            .filter((part) => part !== '' && !part.startsWith(PANEL_FIELD));
+        if (panel) {
+            parts.push(PANEL_FIELD + panelValue(panel));
+        }
+        return parts.length > 0 ? `?${parts.join('&')}` : '';
+    }
+
+    /**
+     * Writes the address that switches to the business unit of a link to a panel and then opens
+     * the app that the page is in.
+     *
+     * @param {string} origin where this page is, up to its path
+     * @param {string} mid id of the business unit
+     * @param {string} hash the address the page is at, from the #
+     * @returns {string} the address
+     */
+    function panelSwitchAddress(origin, mid, hash) {
+        const home = `${origin}${SHELL_PATH}${APP_NAME.exec(hash)?.[0] ?? ''}`;
+        return `${origin}${SWITCH_PATH}?m=${mid}&h=${encodeURIComponent(home)}`;
+    }
+
+    /**
+     * Keeps a link to a panel for the next load of this page.
+     *
+     * @param {{mid: string, name: string, view: string}} panel the link
+     */
+    function carryPanel(panel) {
+        try {
+            sessionStorage.setItem(CARRIED_PANEL, panelValue(panel));
+        } catch {
+            // no session storage: the switch still happens, the panel is not opened
+        }
+    }
+
+    /**
+     * Takes out the link to a panel that was kept for this load of the page.
+     *
+     * @returns {{mid: string, name: string, view: string}|null} the link; null when none was kept
+     */
+    function carriedPanel() {
+        try {
+            const held = sessionStorage.getItem(CARRIED_PANEL);
+            sessionStorage.removeItem(CARRIED_PANEL);
+            return readPanel(held);
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * Reads the query this page was loaded with. Marketing Cloud may have dropped the field of a
+     * panel from the address already; the browser's record of the navigation still has it.
+     *
+     * @returns {string} the query, from the ?
+     */
+    function loadedSearch() {
+        const [entry] = performance.getEntriesByType?.('navigation') ?? [];
+        return parsePanel(location.search) || !URL.canParse(entry?.name)
+            ? location.search
+            : new URL(entry.name).search;
+    }
 
     /**
      * Writes a link as one text, by which two links are told apart.
@@ -724,11 +859,25 @@
         withArrival,
         landing,
         merge,
+        parsePanel,
+        withPanel,
+        // what the scripts of the extension's panels use
+        panels: { register: registerPanel, show: showPanel, hide: hidePanel, button: copyButton },
         go: (to) => location.assign(to),
         reload: () => location.reload(),
     };
-    // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the tests call the functions by themselves and replace the one that leaves the page, which nothing else of this script lets them
+    // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the tests call the functions by themselves and replace the one that leaves the page, and the extension's panels on this page say here what they show: content scripts of one world share nothing but their global object
     globalThis.sfmcUxToolsDeepLink = shared;
+
+    // how to open each panel, by its name, once its script has run
+    const openers = new Map();
+    // the link to a panel the address asked for, until the panel was opened or the link dropped
+    let askedPanel = null;
+    // whether that panel is to be opened as soon as its script has run: its business unit is right
+    let isPanelDue = false;
+    // the panel that is open: {name, view, mid, reading}; its business unit once it was read, and
+    // the reading of it
+    let openedPanel = null;
 
     // the link the address asked for, until its app took it or the dialog told why not
     let wanted = null;
@@ -1143,6 +1292,174 @@
     }
 
     /**
+     * Writes the panel that is open into the address, or takes it out of there.
+     */
+    function writePanel() {
+        const search = withPanel(location.search, openedPanel?.mid ? openedPanel : null);
+        if (search !== location.search) {
+            history.replaceState(history.state, '', location.pathname + search + location.hash);
+        }
+    }
+
+    /**
+     * Reads the business unit for the link to the panel that is open and writes the address. When
+     * it cannot be read, the address names no panel: a link without the right business unit would
+     * be wrong.
+     *
+     * @param {{name: string, view: string, mid?: string}} panel the panel
+     */
+    async function namePanel(panel) {
+        const mid = (await readCurrent())?.mid;
+        panel.mid = mid;
+        if (openedPanel === panel) {
+            writePanel();
+        }
+    }
+
+    /**
+     * Takes what a panel shows, from its script: it was opened, or another tab was chosen.
+     *
+     * @param {string} name the panel
+     * @param {string} view its tab or view
+     */
+    function showPanel(name, view) {
+        if (openedPanel?.name === name && openedPanel.view === view) {
+            return;
+        }
+        // whatever the address asked for, a panel is open now
+        askedPanel = null;
+        isPanelDue = false;
+        openedPanel = { name, view };
+        openedPanel.reading = namePanel(openedPanel);
+    }
+
+    /**
+     * Takes a panel out of the address, once it was closed.
+     *
+     * @param {string} [name] the panel; whichever is open unless told otherwise
+     */
+    function hidePanel(name = openedPanel?.name) {
+        if (!(openedPanel && openedPanel.name === name)) {
+            return;
+        }
+
+        openedPanel = null;
+        writePanel();
+    }
+
+    /**
+     * Makes the button of a panel that copies the link to what the panel shows. The address may
+     * name an app and what is open in it: that goes along.
+     *
+     * @returns {HTMLButtonElement} the button
+     */
+    function copyButton() {
+        const button = make('button', 'copy', COPY);
+        button.type = 'button';
+        button.title = `${MADE_BY}: copies a link that opens this panel on what it shows now, in this business unit. Whoever opens it needs ${MADE_BY} and access to the business unit.`;
+        // read out by a screen reader when it changes: whether it was copied
+        button.setAttribute('aria-live', 'polite');
+        button.addEventListener('click', async () => {
+            const panel = openedPanel;
+            await panel?.reading;
+            if (panel && !panel.mid) {
+                // it could not be read when the panel was opened
+                panel.reading = namePanel(panel);
+                await panel.reading;
+            }
+            if (!panel?.mid) {
+                button.textContent = 'No link: the business unit could not be read';
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(
+                    location.origin + SHELL_PATH + withPanel('', panel) + location.hash,
+                );
+                button.textContent = 'Link copied';
+            } catch {
+                button.textContent = 'Not copied: copy the address of this page';
+            }
+        });
+        for (const type of ['pointerleave', 'blur']) {
+            button.addEventListener(type, () => {
+                button.textContent = COPY;
+            });
+        }
+        return button;
+    }
+
+    /**
+     * Opens the panel the address asked for, if its business unit is known to be the right one
+     * and its script has run.
+     */
+    function openPanel() {
+        const open = isPanelDue && openers.get(askedPanel?.name);
+        if (!open) {
+            return;
+        }
+        const { view } = askedPanel;
+        askedPanel = null;
+        isPanelDue = false;
+        open(view);
+    }
+
+    /**
+     * Takes the script of a panel, which runs after this one.
+     *
+     * @param {string} name the panel
+     * @param {(view: string) => void} open opens it on a tab or view
+     */
+    function registerPanel(name, open) {
+        openers.set(name, open);
+        openPanel();
+    }
+
+    /**
+     * Settles the link to a panel once the business unit the user is in is known: the panel is
+     * opened in its own business unit, and the link dropped in any other.
+     *
+     * @param {{mid: string}} [current] the business unit the user is in; nothing when it could not be read
+     */
+    function settlePanel(current) {
+        if (askedPanel === null) {
+            return;
+        }
+        if (current?.mid === askedPanel.mid) {
+            isPanelDue = true;
+            openPanel();
+        } else {
+            dropPanel();
+        }
+    }
+
+    /**
+     * Lets go of the link to a panel the address asked for, and takes it out of the address.
+     */
+    function dropPanel() {
+        if (askedPanel === null) {
+            return;
+        }
+
+        askedPanel = null;
+        writePanel();
+    }
+
+    /**
+     * Decides about a link to a panel that stands in the address alone, without a link into an
+     * app: as `decide` does for those.
+     */
+    async function decidePanel() {
+        const { mid, name, view } = askedPanel;
+        const current = await findCurrent(true);
+        await whenBody();
+        if (askedPanel === null || current?.mid === mid) {
+            settlePanel(current);
+            return;
+        }
+        await refuse({ app: PANEL, mid, what: `${name}.${view}` }, current);
+    }
+
+    /**
      * Ends the following of a link into Content Builder that leads to no asset. What Content
      * Builder told meanwhile is written now, over the entry that is there.
      */
@@ -1172,7 +1489,11 @@
         } catch {
             // without a pass the page is not loaded again: Contact Builder stays as it is
             release(link);
+            settlePanel({ mid: link.mid });
             return;
+        }
+        if (askedPanel) {
+            carryPanel(askedPanel);
         }
         history.replaceState(
             history.state,
@@ -1212,11 +1533,24 @@
                     {
                         text: 'Switch and open',
                         act: () => {
+                            if (askedPanel) {
+                                carryPanel(askedPanel);
+                            }
+                            if (link.app === PANEL) {
+                                shared.go(
+                                    panelSwitchAddress(
+                                        location.origin,
+                                        link.mid,
+                                        arrival(location.search) ?? location.hash,
+                                    ),
+                                );
+                                return;
+                            }
                             carry(link);
                             shared.go(switchOf(location.origin, link));
                         },
                     },
-                    { text: 'Stay here', act: () => release(link) },
+                    { text: 'Stay here', act: () => leave(link) },
                 ],
             );
             return;
@@ -1235,7 +1569,7 @@
         if (before) {
             lines.push(`This browser has seen it before: ${before.name} in ${before.enterprise}.`);
         }
-        tell(lines, [{ text: 'Close', act: () => release(link) }]);
+        tell(lines, [{ text: 'Close', act: () => leave(link) }]);
     }
 
     /**
@@ -1250,8 +1584,18 @@
             await explain(link, current);
         } catch {
             // the extension was updated or switched off under this page
-            release(link);
+            leave(link);
         }
+    }
+
+    /**
+     * Lets go of a link, and of the link to a panel next to it, once the user stays.
+     *
+     * @param {{app: string, mid: string, what: string}} link the link the dialog was about
+     */
+    function leave(link) {
+        release(link);
+        dropPanel();
     }
 
     /**
@@ -1267,6 +1611,7 @@
         await whenBody();
         // meanwhile another link may have come
         if (wanted !== link) {
+            settlePanel(current);
             return;
         }
         if (current?.mid === link.mid) {
@@ -1276,9 +1621,12 @@
                 wanted = null;
                 heldContact = null;
                 if (parked === link) {
+                    // a link to a panel next to it goes along to the page that is loaded
                     reopen(link);
+                    return;
                 }
             }
+            settlePanel(current);
             return;
         }
         wanted = null;
@@ -1776,6 +2124,14 @@
         return;
     }
     const kept = carried();
+    askedPanel = carriedPanel() ?? parsePanel(loadedSearch());
+    // seen live: Marketing Cloud writes its address without the field of a panel that is open
+    globalThis.navigation?.addEventListener('currententrychange', () => {
+        if (openedPanel) {
+            // after whatever the page is doing with its address
+            setTimeout(writePanel, 0);
+        }
+    });
     // a pass is used up by this load of the page, whatever the address holds
     const pass = admitted();
     /**
@@ -1849,5 +2205,12 @@
         // the link stands in the address that the page writes itself a moment later
         takenArrival = keyOf(link);
     }
+    if (link !== null && askedPanel !== null && askedPanel.mid !== link.mid) {
+        // the two cannot both be followed: they belong to different business units
+        dropPanel();
+    }
     consider(link, true, isTakenOut);
+    if (link === null && askedPanel !== null) {
+        deciding = decidePanel();
+    }
 })();

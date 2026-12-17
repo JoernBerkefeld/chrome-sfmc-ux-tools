@@ -623,7 +623,7 @@ test('the settings reach the page, and the manifest runs both scripts on Journey
     // the settings script also serves Content Builder, which has an entry of its own
     const entries = manifest.content_scripts.filter(
         (item) =>
-            item.js.some((file) => file.startsWith('journey-')) &&
+            item.js.some((file) => ['journey-settings.js', 'journey-builder.js'].includes(file)) &&
             item.include_globs.includes('https://jbinteractions.*'),
     );
     assert.deepEqual(

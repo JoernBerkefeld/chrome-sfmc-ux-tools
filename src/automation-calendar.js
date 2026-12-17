@@ -46,6 +46,11 @@
     const SHOW = 'sfmc-ux-tools:automation-calendar:show';
     const NAME = 'sfmc-ux-tools-calendar';
     const TITLE = 'Automation calendar';
+    // the links to this panel, kept by deep-link-shell.js, and its name in them
+    const links = globalThis.sfmcUxToolsDeepLink?.panels;
+    const LINK = 'automation-calendar';
+    // what the views of all business units start with in a link
+    const ALL_VIEWS = 'all-';
     const ACTIVE = 'active';
     const PAUSED = 'paused';
     const BROWSER_ZONE = "your browser's time zone";
@@ -1427,6 +1432,18 @@
     }
 
     /**
+     * Tells the link to the calendar what the calendar shows.
+     *
+     * @param {boolean} isForAll true for all business units, also before they were read
+     */
+    function tellLink(isForAll) {
+        if (dialog.open) {
+            // all business units have no month
+            links?.show(LINK, isForAll ? `all-${view === 'month' ? 'week' : view}` : view);
+        }
+    }
+
+    /**
      * Draws the view the calendar is at.
      */
     function render() {
@@ -1437,6 +1454,7 @@
         if (isAll && view === 'month') {
             view = 'week';
         }
+        tellLink(isAll);
         viewButtons.get('month').hidden = isAll;
         filterBar.hidden = !isAll;
         systemTick.hidden = data.automations.every(({ isSystem }) => !isSystem);
@@ -1878,6 +1896,7 @@
         systemTick.hidden = true;
         limitBar.hidden = true;
         below.replaceChildren();
+        tellLink(true);
         engine.prepare(body, ALL_KIND, {
             say: (text = '') => {
                 note.textContent = text;
@@ -1964,7 +1983,10 @@
     function build() {
         dialog = make('dialog', 'panel');
         dialog.setAttribute('aria-label', TITLE);
-        dialog.addEventListener('close', closeDetail);
+        dialog.addEventListener('close', () => {
+            closeDetail();
+            links?.hide(LINK);
+        });
         // Escape closes the panel that lists the runs of one start time first, then the calendar
         dialog.addEventListener('cancel', (escape) => {
             if (!detail) {
@@ -1981,7 +2003,12 @@
         madeBy.prepend(icon);
         const close = button('close', '×', 'Close', () => dialog.close());
         close.setAttribute('aria-label', 'Close');
-        head.append(make('h2', undefined, TITLE), madeBy, close);
+        head.append(
+            make('h2', undefined, TITLE),
+            madeBy,
+            ...(links ? [links.button()] : []),
+            close,
+        );
         const bar = make('div', 'bar');
         range = make('strong', 'range');
         dateField = make('input', 'date');
@@ -2077,14 +2104,26 @@
 
     /**
      * Opens the calendar; what was read stays until the page is left or it is read again.
+     *
+     * @param {string} [target] the view to show, as a link names it: day, week or month, or
+     * all-day or all-week for all business units; the view it was at unless told otherwise
      */
-    function open() {
+    async function open(target) {
         if (!dialog) {
             build();
         }
         if (!dialog.open) {
             dialog.showModal();
         }
+        const isForAll = engine !== undefined && target?.startsWith(ALL_VIEWS);
+        if (target) {
+            view = target.replace(ALL_VIEWS, '');
+        }
+        if (isForAll && engine.loadResult(ALL_RESULT)?.calendar) {
+            setMode(true);
+            return;
+        }
+        tellLink(false);
         if (isAll) {
             // Automation Studio opens the calendar of the business unit it shows
             read();
@@ -2096,9 +2135,15 @@
             }
             render();
         } else {
-            read();
+            await read();
+        }
+        // a link to all business units that were not read yet shows the start of their run: it
+        // needs the user's time zone, which was read along with this business unit
+        if (isForAll && !isAll && data && dialog.open) {
+            startAll();
         }
     }
+    links?.register(LINK, open);
 
     // the run over all business units; a run that this tab holds goes on here
     engine?.register(ALL_KIND, {

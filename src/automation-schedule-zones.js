@@ -1,7 +1,8 @@
 /*
  * SFMC UX Tools — time zones for the schedules of Automation Studio: which zone of the browser a
  * time zone of Marketing Cloud is, and the conversions between a wall-clock time in a zone and a
- * point in time. automation-schedule.js uses it for the schedule line in the automation list.
+ * point in time. automation-schedule.js uses it for the schedule line in the automation list, and
+ * dates-write.js and dates-rule.js for the dates they correct all over Marketing Cloud.
  *
  * Nothing here touches a page. Marketing Cloud names a schedule's and a user's time zone the way
  * Windows does ("W. Europe Standard Time"); the browser knows the zones of the IANA time zone
@@ -257,26 +258,46 @@
      * @param {number} time the point in time, in milliseconds
      * @param {string} zone a zone the browser knows
      * @param {string} [locale] the locale of the Marketing Cloud user
+     * @param {boolean} [isExact] true to write the seconds too
      * @returns {string} for example Dec 14, 2026 6:15 AM, or 14 Dec 2026, 06:15 for "en-GB"
      */
-    function dateTime(time, zone, locale) {
+    function dateTime(time, zone, locale, isExact = false) {
         const known = localeOf(locale);
         if (known) {
             return new Intl.DateTimeFormat(known, {
                 timeZone: zone,
                 dateStyle: 'medium',
-                timeStyle: 'short',
+                timeStyle: isExact ? 'medium' : 'short',
             }).format(time);
         }
         const month = new Intl.DateTimeFormat('en-US', { timeZone: zone, month: 'short' }).format(
             time,
         );
         const { year, day } = wall(time, zone);
-        return `${month} ${day}, ${year} ${timeOfDay(time, zone)}`;
+        return `${month} ${day}, ${year} ${timeOfDay(time, zone, undefined, isExact)}`;
     }
 
-    // a date and time as Automation Studio writes it, for example "Dec 14, 2026 6:03 PM"
-    const WRITTEN = /^([A-Z][a-z]{2}) (\d{1,2}), (\d{4}) (\d{1,2}):(\d{2}) (AM|PM)$/;
+    const CLOCK = String.raw`(?<hour>\d{1,2}):(?<minute>\d{2})\s(?<half>AM|PM)$`;
+    // the ways Marketing Cloud writes a date and time whatever the user's locale is. All but the
+    // last are American, with the month first
+    const FORMS = {
+        // the column Last Run of Automation Studio: Dec 14, 2026 6:03 PM
+        overview: new RegExp(
+            String.raw`^(?<name>[A-Z][a-z]{2}) (?<day>\d{1,2}), (?<year>\d{4}) ${CLOCK}`,
+        ),
+        // the page of an automation: 12/14/2026 6:03 PM
+        numeric: new RegExp(
+            String.raw`^(?<month>\d{1,2})/(?<day>\d{1,2})/(?<year>\d{4})\s${CLOCK}`,
+        ),
+        // CloudPages: 12/14/26, 6:03 PM
+        short: new RegExp(String.raw`^(?<month>\d{1,2})/(?<day>\d{1,2})/(?<year>\d{2}),\s${CLOCK}`),
+        // MobileConnect: Monday, December 14, 2026 6:03 PM
+        long: new RegExp(
+            String.raw`^[A-Z][a-z]+day, (?<name>[A-Z][a-z]+) (?<day>\d{1,2}), (?<year>\d{4})\s${CLOCK}`,
+        ),
+        // the history of Automation Studio: 2026-12-14T18:03:07.587
+        iso: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/,
+    };
     const MONTHS = [
         'Jan',
         'Feb',
@@ -292,31 +313,63 @@
         'Dec',
     ];
     const HALF_DAY = 12;
+    const CENTURY = 2000;
 
     /**
-     * Writes a date and time of Automation Studio in the way of the reader's locale. What the
-     * clock shows stays as it is: only the way it is written changes.
+     * Reads a date and time as Marketing Cloud writes it.
      *
-     * @param {string} text what Automation Studio wrote, for example "Dec 14, 2026 6:03 PM"
-     * @param {string} [locale] the locale of the Marketing Cloud user
-     * @returns {string|undefined} for example "14 Dec 2026, 18:03"; nothing if the text is not such a date or the locale is not known
+     * @param {string} text what Marketing Cloud wrote, for example "Dec 14, 2026 6:03 PM"
+     * @param {'overview'|'numeric'|'short'|'long'|'iso'} form the way it is written
+     * @returns {number|undefined} what the clock shows as if it were UTC, in milliseconds; nothing if the text is not written that way
      */
-    function rewrite(text, locale) {
-        const known = localeOf(locale);
-        const [, name, day, year, hour, minute, half] = WRITTEN.exec(text.trim()) ?? [];
-        const month = MONTHS.indexOf(name);
-        if (!known || month === -1) {
+    function readWritten(text, form) {
+        const found = FORMS[form].exec(text.trim());
+        if (!found) {
             return;
         }
-        const time = Date.UTC(
-            Number(year),
-            month,
-            Number(day),
-            (Number(hour) % HALF_DAY) + (half === 'PM' ? HALF_DAY : 0),
-            Number(minute),
-        );
-        return dateTime(time, 'UTC', known);
+        if (form === 'iso') {
+            return flat(read(found[0]));
+        }
+        const { name, month, day, year, hour, minute, half } = found.groups;
+        const at = {
+            year: Number(year) + (form === 'short' ? CENTURY : 0),
+            month: name ? MONTHS.indexOf(name.slice(0, 3)) + 1 : Number(month),
+            day: Number(day),
+            hour: (Number(hour) % HALF_DAY) + (half === 'PM' ? HALF_DAY : 0),
+            minute: Number(minute),
+            second: 0,
+        };
+        const time = flat(at);
+        // a day or month that does not exist runs over into another one
+        const back = wall(time, 'UTC');
+        return back.month === at.month && back.day === at.day ? time : undefined;
     }
+
+    /**
+     * Writes a date and time of Marketing Cloud in the way of the reader's locale. What the
+     * clock shows stays as it is: only the way it is written changes.
+     *
+     * @param {string} text what Marketing Cloud wrote, for example "Dec 14, 2026 6:03 PM"
+     * @param {string} [locale] the locale of the Marketing Cloud user
+     * @param {'overview'|'numeric'|'short'|'long'|'iso'} [form] the way it is written
+     * @returns {string|undefined} for example "14 Dec 2026, 18:03"; nothing if the text is not such a date or the locale is not known
+     */
+    function rewrite(text, locale, form = 'overview') {
+        const known = localeOf(locale);
+        const time = readWritten(text, form);
+        return known && time !== undefined
+            ? dateTime(time, 'UTC', known, form === 'iso')
+            : undefined;
+    }
+
+    /**
+     * The mouse-over of a date that was written anew.
+     *
+     * @param {string} original what Marketing Cloud wrote, to the letter
+     * @returns {string} the mouse-over
+     */
+    const hoverOf = (original) =>
+        `SFMC UX Tools: wrote this date the way your Marketing Cloud user is set up. Marketing Cloud wrote: ${original}`;
 
     // the ways of counting hours that go to 24, as the browser names them
     const CYCLES_OF_24 = new Set(['h23', 'h24']);
@@ -338,6 +391,8 @@
         is24Hour,
         localeOf,
         rewrite,
+        readWritten,
+        hoverOf,
         names: ZONES.keys().toArray(),
         zoneOf,
         wall,

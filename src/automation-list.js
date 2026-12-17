@@ -1,0 +1,1127 @@
+/*
+ * SFMC UX Tools — Automation Studio's list of automations does not say who gets an email when one
+ * fails or ends, and its notifications can only be changed on the page of one automation at a
+ * time. This adds to each row a symbol in two halves, for errors and for completed runs, and a
+ * checkbox, and above the list a bar with a button "Edit notifications" for the ticked rows.
+ *
+ * No cell or column is added: symbol and checkbox are in room made on the left of the list's own
+ * cell with the name.
+ *
+ * Writing the notifications of an automation replaces all of them, so:
+ * - nothing is written before the click on the button of the preview, which shows for each
+ *   automation what it has now and what it will have;
+ * - right before the first write it is read again which business unit the session is in;
+ * - right before each write the notifications are read again: an automation that was changed
+ *   meanwhile is passed over;
+ * - the complete list is sent each time, and read back: that says what came of it, not the
+ *   status of the answer;
+ * - Marketing Cloud was seen to refuse a list and still drop notifications. So a run stops as soon
+ *   as an automation has something else than it was to have, or nobody knows what it has: what went
+ *   wrong there, such as a bad address, would go wrong with the rest too;
+ * - what an automation had before can be given back until the dialog is closed, as often as it
+ *   takes. Nothing is written over what somebody else changed meanwhile;
+ * - automations that Marketing Cloud created for itself, and those of which anything is not
+ *   known, are left alone.
+ */
+(() => {
+    'use strict';
+
+    const rules = globalThis.sfmcUxToolsAutomationListRule;
+    const { list: readList, each, isSystem } = globalThis.sfmcUxToolsAutomationLoad;
+    // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
+    const MADE_BY = 'SFMC UX Tools';
+    const NAME = 'sfmc-ux-tools-automation-list';
+    const MARK = 'data-sfmc-ux-tools-automation-list';
+    const FUEL = '/AutomationStudioFuel3/fuelapi/';
+    const LEGACY = 'legacy/v1/beta/';
+    const NOTIFICATIONS = `${LEGACY}automations/notifications/`;
+    // two ways to ask which business unit the session is in; only the first one tells its name
+    const ACCOUNT = 'platform-internal/v1/accounts/@current';
+    const TOKEN = 'platform/v1/tokenContext';
+    const LIST = '.repeater-list';
+    // the row above the list, with the search field in its left part: the list itself lies over
+    // all that stands before it
+    const TOOLBAR_LEFT = '.repeater-header-left';
+    const NAME_CELL = `${LIST} td.overviewName`;
+    const ROW_LINK = 'a[href*="#Instance/"]';
+    const OPENS = '#Instance/';
+    // the room on the left of the cell with the name, which holds the checkbox and the symbol
+    const GUTTER = 'span[data-sfmc-ux-tools-automation-list="gutter"]';
+    const ROW_BOX = 'input[data-sfmc-ux-tools-automation-list="row"]';
+    const SYMBOL = 'span[data-sfmc-ux-tools-automation-list="symbol"]';
+    const GUTTER_CELL = `${NAME}-gutter-cell`;
+    const GUTTER_HEAD = `${NAME}-gutter-head`;
+    const SVG = 'http://www.w3.org/2000/svg';
+    // the two halves of the symbol, and the sign each has when it is lit: an exclamation mark and
+    // a tick, so that they differ by more than their colour
+    const HALVES = {
+        Error: { half: 'M7 .5h5.5v13H7a6.5 6.5 0 0 1 0-13z', sign: 'M7.5 3.5v4.5M7.5 10.5v.1' },
+        Complete: { half: 'M13.5.5H19a6.5 6.5 0 0 1 0 13h-5.5z', sign: 'M15.8 7.3l2 2 3.4-4.6' },
+    };
+    const CLOSED = 'Not changed, because the run was stopped: the dialog was closed.';
+    const ELSEWHERE = 'Not changed, because its notifications were changed elsewhere meanwhile.';
+    const OTHERS =
+        'Not changed back, because it has other notifications now than this dialog gave it.';
+    const RESTORED = 'It has the notifications from before again.';
+    const STOPPED = 'Not changed, because the run was stopped.';
+    const HALTED =
+        'Not changed, because the run was stopped: an automation before it did not get what it was to have.';
+    // what can come of an automation that stops the run
+    const HALTING = new Set(['partly', 'unknown']);
+
+    const ICON = chrome.runtime.getURL('icons/icon.svg');
+    // the automations that are ticked, and the rows the list showed when they were
+    const selected = new Set();
+    let shownRows = '';
+    // the notifications of the automations, as they were read; until the list is left
+    const states = new Map();
+    // the automations whose notifications are still to be read, and those and the ones being read
+    const waiting = [];
+    const pending = new Set();
+    let isReading = false;
+    // how many writes there were: a read that was under way during one is out of date
+    let writes = 0;
+    // what each symbol was drawn from
+    const drawn = new WeakMap();
+    let bar;
+    // the dialog that is open, if any
+    let dialog;
+
+    /**
+     * Creates an element.
+     *
+     * @param {string} tag name of the element
+     * @param {string} [part] what it is, for the stylesheet
+     * @param {string} [text] its text
+     * @returns {HTMLElement} the element
+     */
+    function make(tag, part, text) {
+        const element = document.createElement(tag);
+        if (part) {
+            element.className = `${NAME}-${part}`;
+        }
+        if (text !== undefined) {
+            element.textContent = text;
+        }
+        return element;
+    }
+
+    /**
+     * Creates the icon of the extension, which says what the extension added at that place when
+     * the mouse rests on it.
+     *
+     * @param {string} says what the extension added there, in one sentence
+     * @returns {HTMLImageElement} the icon
+     */
+    function icon(says) {
+        const image = make('img', 'icon');
+        image.src = ICON;
+        image.alt = MADE_BY;
+        image.title = `${MADE_BY}: ${says}`;
+        image.width = 16;
+        image.height = 16;
+        return image;
+    }
+
+    /**
+     * Creates a button.
+     *
+     * @param {string} part what it is, for the stylesheet
+     * @param {string} text what it says
+     * @param {() => void} act what a click does
+     * @returns {HTMLButtonElement} the button
+     */
+    function button(part, text, act) {
+        const made = make('button', part, text);
+        made.type = 'button';
+        made.addEventListener('click', act);
+        return made;
+    }
+
+    /**
+     * Writes how many automations something is about.
+     *
+     * @param {number} count how many
+     * @returns {string} "1 automation" or "n automations"
+     */
+    const automations = (count) => (count === 1 ? '1 automation' : `${count} automations`);
+
+    /**
+     * Asks Marketing Cloud's API through the page's own address for it. It never throws.
+     *
+     * @param {string} path address below the API
+     * @param {object} [sent] what is to be stored; without it, something is read
+     * @returns {Promise.<{isOk: boolean, body?: object, message?: string}>} the answer, or why there is none
+     */
+    async function ask(path, sent) {
+        let response;
+        try {
+            response = await fetch(FUEL + path, {
+                // what is judged must be what Marketing Cloud holds now
+                cache: 'no-store',
+                credentials: 'same-origin',
+                redirect: 'error',
+                ...(sent
+                    ? {
+                          method: 'POST',
+                          headers: {
+                              Accept: 'application/json',
+                              'Content-Type': 'application/json',
+                          },
+                          body: JSON.stringify(sent),
+                      }
+                    : { method: 'GET', headers: { Accept: 'application/json' } }),
+            });
+        } catch {
+            return {
+                isOk: false,
+                message: 'Marketing Cloud did not answer. Are you still logged in?',
+            };
+        }
+        let body;
+        try {
+            body = await response.json();
+        } catch {
+            // an empty answer, or one that is no JSON, is told by its status
+        }
+        if (response.ok) {
+            return { isOk: true, body };
+        }
+        const said = [
+            body?.message,
+            body?.objectErrors?.[0]?.error,
+            body?.globalErrors?.[0]?.error,
+        ].find((text) => typeof text === 'string' && text);
+        return {
+            isOk: false,
+            message: said ?? `Marketing Cloud answered with ${response.status}.`,
+        };
+    }
+
+    /**
+     * Reads which business unit the session of the page is in now.
+     *
+     * @returns {Promise.<{mid: string, name: string}|undefined>} its MID and what it is called; nothing when it could not be read
+     */
+    async function readUnit() {
+        const { body: account } = await ask(ACCOUNT);
+        const id = account?.accountId ?? (await ask(TOKEN)).body?.organization?.id;
+        const mid = String(id);
+        if (!/^\d+$/.test(mid)) {
+            return;
+        }
+        return { mid, name: account?.name ? `${account.name} (MID ${mid})` : `MID ${mid}` };
+    }
+
+    /**
+     * Reads the notifications of an automation as Marketing Cloud holds them now.
+     *
+     * @param {string} id the automation
+     * @returns {Promise.<{workers?: object[], problem?: string}>} see read() of the rules
+     */
+    async function readState(id) {
+        const { body, isOk } = await ask(NOTIFICATIONS + encodeURIComponent(id));
+        return rules.read(isOk ? body : undefined);
+    }
+
+    /**
+     * Finds the rows of the list that name an automation.
+     *
+     * @returns {{id: string, name: string, cell: HTMLTableCellElement}[]} the rows, in the order of the list: the id, as the notifications are asked for with it, the name and the cell with the name
+     */
+    function rows() {
+        const found = [];
+        for (const cell of document.querySelectorAll(NAME_CELL)) {
+            const link = cell.querySelector(ROW_LINK);
+            const address = link?.getAttribute('href') ?? '';
+            let id;
+            try {
+                id = decodeURIComponent(address.slice(address.indexOf(OPENS) + OPENS.length));
+            } catch {
+                // not an address this script understands
+            }
+            if (link && id) {
+                found.push({ id, name: link.textContent.trim(), cell });
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Reads the notifications of one automation for its symbol, unless the list does not show it
+     * any more.
+     *
+     * @param {string} id the automation
+     */
+    async function readForSymbol(id) {
+        let state;
+        let before;
+        while (before !== writes && rows().some((row) => row.id === id)) {
+            before = writes;
+            state = await readState(id);
+        }
+        pending.delete(id);
+        if (!state) {
+            return;
+        }
+
+        states.set(id, state);
+        sync();
+    }
+
+    /**
+     * Reads the notifications of the rows that are waiting for it, a few at a time.
+     */
+    async function readWaiting() {
+        if (isReading) {
+            return;
+        }
+        isReading = true;
+        while (waiting.length) {
+            await each(waiting, readForSymbol);
+        }
+        isReading = false;
+    }
+
+    /**
+     * Draws the symbol that says who is told about an automation.
+     *
+     * @param {object} [state] its notifications; nothing while they are being read
+     * @returns {HTMLElement} the symbol
+     */
+    function drawSymbol(state) {
+        const { halves, isKnown, hover } = rules.symbol(state);
+        const box = make('span', isKnown ? 'symbol' : 'symbol-unknown');
+        box.setAttribute(MARK, 'symbol');
+        box.setAttribute('role', 'img');
+        box.setAttribute('aria-label', hover);
+        box.title = hover;
+        const image = document.createElementNS(SVG, 'svg');
+        image.setAttribute('viewBox', '0 0 26 14');
+        image.setAttribute('aria-hidden', 'true');
+        for (const { type, isOn } of halves) {
+            const half = document.createElementNS(SVG, 'path');
+            half.setAttribute('d', HALVES[type].half);
+            half.setAttribute('class', `${NAME}-${isOn ? type.toLowerCase() : 'off'}`);
+            image.append(half);
+            if (!isOn) {
+                continue;
+            }
+            const sign = document.createElementNS(SVG, 'path');
+            sign.setAttribute('d', HALVES[type].sign);
+            sign.setAttribute('class', `${NAME}-sign`);
+            image.append(sign);
+        }
+        box.append(image);
+        drawn.set(box, state);
+        return box;
+    }
+
+    /**
+     * Keeps the checkbox and the symbol of a row where they belong, once, also after the list
+     * drew or copied the content of the cell again.
+     *
+     * @param {{id: string, name: string, cell: HTMLTableCellElement}} row the row
+     */
+    function syncRow({ id, name, cell }) {
+        let gutter = [...cell.children].find((child) => child.matches(GUTTER));
+        for (const old of cell.parentElement.querySelectorAll(GUTTER)) {
+            if (old !== gutter) {
+                old.remove();
+            }
+        }
+        if (!gutter) {
+            gutter = make('span', 'gutter');
+            gutter.setAttribute(MARK, 'gutter');
+            const made = make('input', 'check');
+            made.type = 'checkbox';
+            made.setAttribute(MARK, 'row');
+            gutter.append(made, drawSymbol());
+            cell.prepend(gutter);
+        }
+        cell.classList.add(GUTTER_CELL);
+        const box = gutter.querySelector(ROW_BOX);
+        if (box.value !== id) {
+            box.value = id;
+            box.title = `${MADE_BY}: select this automation for “Edit notifications” above the list`;
+            box.setAttribute('aria-label', `Select ${name}`);
+        }
+        box.checked = selected.has(id);
+        const symbol = gutter.querySelector(SYMBOL);
+        // one that the page copied along with its row is not known here
+        if (!drawn.has(symbol) || drawn.get(symbol) !== states.get(id)) {
+            symbol.replaceWith(drawSymbol(states.get(id)));
+        }
+        if (states.has(id) || pending.has(id)) {
+            return;
+        }
+
+        pending.add(id);
+        waiting.push(id);
+    }
+
+    /**
+     * Gives the header the same room on the left as the cells below it.
+     *
+     * @param {HTMLTableCellElement[]} cells the cells with a checkbox
+     */
+    function syncHead(cells) {
+        const heads = new Set();
+        for (const cell of cells) {
+            const headRows = cell.closest('table').tHead?.rows ?? [];
+            for (const row of headRows) {
+                heads.add(row.cells[cell.cellIndex]);
+            }
+        }
+        for (const old of document.querySelectorAll(`.${GUTTER_HEAD}`)) {
+            if (!heads.has(old)) {
+                old.classList.remove(GUTTER_HEAD);
+            }
+        }
+        for (const head of heads) {
+            head?.classList.add(GUTTER_HEAD);
+        }
+    }
+
+    /**
+     * Builds the bar above the list: the checkbox for all rows shown, how many are ticked, and
+     * the button "Edit notifications".
+     *
+     * @returns {{element: HTMLElement, box: HTMLInputElement, text: HTMLElement, count: HTMLElement, edit: HTMLButtonElement}} the bar and its parts
+     */
+    function makeBar() {
+        const element = make('div', 'bar');
+        const label = make('label', 'all');
+        label.title = `${MADE_BY}: selects all automations the list shows now. The selection is cleared when the list shows others or another order.`;
+        const box = make('input', 'check');
+        box.type = 'checkbox';
+        box.setAttribute(MARK, 'all');
+        box.addEventListener('change', () => {
+            selected.clear();
+            if (box.checked) {
+                for (const { id } of rows()) {
+                    selected.add(id);
+                }
+            }
+            sync();
+        });
+        const text = make('span');
+        label.append(box, text);
+        const count = make('span', 'count');
+        count.setAttribute('role', 'status');
+        const edit = button('edit', 'Edit notifications', () => {
+            const items = rows()
+                .filter(({ id }) => selected.has(id))
+                .map(({ id, name }) => ({ id, name }));
+            if (items.length && !dialog?.isConnected) {
+                editNotifications(items);
+            }
+        });
+        edit.title = `${MADE_BY}: changes who gets an email about errors and completed runs of the selected automations. It shows what will change and asks first.`;
+        element.append(
+            icon(
+                'added this bar, the checkboxes and the symbols in the list. The left half of a symbol is red with an exclamation mark when somebody gets an email about errors and skipped runs; the right half is blue with a tick when somebody gets one about completed runs.',
+            ),
+            label,
+            count,
+            edit,
+        );
+        return { element, box, text, count, edit };
+    }
+
+    /**
+     * Writes a text into an element, unless it is there already: that would count as a change of
+     * the page.
+     *
+     * @param {HTMLElement} element the element
+     * @param {string} text the text
+     */
+    function say(element, text) {
+        if (element.textContent !== text) {
+            element.textContent = text;
+        }
+    }
+
+    /**
+     * Keeps the bar above the list in step with the rows.
+     *
+     * @param {{cell: HTMLTableCellElement}[]} shown the rows
+     */
+    function syncBar(shown) {
+        const left = shown[0]?.cell.closest('.repeater')?.querySelector(TOOLBAR_LEFT);
+        if (!left) {
+            bar?.element.remove();
+            return;
+        }
+        bar ??= makeBar();
+        if (left.nextElementSibling !== bar.element) {
+            left.after(bar.element);
+        }
+        say(bar.text, `Select all ${shown.length} shown`);
+        say(bar.count, `${selected.size} selected`);
+        bar.box.checked = selected.size === shown.length;
+        bar.box.indeterminate = selected.size > 0 && selected.size < shown.length;
+        bar.edit.disabled = selected.size === 0;
+    }
+
+    /**
+     * Puts everything where it belongs in the list as it is now.
+     */
+    function sync() {
+        const shown = rows();
+        // another page, folder, search or order: what was ticked may not be in sight any more
+        const order = JSON.stringify(shown.map(({ id }) => id));
+        if (order !== shownRows) {
+            shownRows = order;
+            selected.clear();
+        }
+        const cells = new Set(shown.map(({ cell }) => cell));
+        for (const gutter of document.querySelectorAll(GUTTER)) {
+            const cell = gutter.parentElement;
+            if (cells.has(cell)) {
+                continue;
+            }
+
+            gutter.remove();
+            cell.classList.remove(GUTTER_CELL);
+        }
+        for (const row of shown) {
+            syncRow(row);
+        }
+        syncHead([...cells]);
+        syncBar(shown);
+        readWaiting();
+    }
+
+    /**
+     * Opens an empty dialog of the script.
+     *
+     * @param {string} title its title
+     * @param {string} says what its icon says under the mouse: what the dialog does, in one sentence
+     * @returns {{body: HTMLElement, buttons: HTMLElement, close: () => void, isOpen: () => boolean, isBusy: boolean, comeBack: () => void}} the parts to fill; isBusy, which keeps the dialog while it is true; and comeBack, which ends that and shows the dialog again if the browser closed it meanwhile
+     */
+    function openDialog(title, says) {
+        const box = make('dialog', 'dialog');
+        const head = make('div', 'head');
+        head.append(make('h2', undefined, title), icon(says), make('span', 'by', MADE_BY));
+        const body = make('div', 'body');
+        const buttons = make('div', 'buttons');
+        box.append(head, body, buttons);
+        const view = {
+            body,
+            buttons,
+            close: () => box.close(),
+            isOpen: () => box.isConnected && box.open,
+            isBusy: false,
+            comeBack: () => {
+                view.isBusy = false;
+                if (box.isConnected && !box.open) {
+                    box.showModal();
+                }
+            },
+        };
+        box.addEventListener('cancel', (event) => {
+            if (view.isBusy) {
+                event.preventDefault();
+            }
+        });
+        box.addEventListener('close', () => {
+            // the browser lets a page keep Esc from closing a dialog only once: while it is busy
+            // it comes back at the end, and may be back already when this is told
+            if (!view.isBusy && !box.open) {
+                box.remove();
+            }
+        });
+        dialog = box;
+        document.body.append(box);
+        box.showModal();
+        return view;
+    }
+
+    /**
+     * Shows that something is being done, in the place of all other content of a dialog.
+     *
+     * @param {{body: HTMLElement}} view the dialog
+     * @param {string} text what is being done
+     * @returns {(text: string) => void} takes how far it is
+     */
+    function showProgress(view, text) {
+        const progress = make('p', undefined, text);
+        progress.setAttribute('role', 'status');
+        view.body.replaceChildren(progress);
+        return (next) => {
+            progress.textContent = next;
+        };
+    }
+
+    /**
+     * Builds a list of automations, each by its name and with what is said about it.
+     *
+     * @param {{name: string, said?: string[]}[]} items the automations, with a line for each text
+     * @returns {HTMLUListElement} the list
+     */
+    function listed(items) {
+        const list = make('ul', 'list');
+        for (const { name, said = [] } of items) {
+            const entry = make('li');
+            entry.append(
+                make('strong', undefined, name),
+                ...said.map((line) => make('div', 'said', line)),
+            );
+            list.append(entry);
+        }
+        return list;
+    }
+
+    /**
+     * Reads what the chosen automations are and which notifications they have.
+     *
+     * @param {{id: string, name: string}[]} items the automations
+     * @param {() => boolean} isWanted false once nobody waits for the rest any more
+     * @returns {Promise.<{id: string, name: string, before?: object[], reason?: string}[]>} each with its notifications, and why it is left alone, if so
+     */
+    async function inspect(items, isWanted) {
+        const entries = await readList(async (path) => (await ask(LEGACY + path)).body);
+        const byId = new Map(entries?.map((entry) => [entry.id, entry]));
+        const inspected = items.map(({ id, name }) => ({
+            id,
+            // the page cuts long names short
+            name: byId.get(id)?.name ?? name,
+            reason: entries
+                ? rules.refusal(byId.get(id), isSystem)
+                : 'The list of automations could not be read, so it cannot be ruled out that Marketing Cloud created it for a feature of its own.',
+        }));
+        await each([...inspected], async (item) => {
+            if (item.reason || !isWanted()) {
+                return;
+            }
+
+            const { workers, problem } = await readState(item.id);
+            item.before = workers;
+            item.reason = problem;
+        });
+        return inspected;
+    }
+
+    /**
+     * Builds the part of the dialog for one type of notification.
+     *
+     * @param {{type: string, label: string}} kind the type
+     * @param {{address: string, count: number}[]} now the addresses the chosen automations have
+     * @param {() => void} changed called when the addresses or what to do with them change
+     * @returns {{element: HTMLElement, choice: () => {mode: string, addresses: string[], note?: string}}} the part, and what is chosen in it
+     */
+    function makeField({ type, label }, now, changed) {
+        const element = make('fieldset', 'field');
+        element.dataset.type = type;
+        const addresses = [];
+        const mode = make('select', 'mode');
+        mode.setAttribute('aria-label', `${label}: what to do with the addresses`);
+        const modes = {
+            leave: 'Leave the addresses as they are',
+            add: 'Add addresses',
+            remove: 'Remove addresses',
+            replace: 'Replace all addresses',
+        };
+        for (const [value, text] of Object.entries(modes)) {
+            const option = make('option', undefined, text);
+            option.value = value;
+            mode.append(option);
+        }
+        const bubbles = make('div', 'bubbles');
+        const input = make('input', 'address');
+        input.type = 'text';
+        input.placeholder = 'name@example.com';
+        // the browser and password managers would lay their lists of own addresses over the window
+        input.autocomplete = 'off';
+        input.dataset['1pIgnore'] = '';
+        input.dataset.lpignore = 'true';
+        input.dataset.bwignore = 'true';
+        input.setAttribute('aria-label', `${label}: addresses`);
+        bubbles.append(input);
+        const hint = make('p', 'hint');
+        const current = make('div', 'now', 'Now: ');
+        /**
+         * Draws the bubbles of the addresses entered so far, and what depends on the mode.
+         */
+        function draw() {
+            for (const old of bubbles.querySelectorAll(`.${NAME}-bubble`)) {
+                old.remove();
+            }
+            for (const [index, address] of addresses.entries()) {
+                const bubble = make('span', 'bubble', address);
+                if (!rules.isAddress(address)) {
+                    bubble.classList.add(`${NAME}-invalid`);
+                    bubble.title = 'This is not an email address.';
+                    bubble.prepend('⚠ ');
+                }
+                const remove = button('take-out', '×', () => {
+                    addresses.splice(index, 1);
+                    draw();
+                    input.focus();
+                });
+                remove.title = `Take ${address} out of this field`;
+                remove.setAttribute('aria-label', remove.title);
+                bubble.append(remove);
+                input.before(bubble);
+            }
+            const isLeft = mode.value === 'leave';
+            bubbles.hidden = isLeft;
+            hint.hidden = isLeft;
+            hint.textContent =
+                'Separate several addresses with a comma, a semicolon or Enter.' +
+                (mode.value === 'replace'
+                    ? ' Without any address, nobody gets this email any more.'
+                    : '');
+            for (const add of current.querySelectorAll('button')) {
+                add.disabled = isLeft;
+            }
+            changed();
+        }
+        const take = (text) => {
+            for (const address of rules.split(text)) {
+                if (addresses.every((known) => rules.same(known) !== rules.same(address))) {
+                    addresses.push(address);
+                }
+            }
+            draw();
+        };
+        // what is typed but not yet a bubble becomes one
+        const takeTyped = () => {
+            const { value } = input;
+            input.value = '';
+            take(value);
+        };
+        input.addEventListener('keydown', (event) => {
+            if (!['Enter', ',', ';'].includes(event.key)) {
+                return;
+            }
+
+            event.preventDefault();
+            takeTyped();
+        });
+        input.addEventListener('paste', (event) => {
+            event.preventDefault();
+            // into what is typed already, where the cursor is. The field would drop line breaks and
+            // make one address of two, so they become spaces
+            input.setRangeText(
+                event.clipboardData.getData('text').replaceAll(/\s+/g, ' '),
+                input.selectionStart,
+                input.selectionEnd,
+                'end',
+            );
+            takeTyped();
+        });
+        mode.addEventListener('change', draw);
+        for (const { address, count } of now) {
+            const add = button('used', `${address} (${count})`, () => take(address));
+            add.title = `${automations(count)} of the selected ones ${count === 1 ? 'has' : 'have'} this address. After you chose what to do with the addresses, a click puts it into the field.`;
+            current.append(add);
+        }
+        if (!now.length) {
+            current.append('nobody');
+        }
+        const noteLabel = make('label', 'note-choice');
+        const noteBox = make('input', 'check');
+        noteBox.type = 'checkbox';
+        noteLabel.append(noteBox, 'Write a new note for everybody who gets this email');
+        noteLabel.title = 'Without the tick, the notes stay as they are.';
+        const note = make('textarea', 'note');
+        note.rows = 2;
+        note.hidden = true;
+        note.placeholder = 'Leave it empty to remove the note';
+        note.setAttribute('aria-label', `${label}: new note`);
+        noteBox.addEventListener('change', () => {
+            note.hidden = !noteBox.checked;
+        });
+        element.append(
+            make('legend', undefined, label),
+            current,
+            mode,
+            bubbles,
+            hint,
+            noteLabel,
+            note,
+        );
+        draw();
+        return {
+            element,
+            choice: () => {
+                takeTyped();
+                return {
+                    mode: mode.value,
+                    addresses: [...addresses],
+                    note: noteBox.checked ? note.value.trim() : undefined,
+                };
+            },
+        };
+    }
+
+    /**
+     * Writes the notifications of one automation, if they still are what was shown, and reads
+     * them back.
+     *
+     * @param {{id: string, before: object[], after: object[]}} item the automation, with the notifications it had when they were shown and those it is to have
+     * @param {() => boolean} isWanted false once the dialog is closed
+     * @returns {Promise.<{state: string, said: string, now?: object[]}>} what came of it: changed, partly (it has something else now), failed (it has what it had), skipped (nothing was sent) or unknown; now is what it has
+     */
+    async function write({ id, before, after }, isWanted) {
+        const held = await readState(id);
+        if (held.problem) {
+            return { state: 'skipped', said: `Not changed. ${held.problem}` };
+        }
+        if (!rules.isSame(held.workers, before)) {
+            return { state: 'skipped', said: ELSEWHERE };
+        }
+        return store({ id, before, after }, isWanted);
+    }
+
+    /**
+     * Gives an automation back what it had before it was changed, if nobody else changed it since.
+     *
+     * @param {{id: string, original: object[], expected: object[]}} item the automation, with the notifications it had, and those it has if only this dialog changed it
+     * @param {() => boolean} isWanted false once the dialog is closed
+     * @returns {Promise.<{state: string, said: string, now?: object[], had?: string}>} as write() tells it, changed when it has again what it had; had names what it had, when it does not
+     */
+    async function restore({ id, original, expected }, isWanted) {
+        const held = await readState(id);
+        states.set(id, held);
+        sync();
+        let result;
+        if (held.problem) {
+            result = { state: 'skipped', said: `Not changed back. ${held.problem}` };
+        } else if (rules.isSame(held.workers, original)) {
+            return { state: 'changed', said: RESTORED };
+        } else if (rules.isSame(held.workers, expected)) {
+            result = await store({ id, before: expected, after: original }, isWanted);
+        } else {
+            result = { state: 'skipped', said: OTHERS };
+        }
+        return result.state === 'changed'
+            ? { ...result, said: RESTORED }
+            : { ...result, had: `Before your change it had: ${rules.summary(original)}.` };
+    }
+
+    /**
+     * Sends the notifications of one automation and reads them back.
+     *
+     * @param {{id: string, before: object[], after: object[]}} item see write()
+     * @param {() => boolean} isWanted false once the dialog is closed
+     * @returns {Promise.<{state: string, said: string, now?: object[]}>} see write()
+     */
+    async function store({ id, before, after }, isWanted) {
+        // without the dialog nobody sees what happens: nothing more is sent
+        if (!isWanted()) {
+            return { state: 'skipped', said: CLOSED };
+        }
+        const answer = await ask(NOTIFICATIONS + encodeURIComponent(id), rules.request(id, after));
+        writes++;
+        const read = await readState(id);
+        states.set(id, read);
+        sync();
+        const why = answer.isOk ? '' : ` ${answer.message}`;
+        if (read.problem) {
+            return {
+                state: 'unknown',
+                said: `It is not known which notifications it has now. ${read.problem}${why}`,
+            };
+        }
+        const now = read.workers;
+        if (rules.isSame(now, after)) {
+            return { state: 'changed', said: 'Changed.', now };
+        }
+        if (rules.isSame(now, before)) {
+            return { state: 'failed', said: `Not changed: it still has what it had.${why}`, now };
+        }
+        return {
+            state: 'partly',
+            said: `Only partly changed.${why} Now it has: ${rules.summary(now)}.`,
+            now,
+        };
+    }
+
+    /**
+     * Opens the dialog that changes the notifications of the chosen automations.
+     *
+     * @param {{id: string, name: string}[]} items the automations
+     */
+    async function editNotifications(items) {
+        const view = openDialog(
+            'Edit notifications',
+            'added this dialog, which changes who gets an email about several automations at once. It shows what will change and asks before anything is changed.',
+        );
+        const { body, buttons } = view;
+        const closeButton = (text) => button('cancel', text, view.close);
+        buttons.append(closeButton('Cancel'));
+        showProgress(view, `Reading ${automations(items.length)} …`);
+        const unit = await readUnit();
+        if (!unit) {
+            body.replaceChildren(
+                make(
+                    'p',
+                    'warning',
+                    'It could not be read which business unit you are in, so nothing can be changed here.',
+                ),
+            );
+            buttons.replaceChildren(closeButton('Close'));
+            return;
+        }
+        const inspected = await inspect(items, view.isOpen);
+        if (!view.isOpen()) {
+            return;
+        }
+        const where = make('p', 'unit', `Business unit: ${unit.name}`);
+        const open = inspected.filter(({ reason }) => !reason);
+        const refused = inspected
+            .filter(({ reason }) => reason)
+            .map(({ name, reason }) => ({ name, said: [reason] }));
+        const refusedPart = refused.length
+            ? [make('h3', undefined, `Cannot be changed here (${refused.length})`), listed(refused)]
+            : [];
+        if (!open.length) {
+            body.replaceChildren(where, ...refusedPart);
+            buttons.replaceChildren(closeButton('Close'));
+            return;
+        }
+        const used = rules.used(open.map(({ before }) => before));
+        const mistake = make('p', 'mistake');
+        mistake.setAttribute('role', 'alert');
+        const fields = rules.TYPES.map((kind) => ({
+            type: kind.type,
+            ...makeField(kind, used[kind.type], () => {
+                mistake.textContent = '';
+            }),
+        }));
+        // the automations that do not have again what they had, see restore(), by id; as long as
+        // the dialog is there
+        const unrestored = new Map();
+        let wasUndone = false;
+        showForm();
+
+        /**
+         * Shows what can be chosen for the two types, as it was left.
+         */
+        function showForm() {
+            mistake.textContent = '';
+            body.replaceChildren(
+                where,
+                make('p', undefined, `For ${automations(open.length)}:`),
+                ...fields.map(({ element }) => element),
+                mistake,
+                ...refusedPart,
+            );
+            buttons.replaceChildren(
+                button('go', 'Show what will change', showPreview),
+                closeButton('Cancel'),
+            );
+        }
+
+        /**
+         * Shows for each automation what it has and what it will have, and the button that
+         * changes it.
+         */
+        function showPreview() {
+            const choices = Object.fromEntries(fields.map(({ type, choice }) => [type, choice()]));
+            const wrong = rules.mistake(choices);
+            if (wrong) {
+                mistake.textContent = wrong;
+                return;
+            }
+            const changing = [];
+            const staying = [];
+            for (const { id, name, before } of open) {
+                const after = rules.plan(before, choices);
+                if (rules.isSame(before, after)) {
+                    staying.push({ name });
+                    continue;
+                }
+                const said = rules.TYPES.map(({ type, label }) => {
+                    const [old, next] = [before, after].map((list) => rules.written(list, type));
+                    return old === next ? `${label}: stays ${old}` : `${label}: ${old} → ${next}`;
+                });
+                changing.push({ id, name, before, after, said });
+            }
+            body.replaceChildren(where);
+            buttons.replaceChildren(button('cancel', 'Back', showForm), closeButton('Cancel'));
+            if (changing.length) {
+                body.append(
+                    make('h3', undefined, `Will be changed (${changing.length})`),
+                    listed(changing),
+                );
+                buttons.prepend(
+                    button('go', `Change ${automations(changing.length)}`, () =>
+                        carryOut(changing),
+                    ),
+                );
+            }
+            if (staying.length) {
+                body.append(
+                    make('h3', undefined, `Already as wanted (${staying.length})`),
+                    listed(staying),
+                );
+            }
+            body.append(...refusedPart);
+        }
+
+        /**
+         * Keeps in mind what an automation had, until it has it again.
+         *
+         * @param {{id: string, name: string, before: object[], after: object[]}} item the automation that was changed, see write()
+         * @param {{state: string, now?: object[]}} result what came of it
+         */
+        function remember({ id, name, before, after }, { state, now = after }) {
+            if (state === 'changed' || HALTING.has(state)) {
+                unrestored.set(id, { id, name, original: before, expected: now });
+            }
+        }
+
+        /**
+         * Notes what came of giving an automation back what it had.
+         *
+         * @param {object} item the automation, see restore()
+         * @param {{state: string, now?: object[]}} result what came of it
+         */
+        function settle(item, { state, now }) {
+            if (state !== 'changed' && !HALTING.has(state)) {
+                return;
+            }
+            unrestored.delete(item.id);
+            if (state !== 'changed') {
+                // to the end, so that it does not stop the next try before the others had theirs
+                unrestored.set(item.id, { ...item, expected: now ?? item.expected });
+            }
+        }
+
+        /**
+         * Offers to close the dialog, and to undo what is not undone yet.
+         */
+        function offerUndo() {
+            buttons.replaceChildren(closeButton('Close'));
+            if (!unrestored.size) {
+                return;
+            }
+            const undo = button('cancel', wasUndone ? 'Try undo again' : 'Undo', () => {
+                wasUndone = true;
+                carryOut(unrestored.values().toArray());
+            });
+            undo.title = `Gives ${automations(unrestored.size)} the notifications from before back. One that was changed elsewhere meanwhile is left as it is. Possible until this dialog is closed.`;
+            buttons.prepend(undo);
+        }
+
+        /**
+         * Changes the automations the user confirmed, one after the other, or gives them back
+         * what they had once "Undo" was clicked, and shows what came of each. One that was
+         * skipped or kept what it had does not stop the rest; one that did not get what it was to
+         * have does.
+         *
+         * @param {object[]} items the automations, see write() and restore()
+         */
+        async function carryOut(items) {
+            view.isBusy = true;
+            // why the automations that are left are not changed any more
+            let halt;
+            const stop = button('cancel', 'Stop after this automation', () => {
+                halt ??= STOPPED;
+                stop.disabled = true;
+            });
+            buttons.replaceChildren(stop);
+            const tell = showProgress(view, 'Checking the business unit …');
+            const current = await readUnit();
+            if (current?.mid !== unit.mid) {
+                body.replaceChildren(
+                    make(
+                        'p',
+                        'warning',
+                        current
+                            ? `Nothing was changed: you are in another business unit now, ${current.name}. The selected automations are from ${unit.name}.`
+                            : 'Nothing was changed: it could not be read again which business unit you are in.',
+                    ),
+                );
+                offerUndo();
+                view.comeBack();
+                return;
+            }
+            const results = [];
+            for (const [index, item] of items.entries()) {
+                tell(`Changing ${index + 1} of ${items.length}: ${item.name} …`);
+                if (!view.isOpen()) {
+                    halt ??= CLOSED;
+                }
+                let result = { state: 'skipped', said: halt };
+                if (!halt) {
+                    result = await (wasUndone ? restore : write)(item, view.isOpen);
+                    (wasUndone ? settle : remember)(item, result);
+                }
+                if (HALTING.has(result.state)) {
+                    halt ??= HALTED;
+                }
+                results.push({ name: item.name, ...result });
+            }
+            const summary = Object.entries({
+                changed: wasUndone ? 'changed back' : 'changed',
+                partly: 'only partly changed',
+                failed: 'failed',
+                skipped: 'skipped',
+                unknown: 'unknown',
+            })
+                .map(([state, text]) => ({
+                    count: results.filter((result) => result.state === state).length,
+                    text,
+                }))
+                .filter(({ count }) => count)
+                .map(({ count, text }) => `${count} ${text}`)
+                .join(', ');
+            const outcome = make('p', 'result', `${summary}.`);
+            outcome.setAttribute('role', 'status');
+            body.replaceChildren(
+                where,
+                outcome,
+                listed(
+                    results.map(({ name, said, had }) => ({
+                        name,
+                        said: had ? [said, had] : [said],
+                    })),
+                ),
+            );
+            offerUndo();
+            view.comeBack();
+        }
+    }
+
+    // a click on a row can open its automation; one in the room of the checkbox must not. It is
+    // stopped on its way down, before anything of the page hears of it; the browser still ticks
+    // the box
+    document.addEventListener(
+        'click',
+        (event) => {
+            if (event.target instanceof Element && event.target.closest(GUTTER)) {
+                event.stopPropagation();
+            }
+        },
+        { capture: true },
+    );
+    // heard here and not on each box, so that a box the page copied along with its row counts too
+    document.addEventListener('change', (event) => {
+        const box = event.target;
+        if (!(box instanceof Element) || !box.matches(ROW_BOX)) {
+            return;
+        }
+        if (box.checked) {
+            selected.add(box.value);
+        } else {
+            selected.delete(box.value);
+        }
+        sync();
+    });
+    // an automation that was opened may come back with other notifications: all are read again
+    addEventListener('hashchange', () => {
+        states.clear();
+        sync();
+    });
+    // the list is filled, sorted, searched and paged without a new page
+    new MutationObserver(sync).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+    });
+    sync();
+})();

@@ -49,7 +49,8 @@
         'The same value in two business units does not show that one inherits it from the other.';
     const NOT_READ = 'Security Settings could not be read in this business unit.';
     // the Login IP Allowlist, one more section after the settings; its entries count only where
-    // the setting "IP Allowlisting List Source" says the business unit has its own list
+    // the setting "IP Allowlisting List Source" says the business unit has its own list, and in
+    // the top parent, whose list is the enterprise list
     const ALLOWLIST = 'Login IP Allowlist';
     const SOURCE_KEY = 'lblMemberIpWhitelistSource';
     const OWN_LIST = /business unit/i;
@@ -68,6 +69,8 @@
     let isOnlyDiffering = true;
     // what is said in place of the comparison when the last run read more than the tab can keep
     let tooLarge;
+    // whether the panel is being opened by the button on one of Marketing Cloud's own pages
+    let isFromSetup = false;
     // each request gets its own number, so that a late answer to an earlier one is not taken
     let asked = 0;
     // watched from the start of this page, so the load of Marketing Cloud's Init.aspx frame is seen
@@ -189,22 +192,24 @@
      * Shows, in the panel, the start of a run that reads all business units (all-bus-both.js).
      */
     function prepare() {
-        globalThis.sfmcUxToolsAllBusBoth.prepare('security');
+        globalThis.sfmcUxToolsAllBusBoth.prepare('security', isFromSetup);
     }
 
     /**
      * What the comparison shows for the Login IP Allowlist of one business unit: its entries, one
-     * per line and sorted by start address, when it uses a list of its own; else that it uses the
-     * enterprise list, because its own list does not apply then.
+     * per line and sorted by start address, when it uses a list of its own or is the top parent,
+     * whose list is the enterprise list; else that it uses the enterprise list, because its own
+     * list does not apply then.
      *
      * @param {object} [held] what was read in the business unit
+     * @param {boolean} isEnterprise whether the business unit is the top parent
      * @returns {string} the text of its cell
      */
-    function allowlistOf(held) {
+    function allowlistOf(held, isEnterprise) {
         const source = held?.sections
             ?.flatMap((section) => section.rows)
             .find((row) => row.key === SOURCE_KEY);
-        if (source && !OWN_LIST.test(source.value)) {
+        if (!isEnterprise && source && !OWN_LIST.test(source.value)) {
             return ENTERPRISE_LIST;
         }
         if (held?.allowlistError) {
@@ -295,14 +300,14 @@
         }
         // only for comparisons read since the extension reads the Login IP Allowlist too
         const held = result.units.map((unit) => result.results[unit.mid]);
-        const hasAllowlist = held.some(
-            (item) => item?.allowlist || item?.allowlistError || item?.allowlistSkipped,
-        );
+        const hasAllowlist = held.some((item) => item?.allowlist || item?.allowlistError);
         const allowlistIn = (section) =>
             lineOf(
                 section,
                 ALLOWLIST,
-                held.map((item) => allowlistOf(item)),
+                held.map((item, index) =>
+                    allowlistOf(item, result.units[index].mid === result.enterprise),
+                ),
             );
         let isPlaced = !hasAllowlist;
         const lines = [];
@@ -492,6 +497,19 @@
     }
 
     /**
+     * Makes the button that leads to the start of a new run.
+     *
+     * @returns {HTMLButtonElement} the button
+     */
+    function readAgain() {
+        const again = make('button', 'compare', 'Read again');
+        again.type = 'button';
+        again.title = 'Reads the business rules and the settings of all business units anew';
+        again.addEventListener('click', () => prepare());
+        return again;
+    }
+
+    /**
      * Shows the comparison kept in this tab in the panel "Business Rules & Settings"; why it
      * could not be kept, or the start of a run when there is none.
      */
@@ -500,7 +518,7 @@
         const { body } = shared.panel();
         if (!result) {
             if (tooLarge) {
-                body.replaceChildren(make('p', 'warning', tooLarge));
+                body.replaceChildren(make('p', 'warning', tooLarge), readAgain());
             } else {
                 prepare();
             }
@@ -536,11 +554,7 @@
         const download = make('button', 'download', 'Download CSV');
         download.type = 'button';
         download.title = 'Saves the comparison on show as a CSV file';
-        const again = make('button', 'compare', 'Read again');
-        again.type = 'button';
-        again.title = 'Reads the business rules and the settings of all business units anew';
-        again.addEventListener('click', () => prepare());
-        bar.append(search, only, download, again);
+        bar.append(search, only, download, readAgain());
         const count = make('p', 'count');
         const table = make('table', 'list');
         table.classList.add(`${NAME}-compare-table`);
@@ -613,8 +627,12 @@
     // the button on a page of the settings opens the panel on the tab of the settings:
     // the run starts on its Start
     window.addEventListener('message', (event) => {
-        if (event.origin === MEMBERS && event.data?.type === COMPARE) {
-            shared.open('security');
+        if (!(event.origin === MEMBERS && event.data?.type === COMPARE)) {
+            return;
         }
+
+        isFromSetup = true;
+        shared.open('security');
+        isFromSetup = false;
     });
 })();

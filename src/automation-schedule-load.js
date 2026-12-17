@@ -195,5 +195,5 @@
     }
 
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
-    globalThis.sfmcUxToolsAutomationLoad = { load, history };
+    globalThis.sfmcUxToolsAutomationLoad = { load, history, list, each, isSystem };
 })();

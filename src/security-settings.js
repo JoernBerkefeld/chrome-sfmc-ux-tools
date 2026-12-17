@@ -33,9 +33,6 @@
     const VALUE_SPANS = 'span[id^="lbl"], span[id$="ConnectionTypeState"]';
     const VALUE_CELL = 'div.form-element.info-text';
     const ALLOWLIST_PAGE = '/Content/Administration/NetworkAccessListing.aspx?a=na';
-    // the setting "IP Allowlisting List Source": which list the business unit uses
-    const SOURCE_KEY = 'lblMemberIpWhitelistSource';
-    const ENTERPRISE_SOURCE = /enterprise/i;
     const ALLOWLIST_NOT_READ = 'The Login IP Allowlist could not be read in this business unit.';
     const ALLOWLIST_FAILED =
         'The Login IP Allowlist could not be read, because the request failed.';
@@ -630,16 +627,9 @@
         if (!data.sections.length) {
             return { error: NOT_READ };
         }
-        // a business unit on the enterprise's list does not use its own: it is not read
-        const source = data.sections
-            .flatMap((section) => section.rows)
-            .find((row) => row.key === SOURCE_KEY);
-        const [allowlist, account] = await Promise.all([
-            source && ENTERPRISE_SOURCE.test(source.value)
-                ? { allowlistSkipped: true }
-                : readAllowlist(),
-            readAccount(),
-        ]);
+        // read in every business unit: the page does not say whether this one is the enterprise
+        // itself, whose own list is the enterprise list. The comparison decides what it shows
+        const [allowlist, account] = await Promise.all([readAllowlist(), readAccount()]);
         return {
             data: {
                 ...data,

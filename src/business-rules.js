@@ -19,6 +19,9 @@
     'use strict';
 
     const TITLE = 'Business Rules & Settings';
+    // the links to this panel, kept by deep-link-shell.js, and its name in them
+    const links = globalThis.sfmcUxToolsDeepLink?.panels;
+    const LINK = 'business-rules';
     // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
     const MADE_BY = 'SFMC UX Tools';
     const ICON = chrome.runtime.getURL('icons/icon.svg');
@@ -724,14 +727,20 @@
             ),
             MADE_BY,
         );
-        head.append(make('h2', undefined, TITLE), madeBy, full, close);
+        head.append(
+            make('h2', undefined, TITLE),
+            madeBy,
+            ...(links ? [links.button()] : []),
+            full,
+            close,
+        );
         about = make(
             'p',
             'about',
             'The switches and limits of the business unit you are in, as Marketing Cloud hands them out. Only Salesforce Support can change them. Marketing Cloud’s descriptions are not always right; the notes of SFMC UX Tools below some of them say what is known.',
         );
         unitLine = make('p', 'unit');
-        // the three views, once business units were compared in this tab
+        // the three views
         views = make('div', 'views');
         views.setAttribute('role', 'tablist');
         for (const [id, title] of [['one', 'This business unit'], ...Object.entries(TABS)]) {
@@ -749,6 +758,7 @@
         dialog.append(head, views, unitLine, about, note, body);
         // a late answer must not fill a panel that was closed, and what was read goes with it
         dialog.addEventListener('close', () => {
+            links?.hide(LINK);
             setFull(false);
             asked++;
             lines = [];
@@ -761,30 +771,29 @@
     /**
      * Shows one of the three views: the rules of the business unit the user is in, read anew, the
      * comparison of the business rules of all business units (business-rules-all.js), or that of
-     * their Security Settings (security-settings-all.js), which shows the start of a run while
-     * none is kept. The tabs to switch between them show only once business units were compared
-     * in this tab, each once there is something to show in it.
+     * their Security Settings (security-settings-all.js). Each of the two shows the start of a run
+     * while none is kept; nothing runs before its Start button is clicked. All three tabs always
+     * show. Only the tab of a script that this page does not have is left out.
      *
      * @param {'one'|'all'|'security'} id the view
      */
     function showView(id) {
-        const compared = {
-            all: globalThis.sfmcUxToolsBusinessRulesAll,
-            security: globalThis.sfmcUxToolsSecuritySettingsAll,
-        };
-        const has = (view) => compared[view]?.hasComparison() ?? false;
-        const shown =
-            (id === 'all' && has('all')) || (id === 'security' && compared.security) ? id : 'one';
-        views.hidden = !has('all') && !has('security');
+        const compared = new Map([
+            ['all', globalThis.sfmcUxToolsBusinessRulesAll],
+            ['security', globalThis.sfmcUxToolsSecuritySettingsAll],
+        ]);
+        const has = (view) => compared.get(view)?.hasComparison() ?? false;
+        const shown = compared.get(id) ? id : 'one';
+        links?.show(LINK, shown);
+        views.hidden = !compared.get('all') && !compared.get('security');
         for (const tab of views.children) {
             const { view } = tab.dataset;
             tab.setAttribute('aria-selected', String(view === shown));
             if (view === 'one') {
                 continue;
             }
-            const count = compared[view]?.count() ?? 0;
-            // the tab the panel opens on shows, also before its first comparison
-            tab.hidden = !has(view) && view !== shown;
+            const count = compared.get(view)?.count() ?? 0;
+            tab.hidden = !compared.get(view);
             tab.textContent = `${TABS[view]}${count ? ` (${count})` : ''}`;
         }
         about.hidden = shown !== 'one';
@@ -797,7 +806,7 @@
             asked++;
             unitLine.hidden = true;
             say();
-            compared[shown].show();
+            compared.get(shown).show();
             return;
         }
         read();

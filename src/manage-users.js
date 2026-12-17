@@ -1,0 +1,1693 @@
+/*
+ * SFMC UX Tools — content script for four classic pages of Marketing Cloud Setup on the members
+ * host: the lists of roles and of business units, and the pages that show who has a role and who
+ * is assigned to a business unit.
+ *
+ * In the lists, "View Assignments" is called "Manage Assignments" and "View Users" is called
+ * "Manage Users"; both open the same page as before. Those pages only show names. This script
+ * finds out who each entry is, adds checkboxes and "Remove selected", and lets users be added.
+ * All entries can be ticked at once; who they are is found out in the background. Only when
+ * "Remove selected" needs somebody who is not known yet, its dialog waits for that.
+ *
+ * A wrong change takes somebody's access away or gives it to the wrong person, so:
+ * - an entry is taken for a user only after the user's own page confirmed it; any other entry
+ *   is not changed, and the dialog says why;
+ * - nothing is saved before the click in the script's own dialog, which names every change;
+ * - Marketing Cloud's pages save all roles of a user in one context, or all business units of a
+ *   user, at once. So the user's page is read again right before each save, and a user who changed
+ *   since the dialog was shown is passed over;
+ * - users are saved one after another, and each is read back. What was read decides whether it
+ *   worked, not what the page said. When anything else of the user changed, or nothing could be
+ *   read back, the whole run stops;
+ * - only one run goes on at a time, and nothing is saved without its dialog: when the browser
+ *   closes it during a run, the run stops and the dialog comes back with the results.
+ *
+ * Only Marketing Cloud's own pages are used, with the session of the page: for roles the form of
+ * the page "Edit Roles"; for the list of users and for business units a hidden frame with the
+ * page itself, in which manage-users-page.js uses the page's own functions.
+ */
+(() => {
+    'use strict';
+
+    const rule = globalThis.sfmcUxToolsManageUsersRule;
+    const { clean, DIRECT, REASONS } = rule;
+    const here = rule.pageOf(location);
+    if (!here) {
+        return;
+    }
+    const MADE_BY = 'SFMC UX Tools';
+    const NAME = 'sfmc-ux-tools-manage-users';
+    // on everything this script adds, so that the rules leave it out when they read the page
+    const MARK = 'data-sfmc-ux-tools-manage-users';
+    // between this script and manage-users-page.js in a hidden frame
+    const READY = 'sfmc-ux-tools:manage-users:ready';
+    const ASK = 'sfmc-ux-tools:manage-users:ask';
+    // between this script and manage-users-shell.js in the Marketing Cloud page
+    const ABOUT = 'sfmc-ux-tools:manage-users:about';
+    const TOLD = 'sfmc-ux-tools:manage-users:told';
+    const LINK_FIELD = 'sfmc-ux-tools-setup';
+    // milliseconds after which the Marketing Cloud page counts as not listening
+    const GIVE_UP = 15_000;
+    // milliseconds after which a save that leads to no page counts as lost
+    const SAVE_GIVE_UP = 60_000;
+    // what came of such a save, and of one whose request failed: it may still be carried out
+    const LOST =
+        'Marketing Cloud did not answer, so it may still save this. Check this user in Marketing Cloud.';
+    const UNREAD =
+        'The list of users could not be read, so nothing can be changed here. Are you still signed in?';
+    // milliseconds between two looks how far the list of users is
+    const LOOK = 100;
+    // said of a user whose save was not sent any more, because the run was stopped
+    const STOPPED = 'The run was stopped before this user.';
+    // pages of Marketing Cloud that are read at the same time, and such that need a hidden frame
+    const READS_AT_ONCE = 6;
+    const FRAMES_AT_ONCE = 2;
+    const ICON = chrome.runtime.getURL('icons/icon.svg');
+    const SHELL = location.hostname.replace(/^members\./i, 'mc.');
+    const isShellKnown = top !== globalThis && SHELL !== location.hostname;
+    const LABELS = {
+        roles: { from: 'View Assignments', to: 'Manage Assignments', detail: 'role' },
+        units: { from: 'View Users', to: 'Manage Users', detail: 'unit' },
+    };
+    const isRole = here.page === 'role';
+
+    /**
+     * Creates an element of this script.
+     *
+     * @param {string} tag name of the element
+     * @param {string} [part] what it is, for the stylesheet
+     * @param {string} [text] its text
+     * @returns {HTMLElement} the element
+     */
+    function make(tag, part, text) {
+        const element = document.createElement(tag);
+        element.setAttribute(MARK, part ?? '');
+        if (part) {
+            element.className = `${NAME}-${part}`;
+        }
+        if (text !== undefined) {
+            element.textContent = text;
+        }
+        return element;
+    }
+
+    /**
+     * Creates a button.
+     *
+     * @param {string} part what it is, for the stylesheet
+     * @param {string} text what it says
+     * @param {function(): void} act what a click does
+     * @returns {HTMLButtonElement} the button
+     */
+    function button(part, text, act) {
+        const made = make('button', part, text);
+        made.type = 'button';
+        made.addEventListener('click', act);
+        return made;
+    }
+
+    /**
+     * Creates the icon of the extension, with a mouse-over.
+     *
+     * @param {string} says what the extension added there, in one sentence
+     * @returns {HTMLImageElement} the icon
+     */
+    function icon(says) {
+        const image = make('img', 'icon');
+        image.src = ICON;
+        image.alt = MADE_BY;
+        image.title = `${MADE_BY}: ${says}`;
+        image.width = 16;
+        image.height = 16;
+        return image;
+    }
+
+    /**
+     * Lets only a few of the calls of a function run at the same time.
+     *
+     * @param {number} most how many
+     * @param {function(...unknown): Promise.<unknown>} work the function
+     * @returns {function(...unknown): Promise.<unknown>} the same function, whose calls wait for their turn
+     */
+    function few(most, work) {
+        const waiting = [];
+        let running = 0;
+        const next = () => {
+            if (!(running < most && waiting.length)) {
+                return;
+            }
+
+            running++;
+            waiting.shift()();
+        };
+        return async (...values) => {
+            const turn = Promise.withResolvers();
+            waiting.push(turn.resolve);
+            next();
+            await turn.promise;
+            try {
+                return await work(...values);
+            } finally {
+                running--;
+                next();
+            }
+        };
+    }
+
+    /**
+     * Asks the Marketing Cloud page who is signed in, what the roles are called, and whether a
+     * link is waiting for this list.
+     *
+     * @param {string} [list] role or unit on the list of these
+     * @returns {Promise.<object>} what it told; an empty object when it did not answer
+     */
+    async function askShell(list) {
+        if (!isShellKnown) {
+            return {};
+        }
+        const id = crypto.randomUUID();
+        const { promise, resolve } = Promise.withResolvers();
+        const listen = ({ data, source, origin }) => {
+            if (
+                source === top &&
+                origin === `https://${SHELL}` &&
+                data?.type === TOLD &&
+                data.id === id
+            ) {
+                resolve(data);
+            }
+        };
+        addEventListener('message', listen);
+        const timer = setTimeout(resolve, GIVE_UP, {});
+        top.postMessage({ type: ABOUT, id, list }, `https://${SHELL}`);
+        const answer = await promise;
+        clearTimeout(timer);
+        removeEventListener('message', listen);
+        return answer;
+    }
+
+    /**
+     * On a list: gives the button of the toolbar its new name, whenever the page draws it.
+     */
+    function rename() {
+        const { from, to } = LABELS[here.page];
+        const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+            const text = texts.currentNode;
+            const holder = text.parentElement;
+            // a role or a business unit may have that very name: the grid is left alone
+            if (
+                !holder ||
+                clean(text.data) !== from ||
+                holder.closest('script, style, [id^="grid1"]')
+            ) {
+                continue;
+            }
+            text.data = to;
+            const item = holder.closest('.ToolbarItem') ?? holder;
+            item.title = `${MADE_BY}: renamed from “${from}”, because the page it opens now also lets you add and remove users.`;
+        }
+    }
+
+    /**
+     * On a list: goes on to the page a link names, when this list was opened by one.
+     */
+    async function followLink() {
+        const { detail } = LABELS[here.page];
+        const { link, mid } = await askShell(detail);
+        const address = rule.addressOf(detail, { id: link?.id ?? '' });
+        // only an id of the right form leads on
+        if (!link || !rule.pageOf(new URL(address, location.href))) {
+            return;
+        }
+        if (link.mid === mid) {
+            shared.go(address);
+            return;
+        }
+        const note = make(
+            'p',
+            'notice',
+            `This link was made in the business unit with the MID ${link.mid}. Switch to that business unit and open the link again.`,
+        );
+        note.prepend(icon('did not follow the link, because it belongs to another business unit.'));
+        document.body.prepend(note);
+    }
+
+    /**
+     * Reads one of Marketing Cloud's pages. It throws when another page came, such as the login.
+     *
+     * @param {string} page its name, as the rules know it
+     * @param {Object.<string, string>} [query] what it is asked for
+     * @returns {Promise.<Document>} the page
+     */
+    const read = few(READS_AT_ONCE, async (page, query) => {
+        const address = rule.addressOf(page, query);
+        const response = await fetch(address, { cache: 'no-store', credentials: 'same-origin' });
+        const landed = new URL(response.url || address, location.href);
+        if (
+            !response.ok ||
+            landed.origin !== location.origin ||
+            landed.pathname.toLowerCase() !== new URL(address, location.href).pathname.toLowerCase()
+        ) {
+            throw new Error('Marketing Cloud did not show the page. Are you still signed in?');
+        }
+        return new DOMParser().parseFromString(await response.text(), 'text/html');
+    });
+
+    /**
+     * Opens a page in a hidden frame and talks to manage-users-page.js there.
+     *
+     * @param {string} address the address of the page
+     * @returns {{next: function(): Promise.<{page: string, ask: function(object): Promise.<object>}>, close: function(): void}} next waits for the page that the frame shows next: users, units, or other for any page without that script
+     */
+    function openFrame(address) {
+        const key = `${NAME}-${crypto.randomUUID()}`;
+        const frame = make('iframe', 'frame');
+        frame.name = key;
+        frame.tabIndex = -1;
+        frame.setAttribute('aria-hidden', 'true');
+        frame.src = address;
+        const arrived = [];
+        let waiting;
+        // the question that was asked last: without an answer once its page is gone
+        let asked;
+        const tell = (page) => {
+            asked?.({ result: 'unread' });
+            const item = {
+                page,
+                ask: async (ask) => {
+                    const { promise, resolve } = Promise.withResolvers();
+                    asked = resolve;
+                    const { port1, port2 } = new MessageChannel();
+                    port1.addEventListener('message', ({ data }) => resolve(data));
+                    port1.start();
+                    frame.contentWindow.postMessage({ type: ASK, key, ask }, location.origin, [
+                        port2,
+                    ]);
+                    const answer = await promise;
+                    port1.close();
+                    return answer;
+                },
+            };
+            if (waiting) {
+                waiting(item);
+                waiting = undefined;
+            } else {
+                arrived.push(item);
+            }
+        };
+        const listen = ({ source, origin, data }) => {
+            if (
+                source === frame.contentWindow &&
+                origin === location.origin &&
+                data?.type === READY &&
+                data.key === key &&
+                ['users', 'units'].includes(data.page)
+            ) {
+                tell(data.page);
+            }
+        };
+        addEventListener('message', listen);
+        frame.addEventListener('load', () => {
+            let page;
+            try {
+                page = rule.pageOf(frame.contentWindow.location)?.page;
+            } catch {
+                // a page of another host, such as the login, or one of the browser's own
+            }
+            if (page !== 'users' && page !== 'userUnits') {
+                tell('other');
+            }
+        });
+        document.body.append(frame);
+        return {
+            next: () => {
+                if (arrived.length) {
+                    return Promise.resolve(arrived.shift());
+                }
+                const turn = Promise.withResolvers();
+                waiting = turn.resolve;
+                return turn.promise;
+            },
+            close: () => {
+                removeEventListener('message', listen);
+                frame.remove();
+            },
+        };
+    }
+
+    /**
+     * Reads the list of all users, page by page.
+     *
+     * @param {function(string): void} say takes how far it is
+     * @returns {Promise.<{users: object[], isComplete: boolean}>} the users; not complete when fewer came than Marketing Cloud counts
+     */
+    async function readUsers(say) {
+        const users = new Map();
+        const seen = new Set();
+        const frame = shared.openFrame(rule.addressOf('users'));
+        let count;
+        try {
+            for (;;) {
+                const at = await frame.next();
+                const answer = at.page === 'users' ? await at.ask({ act: 'users' }) : undefined;
+                // a page that came before: the list did not turn its page
+                if (!Array.isArray(answer?.users) || seen.has(answer.index)) {
+                    break;
+                }
+                seen.add(answer.index);
+                ({ count } = answer);
+                for (const row of answer.users) {
+                    const user = rule.userOf(row);
+                    if (user) {
+                        users.set(user.id, user);
+                    }
+                }
+                say(`Reading the list of users: ${users.size} of ${count} …`);
+                const next = Array.from({ length: answer.pages }, (_, index) => index).find(
+                    (index) => !seen.has(index),
+                );
+                if (next === undefined || users.size >= count) {
+                    break;
+                }
+                // the list loads its page anew, which then tells that it is there
+                const turned = await at.ask({ act: 'page', index: next });
+                if (turned.result !== 'sent') {
+                    break;
+                }
+            }
+        } finally {
+            frame.close();
+        }
+        return {
+            users: users
+                .values()
+                .toArray()
+                .toSorted((one, other) => one.name.localeCompare(other.name)),
+            isComplete: count !== undefined && users.size === count,
+        };
+    }
+
+    /**
+     * Reads the business units of a user in a hidden frame. It throws when they cannot be read.
+     *
+     * @param {string} user id of the user
+     * @returns {Promise.<object>} the state, as the rules know it
+     */
+    const readUnits = few(FRAMES_AT_ONCE, async (user) => {
+        const frame = shared.openFrame(rule.addressOf('userUnits', { id: user }));
+        try {
+            const at = await frame.next();
+            const answer = at.page === 'units' ? await at.ask({ act: 'units' }) : undefined;
+            const state = rule.unitsOf(answer?.state);
+            if (!state) {
+                throw new Error('The business units of this user could not be read.');
+            }
+            return state;
+        } finally {
+            frame.close();
+        }
+    });
+
+    /**
+     * Reads the roles of a user in one context. It throws when they cannot be read.
+     *
+     * @param {string} user id of the user
+     * @param {string} where the context
+     * @returns {Promise.<object>} the roles, as the rules know them
+     */
+    async function readRoles(user, where) {
+        const roles = rule.rolesOf(await read('userRoles', { id: user, buid: where }));
+        if (!roles) {
+            throw new Error('The roles of this user could not be read.');
+        }
+        return roles;
+    }
+
+    /**
+     * Reads the contexts in which a user can have roles. It throws when they cannot be read.
+     *
+     * @param {string} user id of the user
+     * @returns {Promise.<{id: string, name: string}[]>} the contexts
+     */
+    async function readContexts(user) {
+        const contexts = rule.contextsOf(await read('userContexts', { id: user }));
+        if (!contexts) {
+            throw new Error('The business units of this user could not be read.');
+        }
+        return contexts;
+    }
+
+    // what the tests replace: how a hidden frame is opened, and the two ways this page is left
+    const shared = {
+        openFrame,
+        reload: () => location.reload(),
+        go: (address) => location.assign(address),
+    };
+    // eslint-disable-next-line unicorn/no-global-object-property-assignment -- jsdom can neither load the frames nor leave the page, so the tests replace these functions
+    globalThis.sfmcUxToolsManageUsers = shared;
+
+    if (!isRole && here.page !== 'unit') {
+        if (Object.hasOwn(LABELS, here.page)) {
+            rename();
+            new MutationObserver(rename).observe(document.body, {
+                characterData: true,
+                childList: true,
+                subtree: true,
+            });
+            followLink();
+        }
+        return;
+    }
+
+    // what was read of this account: its users, who is signed in, and the names
+    let users = [];
+    let isComplete = false;
+    let own = new Set();
+    let title = isRole ? 'this role' : 'this business unit';
+    let roleName;
+    const entries = rule.entriesOf(document, here.page);
+    // those that stand for users: the page of a role also lists business units
+    const people = entries.filter((entry) => entry.section !== 'units');
+    // entries with the same text in the same list can only be told apart together
+    const groups = Map.groupBy(people, groupOf)
+        .values()
+        .map((members) => ({ members }))
+        .toArray();
+    // the users picked to be added
+    const pending = [];
+
+    const bar = make('div', 'bar');
+    const status = make('p', 'status');
+    status.setAttribute('role', 'status');
+    // how far the list of users is, and the drawing of those who can be added
+    let reading = 'Reading the list of users …';
+    let drawOptions;
+    // why there are no users, and the business unit the user of the extension is in
+    let unread;
+    let mid;
+    const remove = button('button', 'Remove selected (0)', () => {
+        propose(
+            people
+                .filter((entry) => entry.box.checked)
+                .map((entry) => ({ action: 'remove', entry })),
+        );
+    });
+    const add = button('button', 'Add users', () => {
+        panel.hidden = !panel.hidden;
+        if (!panel.hidden) {
+            panel.querySelector('input').focus();
+        }
+    });
+    const all = make('input', 'check');
+    const panel = make('div', 'panel');
+
+    /**
+     * Writes who a user is: names repeat, so the username or the email comes with it.
+     *
+     * @param {object} user the user
+     * @returns {string} the text
+     */
+    const told = (user) => user.username || user.email || `ID ${user.id}`;
+
+    /**
+     * Writes the name of a user with what tells the user from others of that name.
+     *
+     * @param {object} user the user
+     * @returns {HTMLElement} the text
+     */
+    function person(user) {
+        const who = make('span', 'person');
+        who.append(make('strong', undefined, user.name), ` (${told(user)})`);
+        who.title = [user.username, user.email, `ID ${user.id}`].filter(Boolean).join('\n');
+        if (user.isApp) {
+            const badge = make('span', 'badge', 'installed package');
+            badge.title = `${MADE_BY}: this user belongs to an installed package, going by its name. A change can stop an integration.`;
+            who.append(' ', badge);
+        }
+        if (!user.isEnabled) {
+            who.classList.add(`${NAME}-off`);
+            who.title += '\nThis user is disabled.';
+        }
+        return who;
+    }
+
+    /**
+     * Writes where a change takes place.
+     *
+     * @param {{where?: string, whereName?: string}} change the change
+     * @returns {string} the text
+     */
+    function place({ where, whereName }) {
+        if (!isRole) {
+            return title;
+        }
+        return where === DIRECT
+            ? `${title}, directly (all business units of the user)`
+            : `${title}, only in the business unit ${whereName} (MID ${where})`;
+    }
+
+    /**
+     * Brings the buttons in step with what is ticked.
+     */
+    function count() {
+        const ticked = people.filter((entry) => entry.box.checked).length;
+        remove.textContent = `Remove selected (${ticked})`;
+        remove.disabled = ticked === 0;
+        all.disabled = people.every((entry) => isApp(entry));
+        all.checked = !all.disabled && people.every((entry) => isApp(entry) || entry.box.checked);
+    }
+
+    /**
+     * Says what entries must have in common to be told apart together.
+     *
+     * @param {{section: string|undefined, text: string}} entry the entry
+     * @returns {string} the list and the text
+     */
+    function groupOf({ section, text }) {
+        return `${section} ${text}`;
+    }
+
+    /**
+     * Says whether an entry is the user of an installed package, also before it is known who it is.
+     *
+     * @param {{user?: object, text: string}} entry the entry
+     * @returns {boolean} true when it is, going by the name
+     */
+    function isApp(entry) {
+        return entry.user?.isApp ?? rule.isAppEntry(entry);
+    }
+
+    /**
+     * Puts the checkbox in front of an entry.
+     *
+     * @param {object} entry the entry
+     */
+    function addBox(entry) {
+        const box = make('input', 'check');
+        box.type = 'checkbox';
+        box.title = `Select for “Remove selected” (${MADE_BY})`;
+        box.setAttribute('aria-label', `Select ${entry.text}`);
+        box.addEventListener('change', count);
+        entry.box = box;
+        entry.element.classList.add(`${NAME}-entry`);
+        entry.element.prepend(box);
+    }
+
+    /**
+     * Shows on an entry who it is.
+     *
+     * @param {{element: Element, user?: object}} entry the entry; without a user it stays as it is
+     */
+    function show({ element, user }) {
+        if (!user) {
+            return;
+        }
+        const said = make('span', 'said', ` ${told(user)}`);
+        said.title = `${MADE_BY}: the user’s own page confirmed that this is the user with the ID ${user.id}.`;
+        for (const badge of person(user).querySelectorAll(`.${CSS.escape(NAME)}-badge`)) {
+            said.append(' ', badge);
+        }
+        if (!user.isEnabled) {
+            element.classList.add(`${NAME}-off`);
+            element.title = `${MADE_BY}: this user is disabled.`;
+        }
+        element.append(said);
+    }
+
+    /**
+     * Reads the business units of a user for the dialog: the fast way if the page allows it. Before
+     * a save they are read again from the page's controls.
+     *
+     * @param {string} user id of the user
+     * @returns {Promise.<object>} the state, as the rules know it
+     */
+    async function glanceUnits(user) {
+        return rule.unitsIn(await read('userUnits', { id: user })) ?? (await readUnits(user));
+    }
+
+    /**
+     * Asks the page of a user whether the user is what an entry says.
+     *
+     * @param {{user: object, unitName?: string}} candidate the user, and the business unit by name
+     * @param {string} section the list of the entry
+     * @returns {Promise.<object[]>} one answer, or one for each business unit of that name
+     */
+    async function confirmOne({ user, unitName }, section) {
+        try {
+            if (section === 'unit') {
+                const state = await glanceUnits(user.id);
+                title = unitTitle(state);
+                return [
+                    {
+                        user,
+                        state,
+                        isConfirmed: state.checked.includes(here.id),
+                    },
+                ];
+            }
+            const contexts =
+                section === 'direct'
+                    ? [{ id: DIRECT }]
+                    : (await readContexts(user.id)).filter(
+                          ({ id, name }) => id !== DIRECT && name === unitName,
+                      );
+            return await Promise.all(
+                contexts.map(async ({ id, name }) => {
+                    const { ticked } = await readRoles(user.id, id);
+                    return {
+                        user,
+                        where: id,
+                        whereName: name,
+                        isConfirmed: ticked.includes(here.id),
+                    };
+                }),
+            );
+        } catch {
+            return [{ user, isConfirmed: false, isUnread: true }];
+        }
+    }
+
+    /**
+     * Writes the name of this business unit as the tree of a user names it.
+     *
+     * @param {{units: {id: string, name: string}[]}} state the business units of a user
+     * @returns {string} the name and the MID
+     */
+    function unitTitle(state) {
+        const name = state.units.find(({ id }) => id === here.id)?.name;
+        return name ? `${name} (MID ${here.id})` : `the business unit with the MID ${here.id}`;
+    }
+
+    /**
+     * Finds out who the entries of a group are, once, and shows it.
+     *
+     * @param {{members: object[], isKnown?: Promise.<void>}} group the entries
+     * @returns {Promise.<void>} settled once it is known; each entry then has a user, or a reason
+     */
+    function find(group) {
+        group.isKnown ??= (async () => {
+            await isLoaded;
+            const { members } = group;
+            const [{ section, text }] = members;
+            let settled;
+            if (section === undefined) {
+                settled = { reason: 'The lists of this page were not recognised.' };
+            } else if (users.length === 0) {
+                settled = { reason: UNREAD };
+            } else {
+                const checked = await Promise.all(
+                    rule
+                        .candidatesOf({ text, section }, users)
+                        .map((candidate) => confirmOne(candidate, section)),
+                );
+                settled = rule.settle(members.length, checked.flat());
+            }
+            for (const [index, entry] of members.entries()) {
+                const { user, where, whereName, state } = settled.found?.[index] ?? {};
+                Object.assign(entry, { user, where, whereName, state, reason: settled.reason });
+                show(entry);
+            }
+        })();
+        return group.isKnown;
+    }
+
+    /**
+     * Finds out who the entries of removals are, before those that are read in the background.
+     *
+     * @param {object[]} changes the removals; each gets the user, and the state if it is known
+     * @param {function(string): void} say takes how far it is
+     */
+    async function identify(changes, say) {
+        const keys = new Set(changes.map(({ entry }) => groupOf(entry)));
+        // the last administrator is known only when all the others are
+        const needed =
+            isRole && rule.isAdministrator(roleName)
+                ? groups
+                : groups.filter(({ members }) => keys.has(groupOf(members[0])));
+        let done = 0;
+        const tell = () => say(`Finding out who these users are: ${done} of ${needed.length} …`);
+        tell();
+        await Promise.all(
+            needed.map(async (group) => {
+                await find(group);
+                done++;
+                tell();
+            }),
+        );
+        for (const change of changes) {
+            const { user, where, whereName, state, reason } = change.entry;
+            Object.assign(change, { user, where, whereName, state, refused: reason });
+        }
+    }
+
+    /**
+     * Reads everything that decides about a change, from the user's own pages.
+     *
+     * @param {object} change the change
+     * @param {function(string): Promise.<object>} [readState] how the business units of the user are read
+     * @returns {Promise.<{state: object, refused: string|undefined}>} what the pages say now, and why the change is refused, if it is
+     */
+    async function inspect(change, readState = readUnits) {
+        const { user, where, action, target } = change;
+        if (isRole) {
+            const contexts = await readContexts(user.id);
+            if (contexts.every(({ id }) => id !== where)) {
+                return { state: { contexts }, refused: REASONS.noContext };
+            }
+            const state = { ...(await readRoles(user.id, where)), contexts };
+            const why = rule.refusedRole({ action, role: here.id, where }, state);
+            if (why) {
+                return { state, refused: why };
+            }
+            state.twice = await readTwice(user.id, where, state.ticked);
+            return {
+                state,
+                refused: state.twice.length
+                    ? rule.refusedNames(change, contexts, users, isComplete)
+                    : undefined,
+            };
+        }
+        const state = await readState(user.id);
+        title = unitTitle(state);
+        return { state, refused: rule.refusedUnit({ action, unit: here.id, target }, state) };
+    }
+
+    /**
+     * Reads the roles of a user in all contexts but one, as far as the user's page can save them.
+     *
+     * @param {string} user id of the user
+     * @param {{id: string}[]} contexts all contexts of the user
+     * @param {string} where the context that is left out
+     * @returns {Promise.<string[]>} each as context and role
+     */
+    async function readElsewhere(user, contexts, where) {
+        const held = await Promise.all(
+            contexts
+                .filter(({ id }) => id !== where)
+                .map(async ({ id }) => {
+                    const { ticked, fixed } = await readRoles(user, id);
+                    return ticked
+                        .filter((role) => !fixed.includes(role))
+                        .map((role) => `${id} ${role}`);
+                }),
+        );
+        return held.flat();
+    }
+
+    /**
+     * Lists the roles ticked in a business unit that the user also holds in all business units.
+     * The user's page cannot tell whether the user has such a role in this business unit by
+     * itself as well: a role held in all of them is ticked in each of them too (seen live).
+     *
+     * @param {string} user id of the user
+     * @param {string} where the context
+     * @param {string[]} ticked the roles ticked there
+     * @returns {Promise.<string[]>} the ids of the roles; none for the context of all business units
+     */
+    async function readTwice(user, where, ticked) {
+        if (where === DIRECT || ticked.length === 0) {
+            return [];
+        }
+        const direct = await readRoles(user, DIRECT);
+        return ticked.filter((role) => direct.ticked.includes(role));
+    }
+
+    /**
+     * Says whether a user has a role, held in all business units, in one of them by itself too.
+     *
+     * @param {string} role id of the role
+     * @param {{name: string}} user the user, whose name rule.refusedNames() found to be certain
+     * @param {string} unitName name of the business unit
+     * @returns {Promise.<boolean>} whether the role's own page lists the user there. It throws when that page cannot be read, or does not know the user by this name
+     */
+    async function isHeldInUnit(role, user, unitName) {
+        const list = rule.entriesOf(await read('role', { id: role }), 'role');
+        if (list.some(({ section }) => section === undefined)) {
+            throw new Error('The page of a role of this user could not be read.');
+        }
+        // the user holds it in all business units, so the first list must have the name
+        if (list.every(({ section, text }) => !(section === 'direct' && text === user.name))) {
+            throw new Error(
+                'A role of this user does not list the user under this name any more. Load this page again.',
+            );
+        }
+        const entry = rule.entryInUnit(user, unitName);
+        return list.some(({ section, text }) => section === 'inUnit' && text === entry);
+    }
+
+    /**
+     * Lists the roles, of those held in all business units, that a user has in one of them by
+     * itself too. Seen live: such a role must be saved along with the others, or it is gone
+     * there. The rest must be left out: saved as they are ticked, they would stay in this
+     * business unit even after they are removed everywhere.
+     *
+     * @param {{user: {name: string}, where: string}} change the change
+     * @param {{twice: string[], contexts: {id: string, name: string}[]}} state what was read before the save
+     * @returns {Promise.<string[]>} the ids of the roles
+     */
+    async function readAlone({ user, where }, { twice, contexts }) {
+        const unitName = contexts.find(({ id }) => id === where).name;
+        const read = await Promise.all(
+            twice.map(async (role) => ({ role, isOwn: await isHeldInUnit(role, user, unitName) })),
+        );
+        return read.filter(({ isOwn }) => isOwn).map(({ role }) => role);
+    }
+
+    /**
+     * Says whether two readings of a user agree in everything a save sends.
+     *
+     * @param {object} one a state
+     * @param {object} other another state
+     * @returns {boolean} true when they do
+     */
+    function isSameState(one, other) {
+        return isRole
+            ? rule.isSame(one.ticked, other.ticked)
+            : one.standard === other.standard && rule.isSame(one.checked, other.checked);
+    }
+
+    /**
+     * Compares what a user had before a save with what the user has after it.
+     *
+     * @param {object} before the state before
+     * @param {object} after the state after
+     * @param {{action: string, where?: string, target?: string}} change the change
+     * @returns {{isDone: boolean, others: string[]}} whether the change is there, and what else changed
+     */
+    function compare(before, after, { action, where: changed, target }) {
+        const held = (state) => (isRole ? state.ticked : state.checked);
+        const others = rule
+            .differences(held(before), held(after))
+            .filter((id) => id !== here.id && id !== target)
+            .map((id) => (isRole ? nameOfRole(id) : nameOfUnit(after, id)));
+        if (isRole) {
+            others.push(
+                ...rule
+                    .differences(before.elsewhere, after.elsewhere)
+                    .map((item) => item.split(' ', 2))
+                    // a role for all business units comes and goes in each of them
+                    .filter(([, role]) => changed !== DIRECT || role !== here.id)
+                    .map(([where, role]) => {
+                        const name = after.contexts.find(({ id }) => id === where)?.name ?? where;
+                        return `${nameOfRole(role)} (${where === DIRECT ? 'directly' : name})`;
+                    }),
+                ...rule
+                    .differences(before.alone, after.alone)
+                    .filter((role) => role !== here.id)
+                    .map(
+                        (role) =>
+                            `${nameOfRole(role)} (${after.alone.includes(role) ? 'now also' : 'no longer'} assigned in this business unit by itself)`,
+                    ),
+            );
+        } else if (before.standard !== after.standard && after.standard !== target) {
+            others.push(`default business unit, now ${nameOfUnit(after, after.standard)}`);
+        }
+        // a role held in all business units stays ticked in each of them, whatever was saved
+        const isHeld = (before.twice?.includes(here.id) ? after.alone : held(after)).includes(
+            here.id,
+        );
+        // a new default business unit is there only when the user is in it as well
+        const isMoved =
+            !target || (after.standard === target && after.checked.includes(target) && !isHeld);
+        if (!isMoved && before.standard !== after.standard && others.length === 0) {
+            others.push(`default business unit, now ${nameOfUnit(after, after.standard)}`);
+        }
+        return { isDone: isMoved && (action === 'add' ? isHeld : !isHeld), others };
+    }
+
+    let roleNames = new Map();
+    /**
+     * Names a role.
+     *
+     * @param {string} id its id
+     * @returns {string} its name, or its id when that is not known
+     */
+    const nameOfRole = (id) => `role ${roleNames.get(id) ?? id}`;
+    /**
+     * Names a business unit.
+     *
+     * @param {object} state the business units of a user
+     * @param {string} id its id
+     * @returns {string} its name and MID
+     */
+    const nameOfUnit = (state, id) =>
+        `${state.units.find((unit) => unit.id === id)?.name ?? 'business unit'} (MID ${id})`;
+
+    /**
+     * Saves one role of a user: posts the form of the page that was just read, with one box
+     * changed, as the page's own Save does, but without the roles that are ticked there only
+     * because the user holds them in all business units.
+     *
+     * @param {object} change the change
+     * @param {{form: HTMLFormElement, boxes: Map.<string, HTMLInputElement>, twice: string[], alone: string[]}} state the page, and what readTwice() and readAlone() told
+     */
+    async function saveRole(change, { form, boxes, twice, alone }) {
+        const { user, where, action } = change;
+        for (const role of rule.differences(twice, alone)) {
+            boxes.get(role).checked = false;
+        }
+        boxes.get(here.id).checked = action === 'add';
+        const body = new URLSearchParams(new FormData(form));
+        body.set('__EVENTTARGET', '__Page');
+        body.set('__EVENTARGUMENT', 'save');
+        // whatever is answered, the pages are read again and decide
+        await fetch(rule.addressOf('userRoles', { id: user.id, buid: where }), {
+            method: 'POST',
+            credentials: 'same-origin',
+            body,
+        });
+    }
+
+    /**
+     * Saves one business unit of a user in a hidden frame, with the page's own functions.
+     *
+     * @param {object} change the change
+     * @param {{standard: string, checked: string[]}} state what the page showed right before
+     * @param {function(): boolean} isWanted false once the dialog is closed
+     * @returns {Promise.<string|undefined>} why nothing was sent; nothing when it was
+     */
+    async function saveUnit(change, { standard, checked }, isWanted) {
+        const { user, action, target } = change;
+        const frame = shared.openFrame(rule.addressOf('userUnits', { id: user.id }));
+        try {
+            const at = await frame.next();
+            if (!isWanted()) {
+                return STOPPED;
+            }
+            const answer =
+                at.page === 'units'
+                    ? await at.ask({
+                          act: 'save',
+                          user: user.id,
+                          unit: here.id,
+                          isWanted: action === 'add',
+                          target,
+                          standard,
+                          checked,
+                      })
+                    : undefined;
+            if (answer?.result === 'changed') {
+                return 'It changed since you confirmed.';
+            }
+            if (answer?.result === 'refused') {
+                return 'Marketing Cloud’s page did not take the change.';
+            }
+            // "unread" may also mean that the page was gone before its answer came: what was
+            // saved is read again in any case
+            if (answer?.result === 'sent') {
+                const { promise, resolve: expire } = Promise.withResolvers();
+                const timer = setTimeout(expire, SAVE_GIVE_UP, LOST);
+                const landed = await Promise.race([frame.next(), promise]);
+                clearTimeout(timer);
+                return landed === LOST ? LOST : undefined;
+            }
+        } finally {
+            frame.close();
+        }
+    }
+
+    /**
+     * Carries out one change.
+     *
+     * @param {object} change the change, with the state that was confirmed
+     * @param {function(): boolean} isWanted false once the dialog is closed: nothing is sent any more
+     * @returns {Promise.<{state: string, said?: string}>} done, skipped, failed, or stop when the run must not go on
+     */
+    async function carryOut(change, isWanted) {
+        let before;
+        try {
+            const { state, refused } = await inspect(change);
+            if (refused) {
+                return { state: 'skipped', said: refused };
+            }
+            if (!isSameState(change.state, state)) {
+                return { state: 'skipped', said: 'It changed since you confirmed.' };
+            }
+            if (change.isLastChecked && !(await isAdministratorLeft(change))) {
+                return { state: 'skipped', said: REASONS.lastAdministrator };
+            }
+            before = state;
+            if (isRole) {
+                before.elsewhere = await readElsewhere(
+                    change.user.id,
+                    state.contexts,
+                    change.where,
+                );
+                before.alone = await readAlone(change, state);
+                // the form that is sent is the one that was loaded last
+                const fresh = await readRoles(change.user.id, change.where);
+                if (!isSameState(before, fresh)) {
+                    return { state: 'skipped', said: 'It changed since you confirmed.' };
+                }
+                before = { ...before, ...fresh };
+            }
+        } catch (ex) {
+            return { state: 'skipped', said: ex.message };
+        }
+        // without the dialog nobody sees what happens
+        if (!isWanted()) {
+            return { state: 'skipped', said: STOPPED };
+        }
+        let problem;
+        try {
+            problem = await (isRole
+                ? saveRole(change, before)
+                : saveUnit(change, before, isWanted));
+        } catch {
+            problem = LOST;
+        }
+        if (problem === STOPPED) {
+            return { state: 'skipped', said: STOPPED };
+        }
+        let after;
+        try {
+            if (isRole) {
+                const contexts = await readContexts(change.user.id);
+                after = {
+                    ...(await readRoles(change.user.id, change.where)),
+                    contexts,
+                    elsewhere: await readElsewhere(change.user.id, contexts, change.where),
+                    alone: await readAlone(change, before),
+                };
+            } else {
+                after = await readUnits(change.user.id);
+            }
+        } catch {
+            return {
+                state: 'stop',
+                said: 'It could not be read back, so it is not known what was saved. Check this user in Marketing Cloud.',
+            };
+        }
+        const { isDone, others } = compare(before, after, change);
+        if (others.length) {
+            return {
+                state: 'stop',
+                said: `Something else of this user changed as well: ${others.join(', ')}. Check this user in Marketing Cloud.`,
+            };
+        }
+        if (!isDone && problem === LOST) {
+            return { state: 'stop', said: LOST };
+        }
+        if (!isDone) {
+            return { state: 'failed', said: problem ?? 'Marketing Cloud did not save it.' };
+        }
+        const left =
+            isRole && change.action === 'remove' && change.where === DIRECT
+                ? after.contexts.filter(({ id }) => after.elsewhere.includes(`${id} ${here.id}`))
+                : [];
+        return {
+            state: 'done',
+            said: left.length
+                ? `The user still has this role in: ${left.map(({ name }) => name).join(', ')}.`
+                : undefined,
+        };
+    }
+
+    /**
+     * Counts the entries that read the same in the same list.
+     *
+     * @param {{section: string, text: string}[]} list the entries
+     * @param {{section: string, text: string}} item one of them
+     * @returns {number} how many there are
+     */
+    const alike = (list, item) =>
+        list.filter(({ section, text }) => section === item.section && text === item.text).length;
+
+    /**
+     * Reads the page of the role again and says whether an administrator is left without the
+     * entry of a change.
+     *
+     * @param {object} change the removal
+     * @returns {Promise.<boolean>} true when one is
+     */
+    async function isAdministratorLeft(change) {
+        const { entry } = change;
+        const now = rule.entriesOf(await read('role', { id: here.id }), 'role');
+        const known = entries.filter((item) => !item.isRemoved);
+        // of several entries with the same text, nobody can tell which one went
+        const isThere = (item) => alike(now, item) >= alike(known, item);
+        return rule.isHeldByOthers(
+            entry,
+            entries.filter((item) => item !== entry && !item.isRemoved && isThere(item)),
+        );
+    }
+
+    // whether a dialog is open or a run goes on: there is never a second one
+    let isTaken = false;
+
+    /**
+     * Has the browser ask before the page is left while users are being saved.
+     *
+     * @param {Event} event the page is about to be left
+     */
+    function stay(event) {
+        event.preventDefault();
+    }
+
+    /**
+     * Builds a list of changes.
+     *
+     * @param {object[]} changes the changes
+     * @param {function(object): string|undefined} [say] what is said about each
+     * @returns {HTMLElement} the list
+     */
+    function listed(changes, say) {
+        const list = make('ul', 'list');
+        for (const change of changes) {
+            const item = make('li');
+            item.append(
+                change.action === 'add' ? 'Add ' : 'Remove ',
+                change.user ? person(change.user) : make('strong', undefined, change.entry.text),
+                change.action === 'add' ? ' to ' : ' from ',
+                change.user ? place(change) : title,
+            );
+            if (change.target) {
+                const { state, target } = change;
+                item.append(
+                    `. New default business unit: ${nameOfUnit(state, target)}${state.checked.includes(target) ? '' : ', which the user is added to'}`,
+                );
+            }
+            const said = say?.(change);
+            if (said) {
+                item.append(make('span', 'why', ` ${said}`));
+            }
+            list.append(item);
+        }
+        return list;
+    }
+
+    /**
+     * Builds the choice of the new default business unit for users who lose theirs.
+     *
+     * @param {object[]} moved the changes of these users
+     * @param {function(): void} check called once one was chosen
+     * @returns {HTMLElement} the choice, with what it is about
+     */
+    function chooseDefault(moved, check) {
+        const part = make('div', 'move');
+        const select = make('select', 'where');
+        const [{ state }, ...more] = moved;
+        // what every one of them can get
+        const units = rule
+            .targetsOf(here.id, state)
+            .filter(({ id }) =>
+                more.every((change) =>
+                    rule.targetsOf(here.id, change.state).some((unit) => unit.id === id),
+                ),
+            )
+            .toSorted((one, other) => one.name.localeCompare(other.name));
+        select.append(
+            new Option('Choose a business unit …', ''),
+            ...units.map(({ id }) => new Option(nameOfUnit(state, id), id)),
+        );
+        select.addEventListener('change', () => {
+            for (const change of moved) {
+                change.target = select.value || undefined;
+            }
+            check();
+        });
+        const label = make(
+            'label',
+            undefined,
+            moved.length === 1
+                ? `${title} is the default business unit of ${moved[0].user.name}. New default business unit:`
+                : `${title} is the default business unit of ${moved.length} of these users. New default business unit for all ${moved.length}:`,
+        );
+        label.append(select);
+        part.append(
+            label,
+            make('p', 'note', 'Whoever is not in that business unit yet is added to it.'),
+        );
+        return part;
+    }
+
+    /**
+     * Opens the dialog for changes: reads every user, lists what will be changed and what will
+     * not, and saves only after the click on its button.
+     *
+     * @param {object[]} wanted the changes
+     */
+    async function propose(wanted) {
+        if (isTaken || wanted.length === 0) {
+            return;
+        }
+        isTaken = true;
+        const box = make('dialog', 'dialog');
+        let isBusy = false;
+        let isChanged = false;
+        const heading = make('div', 'head');
+        heading.append(
+            make(
+                'h2',
+                undefined,
+                isRole ? 'Change role assignments' : 'Change business unit users',
+            ),
+            icon('added this dialog, which asks before anything is saved.'),
+        );
+        const body = make('div', 'body');
+        const buttons = make('div', 'buttons');
+        box.append(heading, body, buttons);
+        const close = () => box.close();
+        const isShown = () => box.open;
+        box.addEventListener('cancel', (event) => {
+            if (isBusy) {
+                event.preventDefault();
+            }
+        });
+        box.addEventListener('close', () => {
+            // the browser lets a page keep Esc from closing a dialog only once: during a run it
+            // comes back at the end, and may be back already when this is told
+            if (isBusy || box.open) {
+                return;
+            }
+            box.remove();
+            isTaken = false;
+            // the lists of the page are out of date
+            if (isChanged) {
+                shared.reload();
+            }
+        });
+        const progress = make('p', 'progress');
+        progress.setAttribute('role', 'status');
+        body.append(progress);
+        buttons.append(button('cancel', 'Cancel', close));
+        document.body.append(box);
+        box.showModal();
+
+        const say = (text) => {
+            progress.textContent = text;
+        };
+        const removals = wanted.filter(({ action }) => action === 'remove');
+        if (removals.length) {
+            // known already, or read now: the dialog waits only for those who were ticked
+            let isRead = false;
+            const follow = () => {
+                if (isRead || !box.isConnected) {
+                    return;
+                }
+
+                say(reading);
+                setTimeout(follow, LOOK);
+            };
+            follow();
+            await isLoaded;
+            isRead = true;
+            await identify(removals, say);
+        }
+        let done = 0;
+        await Promise.all(
+            wanted.map(async (change) => {
+                if (!change.refused) {
+                    try {
+                        const { state } = change;
+                        const found = await inspect(
+                            change,
+                            state ? () => Promise.resolve(state) : glanceUnits,
+                        );
+                        change.state = found.state;
+                        change.refused = found.refused;
+                    } catch (ex) {
+                        change.refused = ex.message;
+                    }
+                }
+                done++;
+                say(`Reading what these users have: ${done} of ${wanted.length} …`);
+            }),
+        );
+        if (!box.isConnected) {
+            return;
+        }
+        const allowed = [];
+        const refused = [];
+        for (const change of wanted) {
+            const isRemoval = change.action === 'remove';
+            change.isLastChecked = isRole && isRemoval && rule.isAdministrator(roleName);
+            if (isRemoval && change.user && (own.size === 0 || own.has(change.user.id))) {
+                change.refused = own.size ? REASONS.own : REASONS.ownUnknown;
+            }
+            if (
+                !change.refused &&
+                change.isLastChecked &&
+                !rule.isHeldByOthers(
+                    change.entry,
+                    entries.filter(
+                        (entry) =>
+                            entry !== change.entry && allowed.every((item) => item.entry !== entry),
+                    ),
+                )
+            ) {
+                change.refused = REASONS.lastAdministrator;
+            }
+            (change.refused ? refused : allowed).push(change);
+        }
+        body.replaceChildren();
+        const save = button(
+            'save',
+            allowed.length === 1 ? 'Save 1 change' : `Save ${allowed.length} changes`,
+            run,
+        );
+        const moved = isRole
+            ? []
+            : allowed.filter(
+                  ({ action, state }) => action === 'remove' && state.standard === here.id,
+              );
+        if (moved.length) {
+            save.disabled = true;
+            save.title = 'Choose the new default business unit first.';
+            let list = listed(moved);
+            body.append(
+                make('h3', undefined, `Need a new default business unit (${moved.length})`),
+                chooseDefault(moved, () => {
+                    const drawn = listed(moved);
+                    list.replaceWith(drawn);
+                    list = drawn;
+                    save.disabled = moved.some(({ target }) => !target);
+                    save.title = '';
+                }),
+                list,
+            );
+        }
+        const others = allowed.filter((change) => !moved.includes(change));
+        if (others.length) {
+            body.append(
+                make('h3', undefined, `Will be changed (${others.length})`),
+                listed(others),
+            );
+        }
+        if (refused.length) {
+            body.append(
+                make('h3', undefined, `Will not be changed (${refused.length})`),
+                listed(refused, (change) => change.refused),
+            );
+        }
+        if (allowed.length === 0) {
+            buttons.replaceChildren(button('cancel', 'Close', close));
+            return;
+        }
+        body.append(
+            make(
+                'p',
+                'note',
+                'Users are saved one after another, and each is read back. Everything else these users have stays as it is.',
+            ),
+        );
+        buttons.replaceChildren(save, button('cancel', 'Cancel', close));
+
+        /**
+         * Saves the changes the user confirmed, one after another, and shows what came of each.
+         */
+        async function run() {
+            isBusy = true;
+            let isStopped = false;
+            addEventListener('beforeunload', stay);
+            const stop = button('cancel', 'Stop after this user', () => {
+                isStopped = true;
+                stop.disabled = true;
+            });
+            buttons.replaceChildren(stop);
+            const results = make('ul', 'list');
+            body.replaceChildren(progress, results);
+            const counts = { done: 0, failed: 0, skipped: 0, stop: 0 };
+            const WORDS = {
+                done: 'Done',
+                failed: 'Not saved',
+                skipped: 'Skipped',
+                stop: 'Stopped',
+            };
+            for (const [index, change] of allowed.entries()) {
+                progress.textContent = `Saving user ${index + 1} of ${allowed.length} …`;
+                // a closed dialog counts as "Stop"
+                isStopped ||= !isShown();
+                const result = isStopped
+                    ? { state: 'skipped', said: STOPPED }
+                    : await carryOut(change, isShown);
+                counts[result.state]++;
+                if (result.state === 'done' && change.entry) {
+                    change.entry.isRemoved = true;
+                }
+                isChanged ||= result.state !== 'skipped';
+                isStopped ||= result.state === 'stop';
+                const item = listed([change]).firstElementChild;
+                item.prepend(make('strong', result.state, `${WORDS[result.state]}: `));
+                if (result.said) {
+                    item.append(make('span', 'why', ` ${result.said}`));
+                }
+                results.append(item);
+            }
+            removeEventListener('beforeunload', stay);
+            isBusy = false;
+            const problems = counts.failed + counts.skipped + counts.stop;
+            progress.textContent = `${counts.done} of ${allowed.length} saved and read back${problems ? `, ${problems} not` : ''}.`;
+            buttons.replaceChildren(button('cancel', 'Close', close));
+            if (!isShown()) {
+                box.showModal();
+            }
+        }
+    }
+
+    /**
+     * Builds the part of the bar that adds users: a search with a drop-down, the users picked so
+     * far, and Save.
+     */
+    function buildPanel() {
+        panel.hidden = true;
+        const search = make('input', 'search');
+        search.type = 'search';
+        search.placeholder = 'Search by name, username or email';
+        search.setAttribute('aria-label', 'Search for a user to add');
+        const options = make('div', 'options');
+        const picked = make('ul', 'list');
+        const save = button('save', 'Save', () => {
+            propose(
+                pending.map(({ user, where, whereName }) => ({
+                    action: 'add',
+                    user,
+                    where,
+                    whereName,
+                })),
+            );
+        });
+        const check = () => {
+            const keys = pending.map(({ user, where }) => `${user.id} ${where}`);
+            save.disabled =
+                pending.length === 0 ||
+                new Set(keys).size !== keys.length ||
+                (isRole && pending.some(({ where }) => !where));
+        };
+        const draw = () => {
+            const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+            const found = users.filter((user) => {
+                const text = `${user.name} ${user.username} ${user.email}`.toLowerCase();
+                return (
+                    words.every((word) => text.includes(word)) &&
+                    // a role can be given to one user in several business units
+                    (isRole ||
+                        !(
+                            pending.some((item) => item.user === user) ||
+                            entries.some((entry) => entry.user === user)
+                        ))
+                );
+            });
+            options.replaceChildren(
+                ...found.map((user) => {
+                    const option = button('option', undefined, () => pick(user));
+                    option.append(person(user));
+                    return option;
+                }),
+            );
+            if (found.length === 0) {
+                options.append(
+                    make('p', 'why', users.length ? 'No user found.' : (unread ?? reading)),
+                );
+            }
+        };
+        /**
+         * Adds a user to the ones that will be saved.
+         *
+         * @param {object} user the user
+         */
+        async function pick(user) {
+            const item = { user };
+            pending.push(item);
+            const row = make('li');
+            row.append(person(user), ' ');
+            if (isRole) {
+                const select = make('select', 'where');
+                select.setAttribute('aria-label', `Where ${user.name} gets the role`);
+                select.append(new Option('Reading …', ''));
+                row.append(select, ' ');
+                fillContexts(select, item, check);
+            }
+            row.append(
+                button('drop', 'Do not add', () => {
+                    pending.splice(pending.indexOf(item), 1);
+                    row.remove();
+                    check();
+                    draw();
+                }),
+            );
+            picked.append(row);
+            search.value = '';
+            check();
+            draw();
+            search.focus();
+        }
+        search.addEventListener('input', draw);
+        // who is assigned already may have been found out since the list was drawn
+        search.addEventListener('focus', draw);
+        panel.append(search, options, picked, save);
+        check();
+        draw();
+        drawOptions = draw;
+    }
+
+    /**
+     * Fills the choice of where a picked user gets the role.
+     *
+     * @param {HTMLSelectElement} select the choice
+     * @param {object} item the picked user
+     * @param {function(): void} check called once something was chosen
+     */
+    async function fillContexts(select, item, check) {
+        try {
+            const contexts = await readContexts(item.user.id);
+            select.replaceChildren(
+                new Option('Choose where …', ''),
+                ...contexts.map(
+                    ({ id, name }) =>
+                        new Option(
+                            id === DIRECT ? 'Directly (all business units)' : `Only in ${name}`,
+                            id,
+                        ),
+                ),
+            );
+            select.addEventListener('change', () => {
+                item.where = select.value;
+                item.whereName = contexts.find(({ id }) => id === select.value)?.name;
+                check();
+            });
+        } catch (ex) {
+            select.replaceChildren(new Option(ex.message, ''));
+        }
+    }
+
+    /**
+     * Creates the button that copies a link to this page.
+     *
+     * @returns {HTMLButtonElement} the button
+     */
+    function linkButton() {
+        const copy = button('button', 'Copy link', () => {
+            const target = `${here.page}.${here.id}.${mid}`;
+            const app = isRole ? 'Roles' : 'BusinessUnits';
+            const address = `https://${SHELL}/cloud/?${LINK_FIELD}=${target}#app/Setup/${app}`;
+            // the pages around this frame do not let it use the clipboard any other way
+            const field = make('textarea', 'copy', address);
+            document.body.append(field);
+            field.select();
+            const isCopied = document.execCommand('copy');
+            field.remove();
+            copy.textContent = isCopied ? 'Copied' : 'Copy link';
+            if (!isCopied) {
+                status.textContent = address;
+            }
+        });
+        copy.disabled = true;
+        copy.title = `${MADE_BY}: copies a link that opens this page. Whoever opens it needs the extension and access to Setup in this business unit.`;
+        return copy;
+    }
+
+    /**
+     * Puts the bar and the checkboxes on the page.
+     */
+    function draw() {
+        remove.title = `${MADE_BY}: removes the users you ticked, after you confirmed.`;
+        add.title = `${MADE_BY}: lets you pick users and assign them all at once.`;
+        all.type = 'checkbox';
+        all.addEventListener('change', () => {
+            for (const entry of people) {
+                if (!isApp(entry)) {
+                    entry.box.checked = all.checked;
+                }
+            }
+            count();
+        });
+        const label = make('label', 'all');
+        label.title = `${MADE_BY}: ticks every user, except those of installed packages.`;
+        label.append(all, ' Select all');
+        bar.append(
+            icon('added this bar, the checkboxes and the usernames on this page.'),
+            label,
+            remove,
+            add,
+            ...(isShellKnown ? [copy] : []),
+            status,
+            panel,
+        );
+        for (const entry of people) {
+            addBox(entry);
+        }
+        count();
+        buildPanel();
+        document.body.prepend(bar);
+    }
+
+    /**
+     * Reads the list of users and tells the open panel how far it is.
+     *
+     * @returns {Promise.<{users: object[], isComplete: boolean}>} the users; none when they could not be read
+     */
+    async function listUsers() {
+        try {
+            return await readUsers((text) => {
+                reading = text;
+                drawOptions();
+            });
+        } catch {
+            return { users: [], isComplete: false };
+        }
+    }
+
+    /**
+     * Reads the users of the account, who is signed in, and the names of the roles.
+     */
+    async function load() {
+        const [about, list] = await Promise.all([askShell(), listUsers()]);
+        ({ users, isComplete } = list);
+        ({ mid } = about);
+        own = rule.ownIds(about.me, users);
+        roleNames = new Map(
+            (Array.isArray(about.roles) ? about.roles : []).map(({ id, name }) => [
+                rule.guidOf(id),
+                clean(name),
+            ]),
+        );
+        if (isRole) {
+            roleName = roleNames.get(here.id);
+            title = roleName ? `the role ${roleName}` : 'this role';
+        }
+        copy.disabled = !rule.isNumber(mid);
+        if (users.length === 0) {
+            unread = UNREAD;
+            status.textContent = UNREAD;
+        } else if (!isComplete) {
+            bar.append(
+                make(
+                    'p',
+                    'why',
+                    'The list of users could not be read completely. Users may be missing when you add, and some entries may not be recognised.',
+                ),
+            );
+        }
+        drawOptions();
+    }
+
+    const copy = linkButton();
+    draw();
+    const isLoaded = load();
+    // in the background: a few at a time, so that those the dialog needs need not queue up
+    const search = few(READS_AT_ONCE, find);
+    // the tests wait for it
+    shared.isSearched = Promise.all([isLoaded, ...groups.map((group) => search(group))]);
+})();

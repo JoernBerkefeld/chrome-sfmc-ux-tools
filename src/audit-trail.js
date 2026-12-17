@@ -14,6 +14,9 @@
     'use strict';
 
     const TITLE = 'Audit Trail';
+    // the links to this panel, kept by deep-link-shell.js, and its name in them
+    const links = globalThis.sfmcUxToolsDeepLink?.panels;
+    const LINK = 'audit-trail';
     // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
     const MADE_BY = 'SFMC UX Tools';
     const ICON = chrome.runtime.getURL('icons/icon.svg');
@@ -1290,7 +1293,12 @@
             icon('added this panel, which lists the Audit Trail of Marketing Cloud.'),
             MADE_BY,
         );
-        head.append(make('h2', undefined, TITLE), madeBy, close);
+        head.append(
+            make('h2', undefined, TITLE),
+            madeBy,
+            ...(links ? [links.button()] : []),
+            close,
+        );
         tabs = make('div', 'tabs');
         tabs.setAttribute('role', 'tablist');
         for (const item of KINDS) {
@@ -1336,6 +1344,7 @@
         // what was read stays until the page is left, and the reading goes on, so that opening
         // the panel again shows it at once; the panel itself is drawn anew then
         dialog.addEventListener('close', () => {
+            links?.hide(LINK);
             // nothing is drawn into the closed panel; opening it again shows the tab's events
             store = undefined;
             view = '';
@@ -1349,9 +1358,11 @@
     }
 
     /**
-     * Opens the panel on its first tab.
+     * Opens the panel.
+     *
+     * @param {string} [id] the tab to show; the first unless told otherwise
      */
-    async function open() {
+    async function open(id) {
         if (!dialog) {
             build();
         }
@@ -1361,7 +1372,7 @@
             dialog.showModal();
         }
         // a tab chosen while the business unit is read is the one shown then
-        kind = KINDS[0];
+        kind = KINDS.find((item) => item.id === id) ?? KINDS[0];
         markTab();
         isOpening = true;
         await Promise.all([checkUnit(), readUnitNames()]);
@@ -1390,6 +1401,7 @@
      * Marks the tab on show as chosen.
      */
     function markTab() {
+        links?.show(LINK, kind.id);
         for (const tab of tabs.children) {
             tab.setAttribute('aria-selected', String(tab.dataset.kind === kind.id));
         }
@@ -1482,5 +1494,6 @@
     // the menu is drawn after the page has loaded, and drawn again when the business unit changes
     const menu = new MutationObserver(addEntry);
     addEntry();
+    links?.register(LINK, open);
     menu.observe(document.documentElement, { childList: true, subtree: true });
 })();

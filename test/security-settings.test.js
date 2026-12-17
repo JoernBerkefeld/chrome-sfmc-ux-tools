@@ -322,10 +322,11 @@ test('the Init frame answers a read of the Marketing Cloud page with the setting
     });
 });
 
-test('the Init frame reads no Login IP Allowlist where the business unit uses the enterprise list', async () => {
+test('the Init frame reads the Login IP Allowlist also where the setting names the enterprise list', async () => {
     const { top, frame, sent } = await framed(`${MEMBERS}/Init.aspx`);
     sent.shift();
     const fetched = [];
+    const SETTINGS_PAGE = '/Content/Administration/SecuritySettings.aspx';
     // the source row shows, and names the enterprise
     const page = FIXTURE.replace(
         '<tr id="MemberIpWhitelistSourceRow" style="display: none">',
@@ -333,13 +334,13 @@ test('the Init frame reads no Login IP Allowlist where the business unit uses th
     ).replace('hidden value', 'Defined at Enterprise level');
     frame.fetch = async (url) => {
         fetched.push(url);
-        return { status: 200, text: async () => (url === ACCOUNT ? ACCOUNT_FIXTURE : page) };
+        return { status: 200, text: async () => (url === SETTINGS_PAGE ? page : pageOf(url)) };
     };
     deliver(frame, { type: READ, id: 'one' }, top, MC);
     await settle();
-    assert.deepEqual(fetched, ['/Content/Administration/SecuritySettings.aspx', ACCOUNT]);
-    assert.equal(sent[0].message.data.allowlistSkipped, true);
-    assert.equal(sent[0].message.data.allowlist, undefined);
+    assert.deepEqual(fetched, [SETTINGS_PAGE, ALLOWLIST, ACCOUNT]);
+    // the top parent has this value too, and its own list is the enterprise list
+    assert.deepEqual(sent[0].message.data.allowlist, { entries: [ONE_ENTRY], total: 1 });
 });
 
 test('the Init frame keeps the settings when the Login IP Allowlist cannot be read', async () => {

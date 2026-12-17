@@ -1,6 +1,6 @@
 /*
- * SFMC UX Tools — the dialog about a link to an asset of another business unit, on the Marketing
- * Cloud page around the apps. It looks like the extension's other dialogs. Every rule starts with
+ * SFMC UX Tools — the dialog about a link to another business unit, on the Marketing Cloud page
+ * around the apps, and the button that copies the link to one of the extension's panels. It looks like the extension's other dialogs. Every rule starts with
  * a class of the script, so that nothing of the page itself is restyled.
  */
 .sfmc-ux-tools-deep-link-dialog {
@@ -49,6 +49,17 @@
     font: inherit;
     margin-left: 8px;
     padding: 4px 12px;
+}
+/* the button "Copy link" in the head of each of the extension's panels */
+.sfmc-ux-tools-deep-link-copy {
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    color: #181818;
+    cursor: pointer;
+    font: inherit;
+    margin-right: 8px;
+    padding: 2px 12px;
 }
 .sfmc-ux-tools-deep-link-buttons button:first-child:not(:only-child) {
     background: #0176d3;

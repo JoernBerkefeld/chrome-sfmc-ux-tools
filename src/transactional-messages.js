@@ -22,6 +22,9 @@
     'use strict';
 
     const TITLE = 'Transactional Messages';
+    // the links to this panel, kept by deep-link-shell.js, and its name in them
+    const links = globalThis.sfmcUxToolsDeepLink?.panels;
+    const LINK = 'transactional-messages';
     // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
     const MADE_BY = 'SFMC UX Tools';
     const ICON = chrome.runtime.getURL('icons/icon.svg');
@@ -4297,6 +4300,7 @@
      * @param {{id: string, note?: Array}} kind kind of message
      */
     function select(kind) {
+        links?.show(LINK, kind.id);
         for (const tab of tabs.children) {
             tab.setAttribute('aria-selected', String(tab.dataset.kind === kind.id));
         }
@@ -4369,7 +4373,12 @@
         // on every screen of the panel: who added it
         const madeBy = make('span', 'made-by');
         madeBy.append(icon('added this panel, which lists the transactional messages.'), MADE_BY);
-        head.append(make('h2', undefined, TITLE), madeBy, close);
+        head.append(
+            make('h2', undefined, TITLE),
+            madeBy,
+            ...(links ? [links.button()] : []),
+            close,
+        );
         tabs = make('div', 'tabs');
         tabs.setAttribute('role', 'tablist');
         for (const kind of KINDS) {
@@ -4386,6 +4395,7 @@
         // a late answer must not fill a panel that was closed
         dialog.addEventListener('close', () => {
             asked++;
+            links?.hide(LINK);
             // the apps of Mobile Studio list the messages that belong to these
             announceDeletes();
         });
@@ -4403,16 +4413,18 @@
     }
 
     /**
-     * Opens the panel on its first tab.
+     * Opens the panel.
+     *
+     * @param {string} [id] the kind of message whose tab to show; the first unless told otherwise
      */
-    function open() {
+    function open(id) {
         if (!dialog) {
             build();
         }
         if (!dialog.open) {
             dialog.showModal();
         }
-        openList(KINDS[0]);
+        openList(KINDS.find((kind) => kind.id === id) ?? KINDS[0]);
     }
 
     /**
@@ -4610,5 +4622,6 @@
     // the menu is drawn after the page has loaded, and drawn again when the business unit changes
     const menu = new MutationObserver(addEntry);
     addEntry();
+    links?.register(LINK, open);
     menu.observe(document.documentElement, { childList: true, subtree: true });
 })();

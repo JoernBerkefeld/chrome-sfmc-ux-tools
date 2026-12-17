@@ -73,6 +73,34 @@
         },
         {
             "matches": [
+                "https://*.exacttarget.com/Content/Administration/Roles/RoleListing.aspx*",
+                "https://*.exacttarget.com/Content/Administration/Roles/RoleAssignment.aspx*",
+                "https://*.exacttarget.com/Content/Administration/BusinessUnits/BusinessUnitsListing.aspx*",
+                "https://*.exacttarget.com/Content/Administration/BusinessUnits/BusinessUnitUsers.aspx*"
+            ],
+            "js": ["manage-users-rule.js", "manage-users.js"],
+            "css": ["manage-users.css"],
+            "all_frames": true,
+            "run_at": "document_idle"
+        },
+        {
+            "matches": [
+                "https://*.exacttarget.com/Content/Administration/Users/UserListing.aspx*",
+                "https://*.exacttarget.com/Content/Administration/Users/UserBusinessUnits.aspx*"
+            ],
+            "js": ["manage-users-page.js"],
+            "world": "MAIN",
+            "all_frames": true,
+            "run_at": "document_idle"
+        },
+        {
+            "matches": ["https://*.exacttarget.com/cloud/*"],
+            "include_globs": ["https://mc.*"],
+            "js": ["manage-users-shell.js"],
+            "run_at": "document_start"
+        },
+        {
+            "matches": [
                 "https://*.exacttarget.com/Content/Administration/SecuritySettings.aspx*",
                 "https://*.exacttarget.com/Content/Administration/AccountMaintain.aspx*",
                 "https://*.exacttarget.com/Content/Administration/NetworkAccessListing.aspx*",
@@ -149,6 +177,13 @@
                 "automation-schedule.js"
             ],
             "css": ["automation-schedule.css"],
+            "all_frames": true,
+            "run_at": "document_idle"
+        },
+        {
+            "matches": ["https://*.marketingcloudapps.com/AutomationStudioFuel3/*"],
+            "js": ["automation-schedule-load.js", "automation-list-rule.js", "automation-list.js"],
+            "css": ["automation-list.css"],
             "all_frames": true,
             "run_at": "document_idle"
         },
@@ -337,6 +372,74 @@
             "include_globs": ["https://jbinteractions.*"],
             "js": ["key-rule.js", "journey-builder.js"],
             "world": "MAIN",
+            "all_frames": true,
+            "run_at": "document_start"
+        },
+        {
+            "matches": ["https://*.exacttarget.com/cloud/*"],
+            "include_globs": ["https://mc.*"],
+            "js": ["dates-shell.js"],
+            "run_at": "document_start"
+        },
+        {
+            "matches": [
+                "https://*.marketingcloudapps.com/AutomationStudioFuel3/*",
+                "https://*.marketingcloudapps.com/contactsmeta/*",
+                "https://*.exacttarget.com/C12/Default.aspx*"
+            ],
+            "js": ["dates-page.js"],
+            "world": "MAIN",
+            "all_frames": true,
+            "run_at": "document_start"
+        },
+        {
+            "matches": [
+                "https://*.marketingcloudapps.com/AutomationStudioFuel3/*",
+                "https://*.marketingcloudapps.com/contactsmeta/*",
+                "https://*.marketingcloudapps.com/MobileConnectFuel3/*",
+                "https://*.marketingcloudapps.com/mobileconnectfuel3/*",
+                "https://*.exacttarget.com/C12/Default.aspx*"
+            ],
+            "js": [
+                "automation-schedule-zones.js",
+                "dates-write.js",
+                "dates-rule.js",
+                "dates-show.js"
+            ],
+            "all_frames": true,
+            "run_at": "document_start"
+        },
+        {
+            "matches": ["https://*.marketingcloudapps.com/*"],
+            "include_globs": ["https://content-builder.*", "https://jbinteractions.*"],
+            "js": [
+                "automation-schedule-zones.js",
+                "dates-write.js",
+                "dates-rule.js",
+                "dates-show.js"
+            ],
+            "all_frames": true,
+            "run_at": "document_start"
+        },
+        {
+            "matches": ["https://*.marketingcloudapps.com/*"],
+            "include_globs": ["https://jbinteractions.*"],
+            "js": ["dates-page.js"],
+            "world": "MAIN",
+            "all_frames": true,
+            "run_at": "document_start"
+        },
+        {
+            "matches": ["https://*.marketingcloudapps.com/*"],
+            "include_globs": ["https://jbinteractions.*"],
+            "js": [
+                "automation-schedule-zones.js",
+                "csv.js",
+                "dates-write.js",
+                "journey-failed-sends-rule.js",
+                "journey-failed-sends.js"
+            ],
+            "css": ["journey-failed-sends.css"],
             "all_frames": true,
             "run_at": "document_start"
         }

@@ -181,23 +181,33 @@
      * with a button to bring each to the front. Nothing switches before "Start".
      *
      * @param {'one'|'all'|'security'} view the tab of the panel it was opened from
+     * @param {boolean} [isFromSetup] whether the panel was opened for it by the button on one of
+     * Marketing Cloud's own pages
      */
-    function prepare(view) {
+    function prepare(view, isFromSetup = false) {
         from = view;
         const { body, say, unitLine, about, close } = shared.panel();
         // the line on the rules of this business unit does not fit what follows
         unitLine.hidden = true;
         about.hidden = true;
-        engine.prepare(body, KIND, {
-            say,
+        // in a place of its own: the business units are read first, and an answer that comes after
+        // the user went to another tab of the panel must not replace what that one shows
+        const place = shared.make('div');
+        body.replaceChildren(place);
+        engine.prepare(place, KIND, {
+            say: (...said) => {
+                if (place.isConnected) {
+                    say(...said);
+                }
+            },
             // back to where it was opened from: the Security Settings only while one is kept
             onCancel: () => {
-                if (view !== 'security') {
-                    shared.open('one');
-                } else if (PARTS[1].view()?.hasComparison()) {
+                if (view === 'security' && PARTS[1].view()?.hasComparison()) {
                     shared.open('security');
-                } else {
+                } else if (isFromSetup) {
                     close();
+                } else {
+                    shared.open('one');
                 }
             },
         });
@@ -229,4 +239,7 @@
             shared.panel().say(message, true);
         },
     });
+
+    // a link to the panel is followed only from here on, when all its tabs have their scripts
+    globalThis.sfmcUxToolsDeepLink?.panels.register('business-rules', shared.open);
 })();

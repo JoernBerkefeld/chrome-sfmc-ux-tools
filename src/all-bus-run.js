@@ -193,6 +193,8 @@
      * @param {string} mid the MID of the business unit
      */
     function switchTo(kind, mid) {
+        // the pages of the run open no panel: the address names none from here on
+        globalThis.sfmcUxToolsDeepLink?.panels.hide();
         const home = location.origin + SHELL_PATH;
         const address = `${location.origin}${SWITCH_PATH}?m=${mid}&h=${encodeURIComponent(home)}`;
         const client = clients.get(kind);

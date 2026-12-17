@@ -173,7 +173,7 @@
             }
 
             cell.textContent = written;
-            cell.title = `SFMC UX Tools: wrote this date the way your Marketing Cloud user is set up. Marketing Cloud wrote: ${own}`;
+            cell.title = zones.hoverOf(own);
         }
     }
 

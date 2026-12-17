@@ -406,6 +406,15 @@ test('Download CSV saves the rules the filter lets through: state per business u
     assert.match(plain, /^"ExampleOff","Off","Off",".*","–"$/u);
 });
 
+test('without the scripts of the comparisons there are no tabs, and a link to one shows this business unit', async () => {
+    const tab = page(rules);
+    tab.window.sfmcUxToolsBusinessRules.open('all');
+    await tick();
+    await tick();
+    assert.equal(tab.panel().querySelector('.sfmc-ux-tools-rules-views').hidden, true);
+    assert.ok(tab.rows().length > 0);
+});
+
 test('the filter and the search narrow the list', async () => {
     const tab = page(rules);
     await tab.open();

@@ -1,5 +1,69 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Automation Studio: see and change who gets an email about a run,** for many automations at once.
+    - **See who gets an email:** a small symbol in front of each automation. Its left half is red with an exclamation mark when somebody gets an email about errors and skipped runs. Its right half is blue with a tick when somebody gets one about completed runs. A grey half means nobody does.
+    - **Point at the symbol** to read the addresses and notes.
+    - **Select automations** with the checkbox in front of each one, or all that the list shows with **Select all**. When the list changes, for example after a search, the selection is cleared.
+    - **Edit notifications** of all selected automations at once. For each of the two emails you choose: leave the addresses as they are, add some, remove some, or replace all. You can also write a new note.
+    - **Paste many addresses at once,** separated by commas, semicolons or new lines. What is not an email address is marked.
+    - **See it before it is saved:** the window lists for each automation what it has now and what it will have. Nothing is saved before you confirm.
+    - **Each automation is checked twice:** it is read again right before it is changed, and after. If somebody else changed its notifications meanwhile, it is skipped.
+    - **It stops when something is unclear:** if an automation did not get what it should, the rest is left alone. **Stop after this automation** stops it yourself.
+    - **Undo** gives the automations their earlier notifications back, as long as the window is open.
+    - **Marketing Cloud's own automations,** such as those for Einstein, are never changed.
+    - **Only the open business unit:** the window shows its name. If you switch to another one meanwhile, nothing is changed.
+- **Journey Builder: the emails that failed, and why.**
+    - **A button Failed sends** on every version of a journey that was started.
+    - **It lists the contacts whose email failed:** contact key, email activity, time, and the reason in plain words.
+    - **Choose** the last 24 hours, 7 days or 30 days, and one email activity or all. Marketing Cloud keeps this history for 30 days.
+    - **Save the list as a CSV file** for Excel or any other spreadsheet.
+    - **It says when something is missing:** if not everything could be read, it says how many of how many, and never claims that nothing failed.
+    - **Not in the list:** contacts that Marketing Cloud skipped, for example because they are unsubscribed. Journey Builder does not count them as failed, and the window says so.
+    - **Read only:** nothing is changed, and nothing leaves Marketing Cloud except the file you save.
+- **Setup: add and remove several users of a role or a business unit.**
+    - **Who has a role:** in **Setup → Roles**, **View Assignments** is now called **Manage Assignments**. There you can tick people and remove them together, or pick several people and add them in one go.
+    - **Who is in a business unit:** in **Setup → Business Units**, **View Users** is now called **Manage Users**, with the same buttons.
+    - **No waiting:** you can tick people right away. Who they are is found out in the background.
+    - **You see who is who:** the username appears behind each name, and disabled users are grey.
+    - **People whose default business unit it is:** you choose a new default business unit once for all of them when you remove them.
+    - **Everywhere or in one business unit:** when you add a role, you choose where it counts. Removing takes away only the entry you ticked. If somebody still has the role in a business unit afterwards, it says so.
+    - **Nothing is saved without your OK:** a window lists every change first. Then the people are saved one after another, each one is checked, and you see the result.
+    - **It never removes** your own access or the last administrator of an administrator role, and nobody is left without a default business unit.
+    - **It stops** when anything else about a person changed, when you click **Stop after this user**, or when you close the window.
+    - **It refuses when it is not certain,** and the window says who is not changed and why, for example when two users have the same name and it cannot tell which of them holds a role.
+    - **Integrations are marked:** the users of installed packages have a label, and **Select all** leaves them out.
+    - **Copy link** gives a link that opens this role or business unit, for coworkers who have the extension too.
+    - The new names of the two buttons show only when Marketing Cloud is set to English.
+- **Links to the extension's own windows.**
+    - **A button Copy link** in **Transactional Messages**, **Business Rules & Settings**, the **Automation calendar** and the **Audit Trail**.
+    - **The link opens the same window** on the same tab or view, in the same business unit. It works for coworkers who have the extension too.
+    - **Another business unit?** You are asked first. Then Marketing Cloud switches, and the window opens.
+    - **Nothing starts by itself:** a link to a comparison of all business units shows the start page of it, not a run.
+    - **Reload keeps it open.** Closing the window takes it out of the address.
+
+### Changed
+
+- **Business Rules & Settings always shows its three tabs.** Before the first comparison, **Business rules of all business units** and **Settings of all business units** explain what the comparison does and offer the **Start** button. Nothing starts by itself.
+
+### Fixed
+
+- **Dates and times follow your Marketing Cloud user.**
+    - **Wrong times are corrected:**
+        - **Contact Builder:** the list of data extensions and the properties of one are an hour off for dates in the other half of the year (summer time or winter time).
+        - **Email Studio, Recent Items:** Marketing Cloud shows US Central time. You now see your own.
+        - **Journey Builder, list of journeys:** **Last Modified** follows the time zone of your computer. It now follows your Marketing Cloud user.
+        - **Automation Studio, Activities:** created and modified follow the time zone of your computer and are always written the American way. Both now follow your Marketing Cloud user.
+    - **Right times are written your way:** Automation Studio's **History**, the dates on an automation's own page, **Modified** in CloudPages and **Last Updated** in MobileConnect.
+    - **Point at a date** to read what Marketing Cloud wrote.
+    - **No guessing:** if the extension is not sure which moment a date stands for, it leaves the date alone.
+    - **Your data is never touched:** dates inside the records of a data extension stay as they are.
+    - **After you change the time zone of your user,** reload Marketing Cloud.
+- **The parent business unit shows its Login IP Allowlist:** in **Settings of all business units**, the parent's column said **Uses the enterprise list** when its setting was **Defined at Enterprise level**. But the parent's list is the enterprise list, so its entries are now always listed there.
+
 ## [4.0.0] - 2026-12-16
 
 ### Added

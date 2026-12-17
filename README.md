@@ -378,7 +378,7 @@ Marketing Cloud shows many dates in another time zone than yours, or always the 
 
 Journey Builder's history mixes the steps of all contacts, and shows the reason of a failed email only one at a time.
 
-- **A button Failed sends** on every version of a journey that was started.
+- **A button Failed sends** on every version of a journey that was started. In a narrow window, it is next to the name of the journey.
 - **It lists the contacts whose email failed:** contact key, email activity, time, and the reason in plain words.
 - **Choose** the last 24 hours, 7 days or 30 days, and one email activity or all. Marketing Cloud keeps this history for 30 days.
 - **Save the list as a CSV file** for Excel or any other spreadsheet.

@@ -27,7 +27,8 @@
     const ASK_EVENT = 'sfmc-ux-tools:journey:history-ask';
     const ANSWER_EVENT = 'sfmc-ux-tools:journey:history-answer';
     // what the button is put next to: Journey Builder's button "Health", or else the name of the
-    // journey on its canvas
+    // journey on its canvas. Seen live: a narrow window hides the toolbar with "Health" and offers
+    // a menu with the same entries instead
     const CLICKABLE = 'button, a, [role="button"]';
     const HEALTH = 'Health';
     const JOURNEY_NAME = '.name-editor';
@@ -406,9 +407,9 @@
     }
 
     /**
-     * Journey Builder's button "Health", if the page shows it.
+     * Journey Builder's button "Health" in the toolbar, which comes before the menu on the page.
      *
-     * @returns {Element|undefined} the button
+     * @returns {Element|undefined} the button; also when a narrow window hides it
      */
     const healthButton = () =>
         [...document.querySelectorAll(CLICKABLE)].find((item) =>
@@ -416,6 +417,10 @@
                 (text) => text?.trim() === HEALTH,
             ),
         );
+
+    // tells when the window gets too narrow for the toolbar, or wide enough again
+    const toolbar = new ResizeObserver(() => keepButton());
+    let watched;
 
     /**
      * Keeps the button "Failed sends" on the page of a journey version that was started, and on no
@@ -429,7 +434,13 @@
             added?.remove();
             return;
         }
-        const place = healthButton() ?? document.querySelector(JOURNEY_NAME);
+        const health = healthButton();
+        if (health && health !== watched) {
+            watched = health;
+            toolbar.disconnect();
+            toolbar.observe(health);
+        }
+        const place = health?.checkVisibility() ? health : document.querySelector(JOURNEY_NAME);
         if (!place) {
             added?.remove();
             return;

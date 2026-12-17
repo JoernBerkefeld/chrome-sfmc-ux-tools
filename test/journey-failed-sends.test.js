@@ -77,6 +77,14 @@ function page({ rows = [], answer = () => {} } = {}) {
             this.removeAttribute('open');
             this.dispatchEvent(new Event('close'));
         };
+        // jsdom draws nothing: what is hidden says so itself
+        Element.prototype.checkVisibility = function () { return !this.closest('[hidden]'); };
+        globalThis.watching = new Map();
+        globalThis.ResizeObserver = class {
+            constructor(tell) { this.tell = tell; }
+            observe(element) { watching.set(element, this.tell); }
+            disconnect() { watching.clear(); }
+        };
     `);
     window.chrome = { runtime: { getURL: (path) => `chrome-extension://id/${path}` } };
     const headers = [];
@@ -196,6 +204,17 @@ test('the button comes for a journey version that was started, and goes for any 
     tab.document.querySelector('#tools').innerHTML = '<button>Health</button>';
     await tick();
     assert.equal(tab.part('button').previousElementSibling.textContent, 'Health');
+    assert.equal(tab.document.querySelectorAll('.sfmc-ux-tools-failed-sends-button').length, 1);
+    // a narrow window hides the toolbar and has a menu with another "Health"
+    const tools = tab.document.querySelector('#tools');
+    const health = tools.querySelector('button');
+    tools.insertAdjacentHTML('afterend', '<ul><li><a>Health</a></li></ul>');
+    tools.hidden = true;
+    tab.window.watching.get(health)();
+    assert.ok(tab.part('button').previousElementSibling.matches('.name-editor'));
+    tools.hidden = false;
+    tab.window.watching.get(health)();
+    assert.equal(tab.part('button').previousElementSibling, health);
     assert.equal(tab.document.querySelectorAll('.sfmc-ux-tools-failed-sends-button').length, 1);
     // another version, and the list of journeys
     for (const hash of [`#${ID}/3`, '#journeys', '']) {

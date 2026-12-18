@@ -455,7 +455,10 @@ test('each panel has a button with a hover that copies the link to what it shows
         const tab = page(`?hash=made-up&${FIELD}500.${name}.${view}${AUTOMATION}`);
         await tab.run();
         const button = tab.copy(name);
-        assert.equal(button.textContent, 'Copy link');
+        // the sign for sharing instead of words, named for a screen reader
+        assert.equal(button.textContent, '');
+        assert.equal(button.querySelectorAll(':scope svg circle').length, 3);
+        assert.equal(button.getAttribute('aria-label'), 'Copy link');
         assert.match(button.title, /^SFMC UX Tools: copies a link/);
         button.click();
         await settle();
@@ -463,7 +466,7 @@ test('each panel has a button with a hover that copies the link to what it shows
         assert.deepEqual(tab.copied, [`${ORIGIN}/cloud/?${FIELD}500.${name}.${view}${AUTOMATION}`]);
         assert.equal(button.textContent, 'Link copied');
         button.dispatchEvent(new tab.window.Event('pointerleave'));
-        assert.equal(button.textContent, 'Copy link');
+        assert.equal(button.textContent, '');
         tab.state.isClipboardShut = true;
         button.click();
         await settle();

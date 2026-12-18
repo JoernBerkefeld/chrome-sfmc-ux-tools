@@ -55,7 +55,7 @@
     - **"Business unit cannot be deleted because it has one or more users":** this error now names the business unit, says how many users it has, and links to **Manage Users**. Remove them there, then delete it again.
     - This works in every language of Marketing Cloud; the added texts themselves are in English.
 - **Links to the extension's own windows.**
-    - **A button Copy link** in **Transactional Messages**, **Business Rules & Settings**, the **Automation calendar** and the **Audit Trail**.
+    - **A button with the share sign** (three joined dots) that copies a link, in **Transactional Messages**, **Business Rules & Settings**, the **Automation calendar** and the **Audit Trail**.
     - **The link opens the same window** on the same tab or view, in the same business unit. It works for coworkers who have the extension too.
     - **Another business unit?** You are asked first. Then Marketing Cloud switches, and the window opens.
     - **Nothing starts by itself:** a link to a comparison of all business units shows the start page of it, not a run.

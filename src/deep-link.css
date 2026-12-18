@@ -50,16 +50,28 @@
     margin-left: 8px;
     padding: 4px 12px;
 }
-/* the button "Copy link" in the head of each of the extension's panels */
+/* the button that copies a link, in the head of each of the extension's panels: the sign for
+   sharing, and after a click what came of it */
 .sfmc-ux-tools-deep-link-copy {
+    align-items: center;
     background: #fff;
     border: 1px solid #c9c9c9;
     border-radius: 4px;
     color: #181818;
     cursor: pointer;
+    display: inline-flex;
     font: inherit;
+    gap: 6px;
     margin-right: 8px;
-    padding: 2px 12px;
+    padding: 4px 8px;
+}
+.sfmc-ux-tools-deep-link-copy-icon {
+    flex: none;
+    height: 16px;
+    width: 16px;
+}
+.sfmc-ux-tools-deep-link-copy-said:empty {
+    display: none;
 }
 .sfmc-ux-tools-deep-link-buttons button:first-child:not(:only-child) {
     background: #0176d3;

@@ -61,7 +61,7 @@
  * The extension's own panels on this page (Transactional Messages, Business Rules & Settings,
  * the Automation calendar and the Audit Trail) have links too, in the query of the address:
  * ?ux-tools-panel=<mid>.<panel>.<tab or view>. The scripts of the panels say here what they show
- * and when they are closed, and get their button "Copy link" from here. Such a link opens the
+ * and when they are closed, and get their button with the sign for sharing ("Copy link") from here. Such a link opens the
  * panel over whatever app the address names, and a link into an app may stand in the same
  * address: both belong to one business unit, so at most one dialog asks about the two. Seen
  * live: Marketing Cloud drops a field of its query that it does not know when it is loaded. So
@@ -202,6 +202,13 @@
     // the app that an address names, without what follows it
     const APP_NAME = /^#app\/(?:[A-Za-z\d-]|%20)+/;
     const COPY = 'Copy link';
+    const SVG = 'http://www.w3.org/2000/svg';
+    // where the three dots of the sign for sharing sit in its drawing
+    const SHARE_DOTS = [
+        [12, 3],
+        [4, 8],
+        [12, 13],
+    ];
 
     /**
      * Writes a link to a panel as the address holds it.
@@ -1348,17 +1355,48 @@
     }
 
     /**
+     * Draws the usual sign for sharing: three dots, one joined to the two others.
+     *
+     * @returns {SVGSVGElement} the drawing, in the colour of the text around it
+     */
+    function shareIcon() {
+        const svg = document.createElementNS(SVG, 'svg');
+        svg.setAttribute('class', `${NAME}-copy-icon`);
+        svg.setAttribute('viewBox', '0 0 16 16');
+        svg.setAttribute('aria-hidden', 'true');
+        const lines = document.createElementNS(SVG, 'path');
+        lines.setAttribute('d', 'M12 3 4 8l8 5');
+        lines.setAttribute('fill', 'none');
+        lines.setAttribute('stroke', 'currentColor');
+        lines.setAttribute('stroke-width', '1.5');
+        svg.append(lines);
+        for (const [x, y] of SHARE_DOTS) {
+            const dot = document.createElementNS(SVG, 'circle');
+            dot.setAttribute('cx', x);
+            dot.setAttribute('cy', y);
+            dot.setAttribute('r', '2.25');
+            dot.setAttribute('fill', 'currentColor');
+            svg.append(dot);
+        }
+        return svg;
+    }
+
+    /**
      * Makes the button of a panel that copies the link to what the panel shows. The address may
      * name an app and what is open in it: that goes along.
      *
      * @returns {HTMLButtonElement} the button
      */
     function copyButton() {
-        const button = make('button', 'copy', COPY);
+        const button = make('button', 'copy');
         button.type = 'button';
         button.title = `${MADE_BY}: copies a link that opens this panel on what it shows now, in this business unit. Whoever opens it needs ${MADE_BY} and access to the business unit.`;
-        // read out by a screen reader when it changes: whether it was copied
-        button.setAttribute('aria-live', 'polite');
+        button.setAttribute('aria-label', COPY);
+        button.append(shareIcon());
+        // what came of a click, next to the icon; read out by a screen reader when it changes
+        const said = make('span', 'copy-said');
+        said.setAttribute('aria-live', 'polite');
+        button.append(said);
         button.addEventListener('click', async () => {
             const panel = openedPanel;
             await panel?.reading;
@@ -1368,21 +1406,21 @@
                 await panel.reading;
             }
             if (!panel?.mid) {
-                button.textContent = 'No link: the business unit could not be read';
+                said.textContent = 'No link: the business unit could not be read';
                 return;
             }
             try {
                 await navigator.clipboard.writeText(
                     location.origin + SHELL_PATH + withPanel('', panel) + location.hash,
                 );
-                button.textContent = 'Link copied';
+                said.textContent = 'Link copied';
             } catch {
-                button.textContent = 'Not copied: copy the address of this page';
+                said.textContent = 'Not copied: copy the address of this page';
             }
         });
         for (const type of ['pointerleave', 'blur']) {
             button.addEventListener(type, () => {
-                button.textContent = COPY;
+                said.textContent = '';
             });
         }
         return button;

@@ -1169,9 +1169,9 @@ The address of Content Builder is always the same, whatever you open in it. So y
 
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
 
-![The header of the panel Transactional Messages on its Push tab: next to SFMC UX Tools the button now reads Link copied, beside the close button](images/copy-link.png)
+![The header of the panel Transactional Messages on its Push tab: next to SFMC UX Tools the share button now reads Link copied, beside the close button](images/copy-link.png)
 
-- **A button Copy link** in **Transactional Messages**, **Business Rules & Settings**, the **Automation calendar** and the **Audit Trail**.
+- **A button with the share sign** (three joined dots) that copies a link, in **Transactional Messages**, **Business Rules & Settings**, the **Automation calendar** and the **Audit Trail**.
 - **The link opens the same window** on the same tab or view, in the same business unit. It works for coworkers who have the extension too.
 - **Another business unit?** You are asked first. Then Marketing Cloud switches, and the window opens.
 - **Nothing starts by itself:** a link to a comparison of all business units shows the start page of it, not a run.

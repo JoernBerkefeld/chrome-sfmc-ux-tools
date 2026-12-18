@@ -49,6 +49,11 @@
     - **It refuses when it is not certain,** and the window says who is not changed and why, for example when two users have the same name and it cannot tell which of them holds a role.
     - **Integrations are marked:** the users of installed packages have a label, and **Select all** leaves them out.
     - The new names of the two buttons show only when Marketing Cloud is set to English.
+- **Help when you delete roles and business units in Setup.**
+    - **Deleting a role:** the question "1 item(s) are selected" now lists the roles you ticked and says how many users and business units still have each one, with a link to **Manage Assignments**. Marketing Cloud deletes a role without asking again, even while someone still has it.
+    - **Deleting a business unit:** the question lists the business units you ticked and says which still have users.
+    - **"Business unit cannot be deleted because it has one or more users":** this error now names the business unit, says how many users it has, and links to **Manage Users**. Remove them there, then delete it again.
+    - The numbers of users and the links show only when Marketing Cloud is set to English.
 - **Links to the extension's own windows.**
     - **A button Copy link** in **Transactional Messages**, **Business Rules & Settings**, the **Automation calendar** and the **Audit Trail**.
     - **The link opens the same window** on the same tab or view, in the same business unit. It works for coworkers who have the extension too.

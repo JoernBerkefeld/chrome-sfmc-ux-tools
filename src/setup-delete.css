@@ -1,0 +1,41 @@
+/*
+ * SFMC UX Tools — what is added to the delete question and to the error bar on the lists of roles
+ * and of business units in Setup. Every rule starts with a class of the script, so that nothing
+ * of Marketing Cloud itself is restyled.
+ */
+.sfmc-ux-tools-setup-delete-box {
+    border-top: 1px solid #c9c9c9;
+    margin-top: 12px;
+    padding-top: 10px;
+}
+.sfmc-ux-tools-setup-delete-title,
+.sfmc-ux-tools-setup-delete-why {
+    margin: 0;
+}
+.sfmc-ux-tools-setup-delete-why {
+    color: #5c5c5c;
+    margin-top: 8px;
+}
+.sfmc-ux-tools-setup-delete-list {
+    margin: 6px 0 0;
+    max-height: 40vh;
+    overflow-y: auto;
+    padding-left: 20px;
+}
+.sfmc-ux-tools-setup-delete-item {
+    margin: 2px 0;
+}
+.sfmc-ux-tools-setup-delete-icon {
+    vertical-align: text-bottom;
+}
+.sfmc-ux-tools-setup-delete-box .sfmc-ux-tools-setup-delete-link {
+    color: #0176d3;
+}
+.sfmc-ux-tools-setup-delete-hint {
+    font-weight: normal;
+}
+.sfmc-ux-tools-setup-delete-hint .sfmc-ux-tools-setup-delete-link {
+    color: inherit;
+    font-weight: bold;
+    text-decoration: underline;
+}

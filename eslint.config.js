@@ -148,6 +148,7 @@ export default [
             'src/mobile-delete.js',
             'src/automation-list.js',
             'src/manage-users.js',
+            'src/setup-delete.js',
             'src/security-settings.js',
             'src/deep-link-shell.js',
             'src/deep-link-content-builder.js',

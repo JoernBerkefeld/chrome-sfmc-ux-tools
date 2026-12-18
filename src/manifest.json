@@ -85,6 +85,16 @@
         },
         {
             "matches": [
+                "https://*.exacttarget.com/Content/Administration/Roles/RoleListing.aspx*",
+                "https://*.exacttarget.com/Content/Administration/BusinessUnits/BusinessUnitsListing.aspx*"
+            ],
+            "js": ["manage-users-rule.js", "setup-delete-rule.js", "setup-delete.js"],
+            "css": ["setup-delete.css"],
+            "all_frames": true,
+            "run_at": "document_idle"
+        },
+        {
+            "matches": [
                 "https://*.exacttarget.com/Content/Administration/Users/UserListing.aspx*",
                 "https://*.exacttarget.com/Content/Administration/Users/UserBusinessUnits.aspx*"
             ],

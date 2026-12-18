@@ -657,7 +657,10 @@ Marketing Cloud lists who has a role and who is in a business unit, but to chang
 - **It refuses when it is not certain,** and the window says who is not changed and why, for example when two users have the same name and it cannot tell which of them holds a role.
 - **Users in a business unit you have no access to:** the extension does not change which business units they are in, because Marketing Cloud does not let you see everything there. The window says so.
 - **Integrations are marked:** the users of installed packages have a label, and **Select all** leaves them out.
-- The new names of the two buttons show only when Marketing Cloud is set to English.
+- **Deleting a role:** Marketing Cloud only asks "1 item(s) are selected". The question now lists the roles you ticked and says how many users and business units still have each one, with a link to **Manage Assignments**. Marketing Cloud deletes a role without asking again, even while someone still has it.
+- **Deleting a business unit:** the question lists the business units you ticked and says which still have users. Marketing Cloud does not delete a business unit while it has users.
+- **"Business unit cannot be deleted because it has one or more users":** this error now names the business unit, says how many users it has, and links to **Manage Users**. Remove them there, then delete it again.
+- The new names of the two buttons, and the numbers of users and the links when you delete, show only when Marketing Cloud is set to English.
 
 ### Transactional messages: SMS, push and OTT
 

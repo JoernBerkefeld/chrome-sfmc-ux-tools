@@ -114,3 +114,53 @@ body {
     color: #54698d;
     font-size: 12px;
 }
+
+/* the row above the list, with `?select` only: the search field on its left, and the bar of the
+   extension next to it */
+.repeater-header {
+    width: 940px;
+    margin-bottom: 10px;
+}
+
+.repeater-header::after {
+    display: block;
+    clear: both;
+    content: '';
+}
+
+.repeater-header-left {
+    float: left;
+}
+
+.repeater-header-left input {
+    box-sizing: border-box;
+    width: 200px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid #d8dde6;
+    border-radius: 4px;
+    font: inherit;
+    font-size: 13px;
+}
+
+/* the stand-in for the browser's tooltip, see showTitles() of automation-studio.js */
+.demo-tooltip {
+    position: fixed;
+    z-index: 10;
+    max-width: 380px;
+    padding: 4px 8px;
+    border: 1px solid #767676;
+    background: #fff;
+    box-shadow: 1px 2px 4px rgb(0 0 0 / 20%);
+    color: #181818;
+    font:
+        12px/1.45 'Segoe UI',
+        Arial,
+        sans-serif;
+    pointer-events: none;
+    white-space: pre-line;
+}
+
+.demo-tooltip[hidden] {
+    display: none;
+}

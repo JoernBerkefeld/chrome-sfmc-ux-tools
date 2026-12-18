@@ -1,0 +1,40 @@
+/* SFMC UX Tools — demo page of a running journey: the activities on its canvas */
+.demo-failed-canvas {
+    display: flex;
+    gap: 40px;
+    align-items: center;
+    height: auto;
+    padding: 48px 60px;
+}
+
+.demo-failed-step {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    width: 120px;
+    color: #181818;
+    font-size: 12px;
+    text-align: center;
+}
+
+.demo-failed-step-icon {
+    width: 44px;
+    height: 44px;
+    background: #0176d3;
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px #ffffff;
+}
+
+.demo-failed-step--entry .demo-failed-step-icon {
+    background: #2e844a;
+    border-radius: 8px;
+}
+
+.demo-failed-step--wait .demo-failed-step-icon {
+    background: #dd7a01;
+}
+
+.demo-failed-step--exit .demo-failed-step-icon {
+    background: #747474;
+}

@@ -17,6 +17,8 @@ const GUTTER = '[data-sfmc-ux-tools-automation-list="gutter"]';
 const BASE = '/AutomationStudioFuel3/fuelapi/';
 const NOTIFICATIONS = 'legacy/v1/beta/automations/notifications/';
 const LIST = 'legacy/v1/beta/automations/automation/definition/';
+const DETAIL = 'legacy/v1/beta/bulk/automations/automation/definition/';
+const DELETE = 'legacy/v1/beta/automation/Delete/';
 const ACCOUNT = 'platform-internal/v1/accounts/@current';
 const TOKEN = 'platform/v1/tokenContext';
 const UNIT = { accountId: 7, name: 'Test unit' };
@@ -311,11 +313,12 @@ const row = (id) =>
  *
  * @param {Object.<string, object[]>} account the notifications by automation, as Marketing Cloud stores them
  * @param {object} [options] what differs from an account where all goes well
- * @param {(path: string, method: string, asked: string[]) => object|undefined} [options.answer] an answer instead of the usual one: {status, body}, or {isDown: true} for none
+ * @param {(path: string, method: string, asked: string[], sent?: object) => object|undefined} [options.answer] an answer instead of the usual one: {status, body}, or {isDown: true} for none
  * @param {Object.<string, number[]>} [options.kinds] the kinds of the activities by automation
+ * @param {Object.<string, object>} [options.details] by automation what Marketing Cloud answers for it alone, with its status and schedule
  * @returns {Promise.<object>} the page and helpers
  */
-async function page(account, { answer = () => {}, kinds = {} } = {}) {
+async function page(account, { answer = () => {}, kinds = {}, details = {} } = {}) {
     const { window } = new JSDOM(
         '<!doctype html><body><div id="overview" class="repeater"><div class="repeater-header"><div class="repeater-header-left"></div></div><div class="repeater-list"><table><thead><tr><th>Name</th><th>Last Run</th></tr></thead><tbody></tbody></table></div></div></body>',
         {
@@ -350,6 +353,22 @@ async function page(account, { answer = () => {}, kinds = {} } = {}) {
             }));
             return { body: { entry, totalResults: entry.length } };
         }
+        if (path.startsWith(`${DETAIL}?action=`)) {
+            details[body.id].scheduleObject.scheduleStatus = path.endsWith('=pauseSchedule')
+                ? 'paused'
+                : 'active';
+            return { body: { id: body.id } };
+        }
+        if (path.startsWith(DETAIL)) {
+            const detail = details[decodeURIComponent(path.slice(DETAIL.length))];
+            return detail ? { body: detail } : { status: 404 };
+        }
+        if (path.startsWith(DELETE)) {
+            const gone = decodeURIComponent(path.slice(DELETE.length));
+            delete account[gone];
+            delete details[gone];
+            return {};
+        }
         const id = decodeURIComponent(path.slice(NOTIFICATIONS.length));
         if (method === 'POST') {
             account[id] = body.workers;
@@ -369,7 +388,7 @@ async function page(account, { answer = () => {}, kinds = {} } = {}) {
         if (method !== 'GET') {
             written.push({ path, sent });
         }
-        const own = answer(path, method, asked);
+        const own = answer(path, method, asked, sent);
         if (own?.isDown) {
             throw new TypeError('Failed to fetch');
         }
@@ -410,6 +429,7 @@ async function page(account, { answer = () => {}, kinds = {} } = {}) {
         window,
         document,
         account,
+        details,
         asked,
         written,
         fill,
@@ -444,6 +464,23 @@ async function page(account, { answer = () => {}, kinds = {} } = {}) {
                 }
             }
             find('edit').click();
+            await settle();
+        },
+        /**
+         * Ticks automations and clicks a button of the bar.
+         *
+         * @param {string} text what the button says
+         * @param {...string} ids the automations
+         */
+        act: async (text, ...ids) => {
+            for (const box of document.querySelectorAll(ROW_BOX)) {
+                if (ids.includes(box.value)) {
+                    box.click();
+                }
+            }
+            [...find('bar').querySelectorAll('button')]
+                .find((button) => button.textContent === text)
+                .click();
             await settle();
         },
         /**
@@ -934,6 +971,644 @@ test('a run can be stopped after the automation that is being changed', async ()
         at.text(),
         /name of 1Changed\..*name of 2Not changed, because the run was stopped\./,
     );
+});
+
+/**
+ * Builds an automation as Marketing Cloud answers it alone.
+ *
+ * @param {string} id the automation
+ * @param {string} scheduleStatus whether its schedule is active or paused
+ * @param {object} [more] what differs from an automation with a schedule
+ * @returns {object} the automation
+ */
+const scheduled = (id, scheduleStatus, more = {}) => ({
+    id,
+    name: `name of ${id}`,
+    status: scheduleStatus === 'active' ? 'Scheduled' : 'PausedSchedule',
+    automationType: 'scheduled',
+    scheduleObject: { id: `schedule of ${id}`, scheduleStatus },
+    ...more,
+});
+/**
+ * Builds an automation without a schedule as Marketing Cloud answers it alone.
+ *
+ * @param {string} id the automation
+ * @param {string} [status] its status
+ * @returns {object} the automation
+ */
+const unscheduled = (id, status = 'Ready') => ({
+    id,
+    name: `name of ${id}`,
+    status,
+    automationType: 'unscheduled',
+});
+/**
+ * Lists what was sent to change something, without what was only read.
+ *
+ * @param {object} at the page
+ * @returns {string[]} each request by its method and address
+ */
+const sent = (at) => at.asked.filter((request) => !request.startsWith('GET '));
+/**
+ * Opens the list of an account by what Marketing Cloud answers for each automation alone.
+ *
+ * @param {Object.<string, object>} details see page()
+ * @param {object} [options] see page()
+ * @returns {Promise.<object>} the page
+ */
+const listOf = (details, options) =>
+    page(Object.fromEntries(Object.keys(details).map((id) => [id, []])), { ...options, details });
+
+test('a schedule can be paused or activated only where there is one that has not ended', () => {
+    const { scheduleRefusal, isDone, scheduleRequest, scheduleState } = load();
+    for (const mode of ['pause', 'activate']) {
+        assert.equal(scheduleRefusal(scheduled('1', 'active'), mode), undefined);
+        assert.equal(scheduleRefusal(scheduled('1', 'paused'), mode), undefined);
+        for (const unread of [undefined, null, 'text', {}, { id: '1' }, { id: 1, status: 'x' }]) {
+            assert.match(scheduleRefusal(unread, mode), /details could not be read/);
+        }
+        for (const none of [
+            unscheduled('1'),
+            { ...unscheduled('1'), automationType: 'triggered' },
+            scheduled('1', 'active', { scheduleObject: undefined }),
+            scheduled('1', 'active', { scheduleObject: { scheduleStatus: 'active' } }),
+        ]) {
+            assert.equal(scheduleRefusal(none, mode), 'It has no schedule.');
+        }
+        for (const state of ['complete', 'none', null]) {
+            assert.equal(
+                scheduleRefusal(scheduled('1', state), mode),
+                'Its schedule has ended or was never set.',
+            );
+        }
+    }
+    // an automation that is ready, with a paused schedule, is like any other
+    const ready = scheduled('1', 'paused', { status: 'Ready' });
+    assert.equal(scheduleRefusal(ready, 'activate'), undefined);
+    const building = scheduled('1', 'paused', { status: 'Building' });
+    assert.equal(scheduleRefusal(building, 'activate'), 'It has no activities yet.');
+    assert.equal(scheduleRefusal(building, 'pause'), undefined);
+
+    assert.equal(isDone(scheduled('1', 'paused'), 'pause'), true);
+    assert.equal(isDone(scheduled('1', 'active'), 'pause'), false);
+    assert.equal(isDone(scheduled('1', 'active'), 'activate'), true);
+    assert.equal(isDone(scheduled('1', 'paused'), 'activate'), false);
+    // the status of the automation says nothing about its schedule
+    assert.equal(isDone(scheduled('1', 'active', { status: 'PausedSchedule' }), 'pause'), false);
+    assert.equal(isDone(unscheduled('1'), 'pause'), false);
+    assert.equal(scheduleState(scheduled('1', 'paused')), 'paused');
+    assert.equal(scheduleState(unscheduled('1')), undefined);
+    assert.deepEqual(scheduleRequest(scheduled('1', 'active')), {
+        id: '1',
+        scheduleObject: { id: 'schedule of 1' },
+    });
+});
+
+test('an automation that runs, is scheduled or waits for a file is not deleted', () => {
+    const { deleteRefusal } = load();
+    for (const idle of [
+        'Building',
+        'BuildingError',
+        'Error',
+        'InactiveTrigger',
+        'Inactive Trigger',
+        'PausedSchedule',
+        'Ready',
+        'Stopped',
+    ]) {
+        assert.equal(deleteRefusal(unscheduled('1', idle)), undefined, idle);
+    }
+    // a status that is not known is no leave to delete, with or without a schedule
+    assert.equal(
+        deleteRefusal(unscheduled('1', 'Initializing')),
+        'Its status “Initializing” is not known here, so it is left alone.',
+    );
+    assert.equal(
+        deleteRefusal(unscheduled('1', '')),
+        'Its status “” is not known here, so it is left alone.',
+    );
+    assert.equal(
+        deleteRefusal({ ...unscheduled('1', 'Awaiting File'), automationType: 'triggered' }),
+        'Its status “Awaiting File” is not known here, so it is left alone.',
+    );
+    assert.match(
+        deleteRefusal(scheduled('1', 'paused', { status: 'Odd' })),
+        /status “Odd” is not known here/,
+    );
+    assert.match(
+        deleteRefusal(scheduled('1', 'Active', { status: 'Ready' })),
+        /active: pause it first/,
+    );
+    assert.equal(deleteRefusal(scheduled('1', 'paused')), undefined);
+    assert.equal(deleteRefusal(scheduled('1', 'complete', { status: 'Ready' })), undefined);
+    assert.match(deleteRefusal(), /details could not be read/);
+    assert.match(deleteRefusal({ id: '1' }), /details could not be read/);
+    assert.equal(deleteRefusal(unscheduled('1', 'Running')), 'It is running now.');
+    assert.equal(
+        deleteRefusal(scheduled('1', 'paused', { status: 'Running' })),
+        'It is running now.',
+    );
+    for (const active of [
+        scheduled('1', 'active'),
+        scheduled('1', 'active', { status: 'Ready' }),
+        unscheduled('1', 'Scheduled'),
+        unscheduled('1', 'AwaitingTrigger'),
+        unscheduled('1', 'Awaiting Trigger'),
+    ]) {
+        assert.match(deleteRefusal(active), /active: pause it first/, active.status);
+    }
+});
+
+test('an automation is what the preview showed while its schedule, or its name, is the same', () => {
+    const { isAsShown } = load();
+    const shown = scheduled('1', 'active');
+    for (const mode of ['pause', 'activate', 'delete']) {
+        assert.equal(isAsShown(shown, scheduled('1', 'active'), mode), true);
+        assert.equal(isAsShown(shown, scheduled('2', 'active'), mode), false);
+        assert.equal(isAsShown(shown, undefined, mode), false);
+    }
+    assert.equal(isAsShown(shown, scheduled('1', 'paused'), 'pause'), false);
+    assert.equal(isAsShown(shown, unscheduled('1'), 'pause'), false);
+    assert.equal(
+        isAsShown(shown, scheduled('1', 'active', { scheduleObject: { id: 'x' } }), 'pause'),
+        false,
+    );
+    assert.equal(isAsShown(shown, scheduled('1', 'active', { name: 'other' }), 'pause'), true);
+    assert.equal(isAsShown(shown, scheduled('1', 'active', { name: 'other' }), 'delete'), false);
+    // whether it may still be deleted is another rule
+    assert.equal(isAsShown(shown, scheduled('1', 'paused'), 'delete'), true);
+});
+
+test('the bar has a button to pause, to activate and to delete, each with a hover', async () => {
+    const at = await listOf({ 1: scheduled('1', 'active') });
+    const buttons = [...at.find('bar').querySelectorAll('button')];
+    assert.deepEqual(
+        buttons.map((button) => button.textContent),
+        ['Edit notifications', 'Pause', 'Activate', 'Delete'],
+    );
+    assert.ok(buttons.every((button) => button.title.startsWith('SFMC UX Tools: ')));
+    assert.ok(buttons.every((button) => button.disabled));
+    // the one that cannot be undone is styled apart
+    assert.deepEqual(
+        buttons.map((button) => button.className.slice(NAME.length + 1)),
+        ['edit', 'act', 'act', 'delete'],
+    );
+    assert.match(buttons[3].title, /cannot be undone/);
+    at.boxes()[0].click();
+    assert.ok(buttons.every((button) => !button.disabled));
+});
+
+test('pausing shows first what it will do, then pauses and clears the selection', async () => {
+    const at = await listOf(
+        {
+            1: scheduled('1', 'active'),
+            2: scheduled('2', 'paused'),
+            3: unscheduled('3'),
+            4: scheduled('4', 'complete'),
+            5: scheduled('5', 'active'),
+            6: scheduled('6', 'active'),
+            7: scheduled('7', 'active', { status: 'Running' }),
+        },
+        {
+            kinds: { 6: [425] },
+            answer: (path) => path === `${DETAIL}5` && { status: 500 },
+        },
+    );
+    await at.act('Pause', '1', '2', '3', '4', '5', '6', '7');
+    assert.match(at.text(), /^Pause automations/);
+    assert.match(at.text(), /Business unit: Test unit \(MID 7\)/);
+    assert.match(at.text(), /Will be paused \(2\)name of 1name of 7Already paused \(1\)name of 2/);
+    assert.match(at.text(), /Cannot be paused here \(4\)/);
+    assert.match(at.text(), /name of 3It has no schedule\./);
+    assert.match(at.text(), /name of 4Its schedule has ended or was never set\./);
+    assert.match(at.text(), /name of 5Its details could not be read\./);
+    assert.match(at.text(), /name of 6Marketing Cloud created it/);
+    assert.deepEqual(sent(at), []);
+    assert.equal(at.button('Pause 2 automations').className, `${NAME}-go`);
+
+    await at.press('Pause 2 automations');
+    assert.deepEqual(at.written, [
+        {
+            path: `${DETAIL}?action=pauseSchedule`,
+            sent: { id: '1', scheduleObject: { id: 'schedule of 1' } },
+        },
+        {
+            path: `${DETAIL}?action=pauseSchedule`,
+            sent: { id: '7', scheduleObject: { id: 'schedule of 7' } },
+        },
+    ]);
+    assert.match(at.text(), /2 paused\.name of 1Paused\.name of 7Paused\.Reload the list/);
+    assert.equal(at.find('count').textContent, '0 selected');
+    assert.ok(at.boxes().every((box) => !box.checked));
+    assert.equal(at.button('Undo'), undefined);
+    await at.press('Close');
+    assert.equal(at.dialog(), null);
+});
+
+test('activating turns a paused schedule back on, but not that of an automation without activities', async () => {
+    const at = await listOf({
+        1: scheduled('1', 'paused'),
+        2: scheduled('2', 'paused', { status: 'Ready' }),
+        3: scheduled('3', 'paused', { status: 'Building' }),
+        4: scheduled('4', 'active'),
+    });
+    await at.act('Activate', '1', '2', '3', '4');
+    assert.match(
+        at.text(),
+        /Will be activated \(2\)name of 1name of 2Already active \(1\)name of 4/,
+    );
+    assert.match(at.text(), /Cannot be activated here \(1\)name of 3It has no activities yet\./);
+    await at.press('Activate 2 automations');
+    assert.deepEqual(
+        at.written.map(({ path, sent: { id } }) => [path, id]),
+        [
+            [`${DETAIL}?action=schedule`, '1'],
+            [`${DETAIL}?action=schedule`, '2'],
+        ],
+    );
+    assert.match(at.text(), /2 activated\.name of 1Activated\.name of 2Activated\./);
+    assert.equal(at.details[3].scheduleObject.scheduleStatus, 'paused');
+});
+
+test('nothing is offered where all are as wanted, or the list or the business unit cannot be read', async () => {
+    const done = await listOf({ 1: scheduled('1', 'paused') });
+    await done.act('Pause', '1');
+    assert.match(done.text(), /Already paused \(1\)/);
+    assert.deepEqual(
+        [...done.dialog().querySelectorAll('button')].map((button) => button.textContent),
+        ['Close'],
+    );
+
+    const unlisted = await listOf(
+        { 1: scheduled('1', 'active') },
+        { answer: (path) => path.startsWith(LIST) && { status: 500 } },
+    );
+    await unlisted.act('Delete', '1');
+    assert.match(
+        unlisted.text(),
+        /Cannot be deleted here \(1\).*list of automations could not be read/,
+    );
+    assert.equal(unlisted.button('Delete 1 automation'), undefined);
+
+    const nowhere = await listOf(
+        { 1: scheduled('1', 'active') },
+        { answer: (path) => [ACCOUNT, TOKEN].includes(path) && { status: 403 } },
+    );
+    await nowhere.act('Activate', '1');
+    assert.match(nowhere.text(), /could not be read which business unit/);
+    assert.equal(
+        nowhere.asked.some((request) => request.includes(DETAIL)),
+        false,
+    );
+});
+
+test('what is read back decides whether a schedule was paused, and a failure does not stop the rest', async () => {
+    const at = await listOf(
+        {
+            1: scheduled('1', 'active'),
+            2: scheduled('2', 'active'),
+            3: scheduled('3', 'active'),
+            4: scheduled('4', 'active'),
+            5: scheduled('5', 'active'),
+            6: scheduled('6', 'active'),
+        },
+        {
+            answer: (path, method, asked, body) => {
+                if (method === 'POST') {
+                    // 1: refused and left as it was; 2: answered as done and left as it was;
+                    // 3: refused and paused all the same; 5: answered as done, and ended instead
+                    if (body.id === '3') {
+                        at.details[3].scheduleObject.scheduleStatus = 'paused';
+                    } else if (body.id === '5') {
+                        at.details[5].scheduleObject.scheduleStatus = 'complete';
+                    }
+                    return {
+                        1: refused,
+                        2: { status: 200, body: { id: '2' } },
+                        3: refused,
+                        5: { status: 200 },
+                    }[body.id];
+                }
+                // 4: not readable any more once it was sent
+                return (
+                    path === `${DETAIL}4` &&
+                    asked.includes(`POST ${DETAIL}?action=pauseSchedule`) &&
+                    at.written.some(({ sent: { id } }) => id === '4') && { status: 500 }
+                );
+            },
+        },
+    );
+    await at.act('Pause', '1', '2', '3', '4', '5', '6');
+    await at.press('Pause 6 automations');
+    assert.equal(at.written.length, 6);
+    assert.match(at.text(), /2 paused, 3 failed, 1 unknown\./);
+    assert.match(at.text(), /name of 1Not paused: its schedule is still as it was\. refused/);
+    assert.match(at.text(), /name of 2Not paused: its schedule is still as it was\.name of 3/);
+    assert.match(at.text(), /name of 3Paused\./);
+    assert.match(
+        at.text(),
+        /name of 4It is not known whether it was paused\. Its details could not be read\./,
+    );
+    assert.match(at.text(), /name of 5Not paused: its schedule is “complete” now\./);
+    assert.match(at.text(), /name of 6Paused\./);
+});
+
+test('an automation whose schedule was changed after the preview is skipped', async () => {
+    const at = await listOf({
+        1: scheduled('1', 'active'),
+        2: scheduled('2', 'active'),
+        3: scheduled('3', 'active'),
+        4: scheduled('4', 'active'),
+    });
+    await at.act('Pause', '1', '2', '3', '4');
+    at.details[1].scheduleObject.scheduleStatus = 'paused';
+    at.details[2].scheduleObject.scheduleStatus = 'complete';
+    delete at.details[3];
+    await at.press('Pause 4 automations');
+    assert.match(at.text(), /1 paused, 3 skipped\./);
+    assert.match(at.text(), /name of 1Not paused, because it was changed elsewhere meanwhile\./);
+    assert.match(at.text(), /name of 2Not paused, because it was changed elsewhere meanwhile\./);
+    assert.match(at.text(), /name of 3Not paused\. Its details could not be read\./);
+    assert.deepEqual(
+        at.written.map(({ sent: { id } }) => id),
+        ['4'],
+    );
+});
+
+test('deleting refuses what runs or is active, and the list read afterwards says what is gone', async () => {
+    const at = await listOf(
+        {
+            1: unscheduled('1'),
+            2: scheduled('2', 'paused'),
+            3: unscheduled('3'),
+            4: unscheduled('4'),
+            5: unscheduled('5', 'Running'),
+            6: scheduled('6', 'active'),
+            7: unscheduled('7', 'AwaitingTrigger'),
+        },
+        {
+            // answered as deleted, and still there: once with a text, once without
+            answer: (path, method) =>
+                method === 'DELETE' &&
+                {
+                    3: { status: 200, body: { message: 'It is in use.' } },
+                    4: { status: 200 },
+                }[path.at(-1)],
+        },
+    );
+    await at.act('Delete', '1', '2', '3', '4', '5', '6', '7');
+    assert.match(at.text(), /Will be deleted \(4\)name of 1name of 2name of 3name of 4/);
+    assert.match(at.text(), /This cannot be undone here\./);
+    assert.doesNotMatch(at.text(), /activities/);
+    assert.match(at.text(), /Cannot be deleted here \(3\)name of 5It is running now\./);
+    assert.match(at.text(), /name of 6Its schedule or trigger is active: pause it first\./);
+    assert.match(at.text(), /name of 7Its schedule or trigger is active: pause it first\./);
+    assert.deepEqual(sent(at), []);
+    assert.equal(at.button('Delete 4 automations').className, `${NAME}-danger`);
+
+    const lists = () => at.asked.filter((request) => request.startsWith(`GET ${LIST}?`)).length;
+    const details = () => at.asked.filter((request) => request.startsWith(`GET ${DETAIL}`)).length;
+    assert.equal(lists(), 1);
+    assert.equal(details(), 7);
+    await at.press('Delete 4 automations');
+    assert.deepEqual(
+        sent(at),
+        [1, 2, 3, 4].map((id) => `DELETE ${DELETE}${id}`),
+    );
+    assert.deepEqual(
+        at.written.map((request) => request.sent),
+        [undefined, undefined, undefined, undefined],
+    );
+    // one read of the list for the whole run, and no automation is read after it was sent
+    assert.equal(lists(), 2);
+    assert.equal(details(), 11);
+    assert.equal(at.asked.at(-1).startsWith(`GET ${LIST}?`), true);
+    assert.match(at.text(), /2 deleted, 2 failed\./);
+    assert.match(at.text(), /name of 1Deleted\.name of 2Deleted\./);
+    assert.match(at.text(), /name of 3Not deleted: it is still there\. It is in use\.name of 4/);
+    assert.match(at.text(), /name of 4Not deleted: it is still there\.Reload the list/);
+    assert.deepEqual(Object.keys(at.account), ['3', '4', '5', '6', '7']);
+    assert.equal(at.find('count').textContent, '0 selected');
+});
+
+test('it is said when nobody knows whether an automation was deleted', async () => {
+    let isListDown = false;
+    const at = await listOf(
+        { 1: unscheduled('1'), 2: unscheduled('2') },
+        {
+            answer: (path, method) => {
+                if (method === 'DELETE') {
+                    isListDown = true;
+                    return path.endsWith('2') && { isDown: true };
+                }
+                return isListDown && path.startsWith(`${LIST}?`) && { status: 500 };
+            },
+        },
+    );
+    await at.act('Delete', '1', '2');
+    await at.press('Delete 2 automations');
+    assert.match(at.text(), /2 unknown\./);
+    assert.match(
+        at.text(),
+        /name of 1It is not known whether it was deleted\. Reload the list\.name of 2It is not known whether it was deleted\. Reload the list\.Close$/,
+    );
+});
+
+test('an automation that was renamed, started or activated after the preview is not deleted', async () => {
+    const at = await listOf({
+        1: unscheduled('1'),
+        2: unscheduled('2'),
+        3: scheduled('3', 'paused'),
+        4: unscheduled('4'),
+        5: unscheduled('5'),
+    });
+    await at.act('Delete', '1', '2', '3', '4', '5');
+    at.details[1].name = 'another one';
+    at.details[2].status = 'Running';
+    at.details[3].scheduleObject.scheduleStatus = 'active';
+    delete at.details[4];
+    await at.press('Delete 5 automations');
+    assert.deepEqual(sent(at), [`DELETE ${DELETE}5`]);
+    assert.match(at.text(), /1 deleted, 4 skipped\./);
+    assert.match(at.text(), /name of 1Not deleted, because it was changed elsewhere meanwhile\./);
+    assert.match(at.text(), /name of 2Not deleted\. It is running now\./);
+    assert.match(
+        at.text(),
+        /name of 3Not deleted\. Its schedule or trigger is active: pause it first\./,
+    );
+    assert.match(at.text(), /name of 4Not deleted\. Its details could not be read\./);
+    assert.match(at.text(), /name of 5Deleted\./);
+});
+
+test('nothing is paused, activated or deleted when the business unit changed', async () => {
+    for (const [text, confirm, said] of [
+        ['Pause', 'Pause 1 automation', 'paused'],
+        ['Activate', 'Activate 1 automation', 'activated'],
+        ['Delete', 'Delete 1 automation', 'deleted'],
+    ]) {
+        const details = () => ({ 1: scheduled('1', text === 'Pause' ? 'active' : 'paused') });
+        let unit = UNIT;
+        const at = await listOf(details(), {
+            answer: (path) => path === ACCOUNT && { body: unit },
+        });
+        await at.act(text, '1');
+        unit = { accountId: 8, name: 'Other unit' };
+        await at.press(confirm);
+        assert.ok(
+            at
+                .text()
+                .includes(
+                    `Nothing was ${said}: you are in another business unit now, Other unit (MID 8). The selected automations are from Test unit (MID 7).`,
+                ),
+            at.text(),
+        );
+        assert.deepEqual(sent(at), []);
+        assert.equal(at.find('count').textContent, '0 selected');
+        await at.press('Close');
+        assert.equal(at.dialog(), null);
+
+        // and when it cannot be read again
+        let isLost = false;
+        const lost = await listOf(details(), {
+            answer: (path) => isLost && [ACCOUNT, TOKEN].includes(path) && { status: 403 },
+        });
+        await lost.act(text, '1');
+        isLost = true;
+        await lost.press(confirm);
+        assert.ok(
+            lost
+                .text()
+                .includes(
+                    `Nothing was ${said}: it could not be read again which business unit you are in.`,
+                ),
+            lost.text(),
+        );
+        assert.deepEqual(sent(lost), []);
+    }
+});
+
+/**
+ * Clicks the button that stops a run.
+ *
+ * @param {object} at the page
+ */
+const stop = (at) => {
+    at.button('Stop after this automation').click();
+};
+
+test('a business unit that changes during a run stops it, and nothing is called deleted by the list of another one', async () => {
+    for (const [next, why] of [
+        [{ body: { accountId: 8, name: 'Other unit' } }, 'you are in another business unit now.'],
+        [{ status: 403 }, 'it could not be read again which business unit you are in.'],
+    ]) {
+        let isMoved = false;
+        const at = await listOf(
+            { 1: unscheduled('1'), 2: unscheduled('2'), 3: unscheduled('3') },
+            {
+                answer: (path, method) => {
+                    if (method === 'DELETE') {
+                        isMoved = true;
+                        return;
+                    }
+                    return isMoved && [ACCOUNT, TOKEN].includes(path) && next;
+                },
+            },
+        );
+        await at.act('Delete', '1', '2', '3');
+        const lists = () => at.asked.filter((request) => request.startsWith(`GET ${LIST}?`)).length;
+        const before = lists();
+        await at.press('Delete 3 automations');
+        assert.deepEqual(sent(at), [`DELETE ${DELETE}1`]);
+        // the list of the other business unit is not asked what is gone
+        assert.equal(lists(), before);
+        assert.match(at.text(), /2 skipped, 1 unknown\./);
+        assert.ok(
+            at
+                .text()
+                .includes(
+                    `name of 1It is not known whether it was deleted. Reload the list.name of 2Not deleted, because the run was stopped: ${why}name of 3Not deleted, because the run was stopped: ${why}`,
+                ),
+            at.text(),
+        );
+    }
+
+    let isMoved = false;
+    const pausing = await listOf(
+        { 1: scheduled('1', 'active'), 2: scheduled('2', 'active') },
+        {
+            answer: (path, method) => {
+                if (method === 'POST') {
+                    isMoved = true;
+                    return;
+                }
+                return isMoved && path === ACCOUNT && { body: { accountId: 8, name: 'Other' } };
+            },
+        },
+    );
+    await pausing.act('Pause', '1', '2');
+    await pausing.press('Pause 2 automations');
+    assert.equal(pausing.written.length, 1);
+    assert.match(
+        pausing.text(),
+        /name of 1Paused\.name of 2Not paused, because the run was stopped: you are in another business unit now\./,
+    );
+});
+
+test('an answer for another automation than the one asked for is not gone by', async () => {
+    const at = await listOf({ 1: scheduled('1', 'active'), 2: scheduled('2', 'active') });
+    at.details[1].id = 'another';
+    await at.act('Pause', '1', '2');
+    assert.match(at.text(), /Cannot be paused here \(1\)name of 1Its details could not be read\./);
+    at.details[2].id = 'another';
+    await at.press('Pause 1 automation');
+    assert.deepEqual(sent(at), []);
+    assert.match(at.text(), /name of 2Not paused\. Its details could not be read\./);
+});
+
+test('pausing and deleting can be stopped after the automation that is being changed', async () => {
+    const pausing = await listOf(
+        { 1: scheduled('1', 'active'), 2: scheduled('2', 'active') },
+        { answer: (path, method) => void (method === 'POST' && stop(pausing)) },
+    );
+    await pausing.act('Pause', '1', '2');
+    await pausing.press('Pause 2 automations');
+    assert.equal(pausing.written.length, 1);
+    assert.match(pausing.text(), /1 paused, 1 skipped\./);
+    assert.match(
+        pausing.text(),
+        /name of 1Paused\.name of 2Not paused, because the run was stopped\./,
+    );
+
+    const deleting = await listOf(
+        { 1: unscheduled('1'), 2: unscheduled('2') },
+        { answer: (path, method) => void (method === 'DELETE' && stop(deleting)) },
+    );
+    await deleting.act('Delete', '1', '2');
+    await deleting.press('Delete 2 automations');
+    assert.deepEqual(sent(deleting), [`DELETE ${DELETE}1`]);
+    assert.match(
+        deleting.text(),
+        /1 deleted, 1 skipped\..*name of 1Deleted\.name of 2Not deleted, because the run was stopped\./,
+    );
+});
+
+test('a dialog closed while automations are deleted stops the run and comes back with what came of it', async () => {
+    const at = await listOf(
+        { 1: unscheduled('1'), 2: unscheduled('2') },
+        { answer: (path, method) => void (method === 'DELETE' && at.dialog().close()) },
+    );
+    await at.act('Delete', '1', '2');
+    const pressed = at.press('Delete 2 automations');
+    assert.equal(isKeptOpen(at), true);
+    await pressed;
+    assert.deepEqual(sent(at), [`DELETE ${DELETE}1`]);
+    assert.equal(at.dialog().open, true);
+    assert.match(
+        at.text(),
+        /name of 1Deleted\.name of 2Not deleted, because the run was stopped: the dialog was closed\./,
+    );
+    await at.press('Close');
+    assert.equal(at.dialog(), null);
 });
 
 test('the manifest runs the list scripts in Automation Studio, the rules first', () => {

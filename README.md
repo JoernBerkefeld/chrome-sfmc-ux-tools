@@ -67,7 +67,7 @@ Every section below starts with the platforms it works on: [![Engagement](images
 - **Automation Studio, script activity**: its code editor gets everything Content Builder's editor gets, unless a section says otherwise.
 - **Automation Studio, SQL query activity**: theme, tidying up and [mistakes underlined](#mistakes-are-underlined) while you type. There are no suggestions or explanations for SQL.
 - **Automation Studio**: new automations and the dialogs that create an activity, for [readable keys](#readable-keys).
-- **Automation Studio**: the list of automations, for [how often each one runs and when next](#automation-studio-how-often-an-automation-runs-and-when-next), for [who gets an email about a run](#automation-studio-who-gets-an-email-about-a-run), and the button for the [calendar of all schedules](#automation-studio-a-calendar-of-all-schedules).
+- **Automation Studio**: the list of automations, for [how often each one runs and when next](#automation-studio-how-often-an-automation-runs-and-when-next), for [who gets an email about a run](#automation-studio-who-gets-an-email-about-a-run), for [pausing, activating or deleting several at once](#automation-studio-pause-activate-or-delete-several-automations), and the button for the [calendar of all schedules](#automation-studio-a-calendar-of-all-schedules).
 - **Automation Studio, Contact Builder, Email Studio, Journey Builder, CloudPages and MobileConnect**: lists and pages with dates, for [your own time zone and way of writing](#dates-and-times-in-your-own-time-zone).
 - **Contact Builder and Email Studio**: the dialogs that create a data extension, for readable keys.
 - **Email Studio**: the dialog that copies a data extension or a list, for readable keys and for [the folder of the original](#copy-a-data-extension-into-the-folder-it-came-from).
@@ -361,6 +361,8 @@ Good to know:
 
 Marketing Cloud shows many dates in another time zone than yours, or always the American way. Your own settings are under **Cloud Preferences**. The extension writes the dates accordingly.
 
+![Contact Builder's list of data extensions in a made-up folder Newsletters for a user in the time zone of Central Europe: the summer dates are an hour later than Marketing Cloud wrote them, such as 24/07/2026, 13:41, the winter dates such as 10/12/2026, 9:15 stay as they are, and the box under the mouse at 01/06/2026, 0:30 says that Marketing Cloud wrote 31/05/2026, 23:30](images/dates-corrected.png)
+
 - **Wrong times are corrected:**
     - **Contact Builder:** the list of data extensions and the properties of one are an hour off for dates in the other half of the year (summer time or winter time).
     - **Email Studio, Recent Items:** Marketing Cloud shows US Central time. You now see your own.
@@ -377,6 +379,8 @@ Marketing Cloud shows many dates in another time zone than yours, or always the 
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
 
 Journey Builder's history mixes the steps of all contacts, and shows the reason of a failed email only one at a time.
+
+![The made-up running journey Demo Welcome Series with the button Failed sends next to Health, and its window: Period Last 30 days, Email activity All email activities (11), Read again and Save as CSV, the line 11 of 11 failed email sends read, the note that skipped contacts are not listed, and a table of contact key, email activity, time and reason, such as The contact has no email address or The email address is on the suppression list Demo Suppression List](images/journey-failed-sends.png)
 
 - **A button Failed sends** on every version of a journey that was started. In a narrow window, it is next to the name of the journey.
 - **It lists the contacts whose email failed:** contact key, email activity, time, and the reason in plain words.
@@ -450,6 +454,10 @@ Automation Studio's list says when each automation ran last. How often it runs a
 
 An automation can send an email when it fails, skips a run or completes. Marketing Cloud shows who gets it only on each automation's own page, one by one.
 
+![Automation Studio's list of made-up automations with a checkbox and a symbol in front of each: red and blue halves, only red, only blue or all grey; above it Select all 14 shown, 2 selected, Edit notifications, Pause, Activate and Delete; the box under the mouse lists who gets an email about a runtime error or skipped run and about a completed run, with a note](images/automation-notifications.png)
+
+![The window Edit notifications before saving: for three made-up automations what they have now and what they will have, with oncall@example.com added to the error emails; Hourly_Sync_Demo under Already as wanted, Einstein_Scoring_Demo under Cannot be changed here because Marketing Cloud made it, and the button Change 3 automations](images/automation-notifications-preview.png)
+
 - **See who gets an email:** a small symbol in front of each automation. Its left half is red with an exclamation mark when somebody gets an email about errors and skipped runs. Its right half is blue with a tick when somebody gets one about completed runs. A grey half means nobody does.
 - **Point at the symbol** to read the addresses and notes.
 - **Select automations** with the checkbox in front of each one, or all that the list shows with **Select all**. When the list changes, for example after a search, the selection is cleared.
@@ -461,6 +469,26 @@ An automation can send an email when it fails, skips a run or completes. Marketi
 - **Undo** gives the automations their earlier notifications back, as long as the window is open.
 - **Marketing Cloud's own automations,** such as those for Einstein, are never changed.
 - **Only the open business unit:** the window shows its name. If you switch to another one meanwhile, nothing is changed.
+
+### Automation Studio: pause, activate or delete several automations
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+Marketing Cloud lets you pause, activate or delete automations only one at a time.
+
+![The window Pause before anything happens: three made-up automations will be paused, one is already paused, and three are left alone with their reason: no schedule, schedule ended, and made by Marketing Cloud; below it the button Pause 3 automations](images/automation-bulk-actions.png)
+
+- **Three buttons** next to **Edit notifications**: **Pause**, **Activate** and **Delete**. They work on the automations you ticked in the list.
+- **Pause** stops the schedules of the selected automations.
+- **Activate** turns their schedules back on, as they are set. It does not set a new schedule.
+- **Delete** deletes the selected automations. This cannot be undone.
+- **See it first:** a window lists which automations will be paused, activated or deleted, which already are as wanted, and which are left alone and why. Nothing happens before you confirm.
+- **Left alone on pause and activate:** automations without a schedule, such as those started by a file, and those whose schedule has ended.
+- **Left alone on delete:** automations that are running, and those whose schedule or trigger is active. Pause them first. An automation in a state the extension does not know is left alone too.
+- **Each automation is checked twice:** it is read again right before, and skipped if somebody changed it meanwhile. Afterwards the extension reads what Marketing Cloud holds now, and says “not known” when it cannot tell.
+- **One that fails does not stop the others.** **Stop after this automation** stops the run yourself.
+- **Marketing Cloud's own automations,** such as those for Einstein, are never touched.
+- **Only the open business unit:** if you switch to another one meanwhile, the run stops.
 
 ### Automation Studio: a calendar of all schedules
 
@@ -613,6 +641,10 @@ Under **Setup → Administration → Users → Users**:
 
 Marketing Cloud lists who has a role and who is in a business unit, but to change it you have to open each user.
 
+![Setup → Roles → Manage Assignments for the made-up role Demo Content Editor: Select all is ticked, with the buttons Remove selected (4) and Add users; each person has the username behind the name, the disabled Robin Demo is grey, Demo Sync App User carries the label installed package and is not ticked, and Jamie Test has the role only in Demo Sales](images/manage-assignments.png)
+
+![The window Change business unit users before saving: Kim Placeholder needs a new default business unit and gets Demo Sales, Sam Sample will be removed, and your own user Alex Example is not changed, with the reason; below it the button Save 2 changes](images/manage-users-preview.png)
+
 - **Who has a role:** in **Setup → Roles**, **View Assignments** is now called **Manage Assignments**. There you can tick people and remove them together, or pick several people and add them in one go.
 - **Who is in a business unit:** in **Setup → Business Units**, **View Users** is now called **Manage Users**, with the same buttons.
 - **No waiting:** you can tick people right away. The extension finds out in the background who they are. Only if you click **Remove selected** before it knows the people you ticked, its window waits for them.
@@ -625,7 +657,6 @@ Marketing Cloud lists who has a role and who is in a business unit, but to chang
 - **It refuses when it is not certain,** and the window says who is not changed and why, for example when two users have the same name and it cannot tell which of them holds a role.
 - **Users in a business unit you have no access to:** the extension does not change which business units they are in, because Marketing Cloud does not let you see everything there. The window says so.
 - **Integrations are marked:** the users of installed packages have a label, and **Select all** leaves them out.
-- **Copy link** gives a link that opens this role or business unit, for coworkers who have the extension too.
 - The new names of the two buttons show only when Marketing Cloud is set to English.
 
 ### Transactional messages: SMS, push and OTT
@@ -1133,6 +1164,8 @@ The address of Content Builder is always the same, whatever you open in it. So y
 ### Links to the extension's own windows
 
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+![The header of the panel Transactional Messages on its Push tab: next to SFMC UX Tools the button now reads Link copied, beside the close button](images/copy-link.png)
 
 - **A button Copy link** in **Transactional Messages**, **Business Rules & Settings**, the **Automation calendar** and the **Audit Trail**.
 - **The link opens the same window** on the same tab or view, in the same business unit. It works for coworkers who have the extension too.

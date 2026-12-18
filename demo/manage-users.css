@@ -1,0 +1,61 @@
+/*
+ * SFMC UX Tools — layout of the demo pages of "Manage Assignments" and "Manage Users"
+ * (manage-users.html, manage-users-setup.html), on top of setup-list.css: Setup fills Marketing
+ * Cloud's page as its frame, and the classic pages of a role and of a business unit list names.
+ */
+.demo-shell {
+    margin: 0;
+    overflow: hidden;
+}
+
+.demo-setup-frame {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.demo-toolbar {
+    padding: 8px 16px;
+    border-bottom: 1px solid #dddbda;
+    background: #fafaf9;
+}
+
+.demo-toolbar button {
+    padding: 4px 12px;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    background: #fff;
+    color: #0b5cab;
+    font: inherit;
+    cursor: pointer;
+}
+
+.demo-setup tbody tr {
+    cursor: pointer;
+}
+
+.demo-setup tbody tr.demo-selected td {
+    background: #eef4ff;
+}
+
+.demo-names h2 {
+    margin: 0;
+    padding: 12px 16px 4px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.demo-names ul {
+    margin: 0;
+    padding: 0 16px 8px 36px;
+}
+
+.demo-names li {
+    padding: 2px 0;
+}
+
+.demo-setup.demo-names {
+    width: 640px;
+}

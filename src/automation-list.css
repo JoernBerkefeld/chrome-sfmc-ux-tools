@@ -34,6 +34,9 @@
     color: #5c5c5c;
 }
 .sfmc-ux-tools-automation-list-edit,
+.sfmc-ux-tools-automation-list-act,
+.sfmc-ux-tools-automation-list-delete,
+.sfmc-ux-tools-automation-list-danger,
 .sfmc-ux-tools-automation-list-go,
 .sfmc-ux-tools-automation-list-cancel {
     background: #fff;
@@ -44,7 +47,16 @@
     font: inherit;
     padding: 3px 12px;
 }
-.sfmc-ux-tools-automation-list-edit:disabled {
+/* deleting cannot be undone: its button is red, and apart from the others */
+.sfmc-ux-tools-automation-list-delete {
+    border-color: #ba0517;
+    color: #ba0517;
+    margin-left: 12px;
+}
+.sfmc-ux-tools-automation-list-edit:disabled,
+.sfmc-ux-tools-automation-list-act:disabled,
+.sfmc-ux-tools-automation-list-delete:disabled {
+    border-color: #c9c9c9;
     color: #757575;
     cursor: default;
 }
@@ -299,5 +311,10 @@ textarea.sfmc-ux-tools-automation-list-note {
 .sfmc-ux-tools-automation-list-go {
     background: #0b5cab;
     border-color: #0b5cab;
+    color: #fff;
+}
+.sfmc-ux-tools-automation-list-danger {
+    background: #ba0517;
+    border-color: #ba0517;
     color: #fff;
 }

@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+    SFMC UX Tools: demo page of the Marketing Cloud page around Setup, for "Manage Assignments" of a
+    role and "Manage Users" of a business unit. The capture script opens it under a made-up address
+    of Marketing Cloud's page (https://mc.demo.exacttarget.com/demo/manage-users.html), where
+    manage-users-shell.js tells Setup's pages who is signed in and what the roles are called. Setup's
+    classic pages are the frame, manage-users-setup.html, served under their real paths on the
+    made-up members host of the same stack. `?page=roles|units|role|unit` picks the page the frame
+    opens with: the list of roles (the default), the list of business units, or the page of the
+    role "Demo Content Editor" or of the business unit "Demo Marketing". All content is made up.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>SFMC UX Tools: Manage Assignments and Manage Users demo (made-up content)</title>
+        <link rel="icon" href="data:," />
+        <link rel="stylesheet" href="manage-users.css" />
+        <script src="manage-users.js"></script>
+        <script src="../dist/extension/manage-users-shell.js"></script>
+    </head>
+    <body class="demo-shell">
+        <iframe class="demo-setup-frame" title="Setup"></iframe>
+    </body>
+</html>

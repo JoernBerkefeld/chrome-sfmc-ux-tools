@@ -40,8 +40,37 @@ const MC_ORIGIN = 'https://mc.demo.exacttarget.com';
 // Automation Studio is a frame of that page under this address of the same stack; the demo page
 // of its list is opened there, answered the same way
 const AUTOMATION_STUDIO = 'https://mc.demo.marketingcloudapps.com/AutomationStudioFuel3';
+// Contact Builder is a frame of that page under this address of the same stack; the demo page of
+// its list of data extensions is opened there, answered the same way
+const CONTACT_BUILDER = 'https://mc.demo.marketingcloudapps.com/contactsmeta';
+// Journey Builder is a frame of that page under a host of its own on the same stack; the demo page
+// of a running journey is opened there, answered the same way
+const JOURNEY_BUILDER = 'https://jbinteractions.s99.marketingcloudapps.com';
 // the address of Email Studio's page, where the demo page of an open data extension is served
 const EMAIL_STUDIO = 'C12/Default.aspx';
+// Setup's classic pages are a frame of Marketing Cloud's page under the members host of the same
+// stack; the demo page of "Manage Assignments" and "Manage Users" is served at each of their paths
+const MEMBERS_ORIGIN = 'https://members.demo.exacttarget.com';
+const MANAGE_USERS_PAGES = new Set(
+    [
+        'Roles/RoleListing.aspx',
+        'Roles/RoleAssignment.aspx',
+        'BusinessUnits/BusinessUnitsListing.aspx',
+        'BusinessUnits/BusinessUnitUsers.aspx',
+        'Users/UserListing.aspx',
+        'Users/UserBusinessUnits.aspx',
+    ].map((page) => `Content/Administration/${page}`),
+);
+// the links to the extension's panels (deep-link-shell.js) are taken at the path of Marketing
+// Cloud's own page only: there the demo page of the panel that a link names is served, the one of
+// Transactional Messages without a link, and the rest of that path is demo/
+const CLOUD = 'cloud/';
+const CLOUD_PAGES = {
+    'transactional-messages': 'panel.html',
+    'audit-trail': 'audit-trail.html',
+    'business-rules': 'business-rules.html',
+    'automation-calendar': 'automation-studio.html',
+};
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
@@ -92,10 +121,17 @@ const pause = (time) =>
  */
 async function serve() {
     const server = createServer(async (request, response) => {
-        const { pathname } = new URL(request.url, 'http://localhost');
-        const asked = path.posix.normalize(decodeURIComponent(pathname)).replace(/^\/+/, '');
+        const { pathname, searchParams } = new URL(request.url, 'http://localhost');
+        let asked = path.posix.normalize(decodeURIComponent(pathname)).replace(/^\/+/, '');
+        if (asked.startsWith(CLOUD)) {
+            const linked = searchParams.get('ux-tools-panel')?.split('.', 2)[1];
+            asked = `demo/${asked.slice(CLOUD.length) || (CLOUD_PAGES[linked] ?? CLOUD_PAGES['transactional-messages'])}`;
+        }
         // the scripts of an open data extension run at Email Studio's address only
-        const relative = asked === EMAIL_STUDIO ? 'demo/data-extension.html' : asked;
+        let relative = asked === EMAIL_STUDIO ? 'demo/data-extension.html' : asked;
+        if (MANAGE_USERS_PAGES.has(relative)) {
+            relative = 'demo/manage-users-setup.html';
+        }
         if (SERVED.every((folder) => !relative.startsWith(folder))) {
             response.writeHead(404).end();
             return;
@@ -167,9 +203,14 @@ async function openPage(browser, origin, problems, scale) {
             request.continue();
             return;
         }
-        const mapped = [NEXT_ORIGIN, MC_ORIGIN, AUTOMATION_STUDIO].find((other) =>
-            url.startsWith(`${other}/`),
-        );
+        const mapped = [
+            NEXT_ORIGIN,
+            MC_ORIGIN,
+            AUTOMATION_STUDIO,
+            JOURNEY_BUILDER,
+            CONTACT_BUILDER,
+            MEMBERS_ORIGIN,
+        ].find((other) => url.startsWith(`${other}/`));
         if (mapped) {
             answerLocally(request, `${origin}${url.slice(mapped.length)}`, problems);
             return;
@@ -920,6 +961,89 @@ async function emailDetails(context) {
     await page.close();
 }
 
+// the button "Copy link" in the head of a panel (deep-link-shell.js), and the link it copies to
+// the push messages of the panel "Transactional Messages" in the demo's business unit
+const COPY_LINK = '.sfmc-ux-tools-deep-link-copy';
+const PUSH_LINK = 'ux-tools-panel=100000001.transactional-messages.push';
+
+/**
+ * The button "Copy link" of the panel "Transactional Messages", after a click on it, under the
+ * address of Marketing Cloud's own page. The link it copied opens the panel again, on its tab.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function copyLink(context) {
+    // the button writes the link to the clipboard; the check reads it back
+    await context.browser
+        .defaultBrowserContext()
+        .overridePermissions(MC_ORIGIN, ['clipboard-read', 'clipboard-sanitized-write']);
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.goto(`${MC_ORIGIN}/cloud/`);
+    await expect(page, 'the menu entry Transactional Messages', () =>
+        document.querySelector('[data-sfmc-ux-tools-transactional] a'),
+    );
+    await page.click('[data-sfmc-ux-tools-transactional] a');
+    await expect(page, 'the tabs of the panel', () =>
+        document.querySelector('dialog [role="tab"]'),
+    );
+    await page.click(`${PANEL} [role="tab"][data-kind="push"]`);
+    await expect(
+        page,
+        'the link to the push messages in the address',
+        (wanted) => {
+            const rows = [...document.querySelectorAll('dialog tbody tr')];
+            return (
+                location.search.includes(wanted) &&
+                rows.length > 0 &&
+                rows.every((row) => [...row.cells].every((cell) => cell.textContent.trim()))
+            );
+        },
+        PUSH_LINK,
+    );
+    await page.click(COPY_LINK);
+    await expect(
+        page,
+        'the button saying the link was copied',
+        (selector) => document.querySelector(selector)?.textContent === 'Link copied',
+        COPY_LINK,
+    );
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    if (copied !== `${MC_ORIGIN}/cloud/?${PUSH_LINK}`) {
+        throw new Error(`not copied: the link to the push messages, but ${copied}`);
+    }
+    await pause(200);
+    // as picture() does, but without the change of the viewport for the picture, which takes the
+    // mouse off the button and so turns it back to "Copy link"
+    await page.screenshot({
+        path: path.join(OUTPUT, 'copy-link.png'),
+        clip: await regionOf(page, [`${PANEL} > header`, `${PANEL} [role="tablist"]`]),
+        captureBeyondViewport: false,
+    });
+    say('images/copy-link.png');
+    await expect(
+        page,
+        'the button still saying the link was copied',
+        (selector) => document.querySelector(selector)?.textContent === 'Link copied',
+        COPY_LINK,
+    );
+    await page.close();
+    // the link opens the panel by itself, on the same tab, and closing it takes it out again
+    const opened = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await opened.goto(copied);
+    await expect(opened, 'the panel opened by the link, on its push messages', () =>
+        document
+            .querySelector('dialog[open] [role="tab"][data-kind="push"]')
+            ?.matches('[aria-selected="true"]'),
+    );
+    await opened.click(`${PANEL} > header button[title="Close"]`);
+    await expect(
+        opened,
+        'the address without the panel once it is closed',
+        () => !location.search.includes('ux-tools-panel'),
+    );
+    await opened.close();
+}
+
 /**
  * Opens the demo page of an open data extension in Email Studio, once the extension's box is on it.
  *
@@ -1109,6 +1233,54 @@ async function journeyName(context) {
         'journey-name.png',
         // the message opens over the details
         await regionOf(page, JOURNEY_HEADER, { margin: 0, below: 8 }),
+    );
+    await page.close();
+}
+
+// the button and the window "Failed sends" of Journey Builder
+const FAILED_SENDS_BUTTON = '.sfmc-ux-tools-failed-sends-button';
+const FAILED_SENDS = '.sfmc-ux-tools-failed-sends-panel';
+
+/**
+ * Journey Builder: the button "Failed sends" next to Health on a running journey version, and
+ * the window it opens with the failed emails of the last 30 days, their reasons and the filters.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function journeyFailedSends(context) {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.goto(
+        `${JOURNEY_BUILDER}/demo/journey-failed-sends.html#7d3a1c52-0b4e-4f6a-9c21-5e8f0a6b2d41/2`,
+    );
+    await expect(
+        page,
+        'the button Failed sends right after Health',
+        (button) =>
+            document.querySelector(button)?.previousElementSibling?.textContent === 'Health',
+        FAILED_SENDS_BUTTON,
+    );
+    await page.click(FAILED_SENDS_BUTTON);
+    await expect(
+        page,
+        'the 11 failed sends of 2 email activities, all read, with their reasons',
+        (panel) => {
+            const open = document.querySelector(`${panel}[open]`);
+            const rows = open?.querySelectorAll(':scope tbody tr') ?? [];
+            return (
+                rows.length === 11 &&
+                open.querySelector('.sfmc-ux-tools-failed-sends-note').textContent ===
+                    '11 of 11 failed email sends read. Last 30 days.' &&
+                open.querySelectorAll('select')[1].options.length === 3 &&
+                [...rows].some((row) => row.textContent.includes('suppression list'))
+            );
+        },
+        FAILED_SENDS,
+    );
+    await pause(200);
+    await picture(
+        page,
+        'journey-failed-sends.png',
+        await regionOf(page, [FAILED_SENDS_BUTTON, FAILED_SENDS]),
     );
     await page.close();
 }
@@ -1620,6 +1792,189 @@ async function users(context) {
     await page.close();
 }
 
+// what the extension adds to the pages of a role and of a business unit
+const MANAGE_USERS = '.sfmc-ux-tools-manage-users';
+const MANAGE_USERS_DIALOG = `${MANAGE_USERS}-dialog`;
+
+/**
+ * Opens the demo Marketing Cloud page with Setup in its frame, at a list, and goes on with a click
+ * on its renamed button to the page of the selected role or business unit, once every entry
+ * there shows who it is. The frame fills the page, so that its places are those of the page.
+ *
+ * @param {object} context browser, origin and problems
+ * @param {string} list roles or units
+ * @param {string} renamed the new name of the button
+ * @param {number} people how many entries there name users
+ * @returns {Promise.<{page: object, frame: object}>} the page and Setup's frame
+ */
+async function manageUsersPage(context, list, renamed, people) {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.goto(`${MC_ORIGIN}/demo/manage-users.html?page=${list}`);
+    const frame = await page.waitForFrame((one) => one.url().startsWith(MEMBERS_ORIGIN));
+    await expect(
+        frame,
+        `the button ${renamed}`,
+        (text) => document.querySelector('.ToolbarItem button')?.textContent === text,
+        renamed,
+    );
+    await Promise.all([frame.waitForNavigation(), frame.click('.ToolbarItem button')]);
+    await expect(
+        frame,
+        'the username behind every user, the disabled user grey and the installed package marked',
+        (count, prefix) =>
+            document.querySelectorAll(`${prefix}-said`).length === count &&
+            document.querySelectorAll(`${prefix}-entry${prefix}-off`).length === 1 &&
+            document.querySelectorAll(`${prefix}-said ${prefix}-badge`).length === 1,
+        people,
+        MANAGE_USERS,
+    );
+    return { page, frame };
+}
+
+/**
+ * Clicks Save in the dialog of the extension and waits until every user was saved and read back.
+ *
+ * @param {object} frame Setup's frame
+ * @param {number} count how many changes are saved
+ */
+async function manageUsersSave(frame, count) {
+    await frame.click(`${MANAGE_USERS_DIALOG} ${MANAGE_USERS}-save`);
+    await expect(
+        frame,
+        `${count} users saved and read back`,
+        (text, prefix, done) =>
+            document.querySelector(`${prefix}-progress`)?.textContent === text &&
+            document.querySelectorAll(`${prefix}-list ${prefix}-done`).length === done,
+        `${count} of ${count} saved and read back.`,
+        MANAGE_USERS,
+        count,
+    );
+}
+
+/**
+ * Setup > Roles > Manage Assignments: the page of a role with a checkbox in front of every user,
+ * the username behind each name, the disabled user grey, and the user of an installed package
+ * labelled and left out by Select all. Then the ticked users are removed, as the video shows it.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function manageAssignments(context) {
+    const { page, frame } = await manageUsersPage(context, 'roles', 'Manage Assignments', 5);
+    await frame.click(`${MANAGE_USERS}-all input`);
+    await expect(
+        frame,
+        'every user ticked except the one of the installed package',
+        (prefix) => {
+            const boxes = [...document.querySelectorAll(`li > input${prefix}-check`)];
+            return (
+                boxes.filter((box) => box.checked).length === 4 &&
+                boxes.find((box) => !box.checked)?.parentElement.textContent.includes('App User') &&
+                document.querySelector(`${prefix}-button`)?.textContent === 'Remove selected (4)'
+            );
+        },
+        MANAGE_USERS,
+    );
+    await pause(200);
+    await picture(
+        page,
+        'manage-assignments.png',
+        await regionOf(frame, [`${MANAGE_USERS}-bar > img`, '.demo-names']),
+    );
+    await frame.click(`${MANAGE_USERS}-button`);
+    await expect(
+        frame,
+        'the dialog with the 4 removals',
+        (prefix) =>
+            document.querySelector(`${prefix}-dialog ${prefix}-save`)?.textContent ===
+            'Save 4 changes',
+        MANAGE_USERS,
+    );
+    await manageUsersSave(frame, 4);
+    // the page loads again once the dialog is closed; then one user is added in one business unit
+    await Promise.all([
+        frame.waitForNavigation(),
+        frame.click(`${MANAGE_USERS_DIALOG} ${MANAGE_USERS}-cancel`),
+    ]);
+    await expect(
+        frame,
+        'the role page after the save, with the user of the installed package only',
+        (prefix) => document.querySelectorAll(`li > input${prefix}-check`).length === 1,
+        MANAGE_USERS,
+    );
+    await frame.click(`${MANAGE_USERS}-bar > ${MANAGE_USERS}-button:nth-of-type(2)`);
+    await expect(
+        frame,
+        'the users that can be added',
+        (prefix) =>
+            [...document.querySelectorAll(`${prefix}-option`)].some((option) =>
+                option.textContent.includes('Taylor Mock'),
+            ),
+        MANAGE_USERS,
+    );
+    await frame.click(`${MANAGE_USERS}-option ::-p-text(Taylor Mock)`);
+    const where = `${MANAGE_USERS}-panel select`;
+    await expect(
+        frame,
+        'where the picked user gets the role',
+        (selector) => document.querySelector(selector)?.options.length === 4,
+        where,
+    );
+    await frame.select(where, '100000002');
+    await frame.click(`${MANAGE_USERS}-panel ${MANAGE_USERS}-save`);
+    await expect(
+        frame,
+        'the dialog with the addition',
+        (prefix) =>
+            document.querySelector(`${prefix}-dialog ${prefix}-save`)?.textContent ===
+            'Save 1 change',
+        MANAGE_USERS,
+    );
+    await manageUsersSave(frame, 1);
+    await page.close();
+}
+
+/**
+ * Setup > Business Units > Manage Users: the dialog before the save, with the new default business
+ * unit chosen for the user whose default business unit this is, the other removal, and the own
+ * user, who is not removed. Then the changes are saved, as the video shows it.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function manageUsersPreview(context) {
+    const { page, frame } = await manageUsersPage(context, 'units', 'Manage Users', 7);
+    for (const name of ['Alex Example', 'Kim Placeholder', 'Sam Sample']) {
+        await frame.click(`input[aria-label="Select ${name}"]`);
+    }
+    await frame.click(`${MANAGE_USERS}-button`);
+    await expect(
+        frame,
+        'the choice of the new default business unit',
+        (prefix) => document.querySelectorAll(`${prefix}-move option`).length === 4,
+        MANAGE_USERS,
+    );
+    await frame.select(`${MANAGE_USERS}-move select`, '100000003');
+    await expect(
+        frame,
+        'the new default business unit, the other removal and the own user not changed',
+        (prefix) => {
+            const text = document.querySelector(`${prefix}-body`)?.textContent ?? '';
+            return (
+                text.includes(
+                    'New default business unit: Demo Sales (MID 100000003), which the user is added to',
+                ) &&
+                text.includes('Will be changed (1)') &&
+                text.includes('This is your own user.') &&
+                document.querySelector(`${prefix}-dialog ${prefix}-save`)?.disabled === false
+            );
+        },
+        MANAGE_USERS,
+    );
+    await pause(200);
+    await picture(page, 'manage-users-preview.png', await regionOf(frame, [MANAGE_USERS_DIALOG]));
+    await manageUsersSave(frame, 2);
+    await page.close();
+}
+
 /**
  * Content Builder: the picker of Preview and Test on a data extension, with the menu of every
  * field open next to the search box, the sendable field marked, the hint, the icon of the
@@ -1886,7 +2241,350 @@ async function automationCalendarAll(context) {
     await page.close();
 }
 
+// Automation Studio's list with the checkboxes, symbols and buttons of automation-list.js, see
+// demo/automation-studio-list.html; its cells with a name, and the dialog of the buttons
+const AUTOMATION_LIST = `${AUTOMATION_STUDIO}/demo/automation-studio-list.html?select`;
+const LIST_NAME = '.repeater-list td.overviewName';
+const LIST_DIALOG = '.sfmc-ux-tools-automation-list-dialog';
+
+/**
+ * Opens the demo list of Automation Studio with `?select`, once each of its 14 rows has its
+ * checkbox and a symbol read from the notifications, and the bar above it is there.
+ *
+ * @param {object} context browser, origin and problems
+ * @returns {Promise.<object>} the page
+ */
+async function automationListPage(context) {
+    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
+    await page.goto(AUTOMATION_LIST);
+    await expect(
+        page,
+        'a checkbox and a known symbol in each of the 14 rows, and the bar above the list',
+        (cell) =>
+            document.querySelectorAll(`${cell} input[data-sfmc-ux-tools-automation-list="row"]`)
+                .length === 14 &&
+            document.querySelectorAll(`${cell} .sfmc-ux-tools-automation-list-symbol`).length ===
+                14 &&
+            document.querySelector('.repeater-header-left + .sfmc-ux-tools-automation-list-bar'),
+        LIST_NAME,
+    );
+    return page;
+}
+
+/**
+ * Ticks the checkboxes of automations of the list with the mouse.
+ *
+ * @param {object} page the page
+ * @param {string[]} names the names of the automations
+ */
+async function tickAutomations(page, names) {
+    for (const name of names) {
+        const box = await page.evaluateHandle(
+            (cell, wanted) =>
+                [...document.querySelectorAll(cell)]
+                    .find((one) => one.querySelector('a').textContent === wanted)
+                    ?.querySelector('input[data-sfmc-ux-tools-automation-list="row"]'),
+            LIST_NAME,
+            name,
+        );
+        if (!box.asElement()) {
+            throw new Error(`not on screen: the checkbox of ${name}`);
+        }
+        await box.asElement().click();
+    }
+}
+
+/**
+ * Clicks a button by its text with the mouse.
+ *
+ * @param {object} page the page
+ * @param {string} scope where the button is
+ * @param {string} text what it says
+ */
+async function clickButton(page, scope, text) {
+    const button = await page.evaluateHandle(
+        (selector, wanted) =>
+            [...document.querySelectorAll(`${selector} button`)].find(
+                (one) => one.textContent.trim() === wanted,
+            ),
+        scope,
+        text,
+    );
+    if (!button.asElement()) {
+        throw new Error(`not on screen: the button "${text}"`);
+    }
+    await button.asElement().click();
+}
+
+/**
+ * Waits until the dialog of the list has the given headings.
+ *
+ * @param {object} page the page
+ * @param {string} feature what is waited for, for the message
+ * @param {string[]} headings the headings, in their order
+ */
+async function expectHeadings(page, feature, headings) {
+    await expect(
+        page,
+        feature,
+        (dialog, wanted) =>
+            JSON.stringify(
+                [...(document.querySelector(dialog)?.querySelectorAll('h3') ?? [])].map(
+                    (heading) => heading.textContent,
+                ),
+            ) === JSON.stringify(wanted),
+        LIST_DIALOG,
+        headings,
+    );
+}
+
+/**
+ * Waits until the dialog of the list says what came of a run.
+ *
+ * @param {object} page the page
+ * @param {string} result what it says, such as "3 changed."
+ */
+async function expectResult(page, result) {
+    await expect(
+        page,
+        `the result "${result}"`,
+        (dialog, wanted) =>
+            document.querySelector(`${dialog} .sfmc-ux-tools-automation-list-result`)
+                ?.textContent === wanted,
+        LIST_DIALOG,
+        result,
+    );
+}
+
+/**
+ * Automation Studio: the symbols of who gets an email about errors (red) and completed runs (blue)
+ * in front of each automation, the checkboxes, two of them ticked, and the bar with Select all,
+ * Edit notifications, Pause, Activate and Delete; with the mouse-over of a symbol.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function automationNotifications(context) {
+    const page = await automationListPage(context);
+    await expect(page, 'symbols with both halves, one half each, and none', () => {
+        // the lit halves of each symbol, such as "error,-"
+        const shown = new Set(
+            [...document.querySelectorAll('.sfmc-ux-tools-automation-list-symbol')].map((symbol) =>
+                ['error', 'complete']
+                    .map((half) =>
+                        symbol.querySelector(`.sfmc-ux-tools-automation-list-${half}`) ? half : '-',
+                    )
+                    .join(','),
+            ),
+        );
+        return ['error,complete', 'error,-', '-,complete', '-,-'].every((kind) => shown.has(kind));
+    });
+    await tickAutomations(page, ['Daily_Import_Demo', 'Hourly_Sync_Demo']);
+    await expect(
+        page,
+        '2 selected, and the buttons on',
+        () =>
+            document.querySelector('.sfmc-ux-tools-automation-list-count')?.textContent ===
+                '2 selected' &&
+            !document.querySelector('.sfmc-ux-tools-automation-list-edit').disabled,
+    );
+    await page.hover(`${LIST_NAME} .sfmc-ux-tools-automation-list-symbol`);
+    await expect(page, 'the mouse-over of the first symbol', () => {
+        const tip = document.querySelector('.demo-tooltip');
+        return (
+            !tip.hidden &&
+            tip.textContent.includes('Runtime Error or Skipped Run: data-team@example.com') &&
+            tip.textContent.includes('The orders are loaded.')
+        );
+    });
+    await pause(200);
+    await picture(
+        page,
+        'automation-notifications.png',
+        await regionOf(page, [
+            '.repeater-header',
+            '.repeater-list tbody tr:nth-child(6)',
+            '.demo-tooltip',
+        ]),
+    );
+    await page.close();
+}
+
+/**
+ * Automation Studio: Edit notifications for five automations, with an address added for errors:
+ * the preview of what each has now and will have, the one that has it already, and the one
+ * Marketing Cloud made for itself, which is left alone. The change and its undo then run to their
+ * end against the demo's answers.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function automationNotificationsPreview(context) {
+    const page = await automationListPage(context);
+    await tickAutomations(page, [
+        'Daily_Import_Demo',
+        'Hourly_Sync_Demo',
+        'Paused_Report_Demo',
+        'Year_End_Send_Demo',
+        'Einstein_Scoring_Demo',
+    ]);
+    await clickButton(page, '.sfmc-ux-tools-automation-list-bar', 'Edit notifications');
+    const field = `${LIST_DIALOG} fieldset[data-type="Error"]`;
+    await expect(
+        page,
+        'the form of Edit notifications',
+        (selector) => document.querySelector(selector),
+        field,
+    );
+    await page.select(`${field} select`, 'add');
+    await page.type(`${field} input`, 'oncall@example.com');
+    await page.keyboard.press('Enter');
+    await clickButton(page, LIST_DIALOG, 'Show what will change');
+    await expectHeadings(page, 'the preview of Edit notifications', [
+        'Will be changed (3)',
+        'Already as wanted (1)',
+        'Cannot be changed here (1)',
+    ]);
+    await pause(200);
+    await picture(
+        page,
+        'automation-notifications-preview.png',
+        await regionOf(page, [LIST_DIALOG], { margin: 0 }),
+    );
+    await clickButton(page, LIST_DIALOG, 'Change 3 automations');
+    await expectResult(page, '3 changed.');
+    await clickButton(page, LIST_DIALOG, 'Undo');
+    await expectResult(page, '3 changed back.');
+    await page.close();
+}
+
+/**
+ * Automation Studio: Pause for seven automations: which will be paused, which is paused already,
+ * and which are left alone and why (no schedule, a schedule that ended, made by Marketing Cloud).
+ * Pausing, and deleting two of them afterwards, then run to their end against the demo's answers.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function automationBulkPreview(context) {
+    const page = await automationListPage(context);
+    await tickAutomations(page, [
+        'Daily_Import_Demo',
+        'Hourly_Sync_Demo',
+        'Paused_Report_Demo',
+        'Manual_Upload_Demo',
+        'Big_Segment_Demo',
+        'Autumn_Sale_Send_Demo',
+        'Einstein_Scoring_Demo',
+    ]);
+    await clickButton(page, '.sfmc-ux-tools-automation-list-bar', 'Pause');
+    await expectHeadings(page, 'the preview of Pause', [
+        'Will be paused (3)',
+        'Already paused (1)',
+        'Cannot be paused here (3)',
+    ]);
+    await pause(200);
+    await picture(
+        page,
+        'automation-bulk-actions.png',
+        await regionOf(page, [LIST_DIALOG], { margin: 0 }),
+    );
+    await clickButton(page, LIST_DIALOG, 'Pause 3 automations');
+    await expectResult(page, '3 paused.');
+    await clickButton(page, LIST_DIALOG, 'Close');
+    await tickAutomations(page, ['Daily_Import_Demo', 'Paused_Report_Demo', 'Big_Segment_Demo']);
+    await clickButton(page, '.sfmc-ux-tools-automation-list-bar', 'Delete');
+    await expectHeadings(page, 'the preview of Delete', [
+        'Will be deleted (2)',
+        'Cannot be deleted here (1)',
+    ]);
+    await clickButton(page, LIST_DIALOG, 'Delete 2 automations');
+    await expectResult(page, '2 deleted.');
+    await page.close();
+}
+
+/**
+ * Contact Builder: the list of data extensions, where Marketing Cloud writes the dates of the
+ * summer half of the year an hour early, with those dates corrected and the mouse-over of one that
+ * says what Marketing Cloud wrote.
+ *
+ * Contact Builder is a frame of another address, which a browser without a window draws at the
+ * wrong size, and to which it sends the page's mouse at the wrong place, once the page has more
+ * pixels than CSS pixels. So the page is taken with one pixel per CSS pixel at twice the size, the
+ * frame is zoomed to fill it (the zoom reaches into the frame), and the mouse is moved in the frame.
+ *
+ * @param {object} context browser, origin and problems
+ */
+async function datesContactBuilder(context) {
+    const page = await openPage(context.browser, context.origin, context.problems, PLAIN);
+    await page.setViewport({
+        width: VIEWPORT.width * SHARP,
+        height: VIEWPORT.height * SHARP,
+        deviceScaleFactor: PLAIN,
+    });
+    await page.goto(`${MC_ORIGIN}/demo/contact-builder.html?pointer=on`);
+    await page.addStyleTag({
+        content: `.demo-app { width: ${VIEWPORT.width}px; height: ${VIEWPORT.height}px; zoom: ${SHARP}; }`,
+    });
+    const frame = await page.waitForFrame((one) => one.url().startsWith(CONTACT_BUILDER));
+    await expect(
+        frame,
+        'the summer dates an hour later and the winter dates as Contact Builder wrote them',
+        () => {
+            const shown = [...document.querySelectorAll('#demo-data-extensions td:last-child')].map(
+                (cell) => cell.textContent,
+            );
+            return (
+                shown.includes('24/07/2026, 13:41') &&
+                shown.includes('01/06/2026, 0:30') &&
+                shown.includes('10/12/2026, 9:15') &&
+                document.querySelectorAll('[data-sfmc-ux-tools-date]').length === 3
+            );
+        },
+    );
+    await frame.$$eval('#demo-data-extensions td:last-child', (cells) => {
+        const cell = cells.find((one) => one.textContent === '01/06/2026, 0:30');
+        // just after the date, so that the pointer does not hide it
+        const text = document.createRange();
+        text.selectNodeContents(cell);
+        const { right, top, height } = text.getBoundingClientRect();
+        const at = { bubbles: true, clientX: right + 4, clientY: top + height / 2 };
+        cell.dispatchEvent(new MouseEvent('mousemove', at));
+        cell.dispatchEvent(new MouseEvent('mouseover', at));
+    });
+    await expect(
+        frame,
+        'the mouse-over with what Marketing Cloud wrote',
+        () =>
+            !document.querySelector('.demo-tip').hidden &&
+            document
+                .querySelector('.demo-tip')
+                .textContent.endsWith('Marketing Cloud wrote: 31/05/2026, 23:30'),
+    );
+    // the room of the list and the mouse-over in the frame, in CSS pixels of the frame
+    const box = await frame.evaluate(() => {
+        const rects = ['.demo-contacts-list', '.demo-tip'].map((selector) =>
+            document.querySelector(selector).getBoundingClientRect(),
+        );
+        return {
+            left: Math.min(...rects.map((rect) => rect.left)),
+            top: Math.min(...rects.map((rect) => rect.top)),
+            right: Math.max(...rects.map((rect) => rect.right)),
+            bottom: Math.max(...rects.map((rect) => rect.bottom)),
+        };
+    });
+    const left = Math.max(0, Math.floor(box.left - MARGIN));
+    const top = Math.max(0, Math.floor(box.top - MARGIN));
+    const right = Math.min(VIEWPORT.width, Math.ceil(box.right + MARGIN));
+    const bottom = Math.min(VIEWPORT.height, Math.ceil(box.bottom + MARGIN));
+    await picture(page, 'dates-corrected.png', {
+        x: left * SHARP,
+        y: top * SHARP,
+        width: (right - left) * SHARP,
+        height: (bottom - top) * SHARP,
+    });
+    await page.close();
+}
+
 const CAPTURES = {
+    datesContactBuilder,
     colours,
     completion,
     signature,
@@ -1903,6 +2601,7 @@ const CAPTURES = {
     pushDetails,
     emailList,
     emailDetails,
+    copyLink,
     dataRetention,
     syncedDataExtension,
     businessRules,
@@ -1911,6 +2610,7 @@ const CAPTURES = {
     readableKeys,
     journeyKey,
     journeyName,
+    journeyFailedSends,
     scopes,
     sqlCheck,
     recordSearch,
@@ -1921,10 +2621,15 @@ const CAPTURES = {
     linkDialog,
     installedPackages,
     users,
+    manageAssignments,
+    manageUsersPreview,
     automationSchedule,
     automationCalendarDay,
     automationCalendarMonth,
     automationCalendarAll,
+    automationNotifications,
+    automationNotificationsPreview,
+    automationBulkPreview,
     options,
 };
 

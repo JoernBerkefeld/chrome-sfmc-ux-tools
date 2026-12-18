@@ -1,0 +1,27 @@
+<!doctype html>
+<!--
+    SFMC UX Tools: demo page of Setup's classic pages on the members host, for "Manage Assignments"
+    and "Manage Users". The capture script serves it under the real paths of those pages
+    (https://members.demo.exacttarget.com/Content/Administration/...): the lists of roles and of
+    business units, the page of a role and of a business unit, and the list of users and the
+    business units of a user, which the extension opens in hidden frames. demo/manage-users.js
+    draws the page that the path names, with made-up users only, and answers the pages the
+    extension reads. It is the frame of manage-users.html.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>SFMC UX Tools: Setup demo (made-up content)</title>
+        <link rel="icon" href="data:," />
+        <link rel="stylesheet" href="/demo/setup-list.css" />
+        <link rel="stylesheet" href="/demo/manage-users.css" />
+        <link rel="stylesheet" href="/dist/extension/manage-users.css" />
+        <script src="/demo/chrome-stub.js"></script>
+    </head>
+    <body>
+        <script src="/demo/manage-users.js"></script>
+        <script src="/dist/extension/manage-users-rule.js"></script>
+        <script src="/dist/extension/manage-users.js"></script>
+        <script src="/dist/extension/manage-users-page.js"></script>
+    </body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<!--
+    SFMC UX Tools: demo page of Contact Builder's list of data extensions, for the pictures of the
+    README. It is the frame of contact-builder.html, opened under a made-up address of Contact
+    Builder (https://mc.demo.marketingcloudapps.com/contactsmeta/demo/...), where the date scripts
+    of the extension run. demo/contact-builder-list.js moves the address to the one of the list
+    (/contactsmeta/admin.html#admin/data-extensions), so every address here starts at the root of
+    the host; it answers the list's requests with made-up data extensions and writes their dates
+    the way Contact Builder does.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>SFMC UX Tools: Contact Builder demo (made-up content)</title>
+        <link rel="icon" href="data:," />
+        <link rel="stylesheet" href="/contactsmeta/demo/demo.css" />
+        <link rel="stylesheet" href="/contactsmeta/demo/contact-builder-list.css" />
+        <script src="/contactsmeta/demo/contact-builder-list.js"></script>
+        <!-- in this order, as Chrome runs them at the start of a Contact Builder page -->
+        <script src="/contactsmeta/dist/extension/dates-page.js"></script>
+        <script src="/contactsmeta/dist/extension/automation-schedule-zones.js"></script>
+        <script src="/contactsmeta/dist/extension/dates-write.js"></script>
+        <script src="/contactsmeta/dist/extension/dates-rule.js"></script>
+        <script src="/contactsmeta/dist/extension/dates-show.js"></script>
+    </head>
+    <body class="demo-contacts">
+        <header class="demo-contacts-head">
+            <span class="demo-contacts-app">Contact Builder</span>
+            <nav class="demo-contacts-tabs">
+                <span>Contacts</span>
+                <span>Data Designer</span>
+                <span class="is-active">Data Extensions</span>
+                <span>Imports</span>
+            </nav>
+        </header>
+        <main class="demo-contacts-main">
+            <aside class="demo-contacts-folders">
+                <p class="demo-contacts-root">Data Extensions</p>
+                <ul id="demo-folders"></ul>
+            </aside>
+            <section class="demo-contacts-list">
+                <h1 id="demo-folder-name"></h1>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>External Key</th>
+                            <th>Sendable</th>
+                            <th>Records</th>
+                            <th>Last Modified</th>
+                        </tr>
+                    </thead>
+                    <tbody id="demo-data-extensions"></tbody>
+                </table>
+            </section>
+        </main>
+        <script src="/contactsmeta/demo/pointer.js"></script>
+    </body>
+</html>

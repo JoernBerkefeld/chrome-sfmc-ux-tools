@@ -9,6 +9,13 @@
  * still have stored a part of it, so only what is read back afterwards says what came of it.
  *
  * In this script a worker is {type, address, note}.
+ *
+ * Seen live (2026-12-18): the answer for one automation names its "status" (Scheduled,
+ * PausedSchedule, Running, Ready, Building, …), its "automationType" (scheduled, …) and, in
+ * "scheduleObject", the id of its schedule and its "scheduleStatus" (active, paused, …). Only the
+ * scheduleStatus says whether a schedule is on. Pausing and activating send the id of the
+ * automation and that of its schedule; what they answer proves nothing, so the automation is read
+ * again afterwards.
  */
 (() => {
     'use strict';
@@ -35,6 +42,33 @@
         'Marketing Cloud created it for a feature of its own, such as Einstein or Data 360.';
     const NO_KINDS =
         'Its activities could not be read, so it cannot be ruled out that Marketing Cloud created it for a feature of its own.';
+
+    // how the answer for one automation names a schedule that is on, and one that is paused
+    const ACTIVE = 'active';
+    const PAUSED = 'paused';
+    const SCHEDULED = 'scheduled';
+    // what "status" says where an automation must be left alone, without spaces and capitals
+    const RUNNING = 'running';
+    const BUILDING = 'building';
+    // an automation that waits for a file, or whose schedule is on
+    const WAITING = new Set(['awaitingtrigger', 'scheduled']);
+    // the statuses in which an automation does nothing and waits for nothing: only then it is
+    // deleted. Marketing Cloud may have others, or get new ones, of which nothing is known here
+    const IDLE = new Set([
+        'building',
+        'buildingerror',
+        'error',
+        'inactivetrigger',
+        'pausedschedule',
+        'ready',
+        'stopped',
+    ]);
+    const NO_DETAIL = 'Its details could not be read.';
+    const NO_SCHEDULE = 'It has no schedule.';
+    const ENDED = 'Its schedule has ended or was never set.';
+    const EMPTY = 'It has no activities yet.';
+    const RUNS_NOW = 'It is running now.';
+    const PAUSE_FIRST = 'Its schedule or trigger is active: pause it first.';
 
     const isRecord = (value) =>
         typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -375,6 +409,127 @@
         };
     }
 
+    /**
+     * Says whether an answer for one automation holds what the rules below go by.
+     *
+     * @param {unknown} detail what Marketing Cloud answered for the automation; nothing when it did not
+     * @returns {boolean} true when it names the automation and its status
+     */
+    const isDetail = (detail) =>
+        isRecord(detail) &&
+        typeof detail.id === 'string' &&
+        detail.id !== '' &&
+        typeof detail.status === 'string';
+
+    /**
+     * Writes a status so that other capitals and spaces do not make it another one.
+     *
+     * @param {string} status the status, as Marketing Cloud names it
+     * @returns {string} it, to compare it
+     */
+    const plainStatus = (status) => status.replaceAll(/\s+/g, '').toLowerCase();
+
+    /**
+     * Reads whether the schedule of an automation is on.
+     *
+     * @param {unknown} detail the answer for the automation
+     * @returns {string|undefined} "active", "paused" or whatever else Marketing Cloud says, in small letters; nothing without a schedule or without a word for it
+     */
+    function scheduleState(detail) {
+        const said =
+            isRecord(detail) && isRecord(detail.scheduleObject)
+                ? detail.scheduleObject.scheduleStatus
+                : undefined;
+        return typeof said === 'string' ? said.toLowerCase() : undefined;
+    }
+
+    /**
+     * Says why the schedule of an automation cannot be paused or activated.
+     *
+     * @param {unknown} detail the answer for the automation; nothing when there is none
+     * @param {string} mode pause or activate
+     * @returns {string|undefined} the reason; nothing when it can be done
+     */
+    function scheduleRefusal(detail, mode) {
+        if (!isDetail(detail)) {
+            return NO_DETAIL;
+        }
+        const { automationType, scheduleObject, status } = detail;
+        const hasSchedule =
+            automationType === SCHEDULED &&
+            isRecord(scheduleObject) &&
+            typeof scheduleObject.id === 'string' &&
+            scheduleObject.id !== '';
+        if (!hasSchedule) {
+            return NO_SCHEDULE;
+        }
+        if (![ACTIVE, PAUSED].includes(scheduleState(detail))) {
+            return ENDED;
+        }
+        return mode === 'activate' && plainStatus(status) === BUILDING ? EMPTY : undefined;
+    }
+
+    /**
+     * Says why an automation cannot be deleted.
+     *
+     * @param {unknown} detail the answer for the automation; nothing when there is none
+     * @returns {string|undefined} the reason; nothing when it can be deleted
+     */
+    function deleteRefusal(detail) {
+        if (!isDetail(detail)) {
+            return NO_DETAIL;
+        }
+        const status = plainStatus(detail.status);
+        if (status === RUNNING) {
+            return RUNS_NOW;
+        }
+        if (scheduleState(detail) === ACTIVE || WAITING.has(status)) {
+            return PAUSE_FIRST;
+        }
+        return IDLE.has(status)
+            ? undefined
+            : `Its status “${detail.status}” is not known here, so it is left alone.`;
+    }
+
+    /**
+     * Says whether the schedule of an automation is already what it is to be.
+     *
+     * @param {unknown} detail the answer for the automation
+     * @param {string} mode pause or activate
+     * @returns {boolean} true when it is paused, or active
+     */
+    const isDone = (detail, mode) => scheduleState(detail) === (mode === 'pause' ? PAUSED : ACTIVE);
+
+    /**
+     * Says whether an automation still is what the preview showed.
+     *
+     * @param {object} shown the answer for the automation the preview was made of
+     * @param {unknown} now the answer for it right before it is changed
+     * @param {string} mode pause, activate or delete
+     * @returns {boolean} true when it is: for a deletion the same automation with the same name, else the same schedule in the same state
+     */
+    function isAsShown(shown, now, mode) {
+        if (!isDetail(now) || now.id !== shown.id) {
+            return false;
+        }
+        return mode === 'delete'
+            ? now.name === shown.name
+            : isRecord(now.scheduleObject) &&
+                  now.scheduleObject.id === shown.scheduleObject.id &&
+                  scheduleState(now) === scheduleState(shown);
+    }
+
+    /**
+     * Writes what is sent to Marketing Cloud to pause or activate the schedule of an automation.
+     *
+     * @param {{id: string, scheduleObject: {id: string}}} detail the answer for the automation
+     * @returns {object} the request
+     */
+    const scheduleRequest = ({ id, scheduleObject }) => ({
+        id,
+        scheduleObject: { id: scheduleObject.id },
+    });
+
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
     globalThis.sfmcUxToolsAutomationListRule = {
         TYPES,
@@ -391,5 +546,12 @@
         summary,
         used,
         symbol,
+        isDetail,
+        scheduleState,
+        scheduleRefusal,
+        deleteRefusal,
+        isDone,
+        isAsShown,
+        scheduleRequest,
     };
 })();

@@ -9,6 +9,15 @@
     'use strict';
 
     const API = '/cloud/fuelapi/internal/v1/access/businessrules';
+    // where the page passes calls on to the business units of the account, and the one the demo
+    // is in, as the API hands it out
+    const ACCOUNTS = '/cloud/fuelapi/platform-internal/v1/accounts';
+    const UNIT = {
+        accountId: 100_000_001,
+        name: 'Demo Business Unit',
+        accountType: 'ENTERPRISE_2',
+        hasAccess: true,
+    };
 
     /**
      * A rule as the API has it.
@@ -198,8 +207,16 @@
 
     const passOn = fetch;
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the panel's script asks the page's fetch
-    globalThis.fetch = async (url, options = {}) =>
-        String(url).endsWith(API)
+    globalThis.fetch = async (url, options = {}) => {
+        const address = String(url);
+        // the business unit the user is in, and the account's list of them (deep-link-shell.js)
+        if (address.startsWith(ACCOUNTS)) {
+            return Response.json(
+                address.startsWith(`${ACCOUNTS}/@current`) ? UNIT : { count: 1, items: [UNIT] },
+            );
+        }
+        return address.endsWith(API)
             ? Response.json(Object.fromEntries(RULES.map((one) => [one.name, one])))
             : passOn(url, options);
+    };
 })();

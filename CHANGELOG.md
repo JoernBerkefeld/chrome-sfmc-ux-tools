@@ -16,6 +16,18 @@
     - **Undo** gives the automations their earlier notifications back, as long as the window is open.
     - **Marketing Cloud's own automations,** such as those for Einstein, are never changed.
     - **Only the open business unit:** the window shows its name. If you switch to another one meanwhile, nothing is changed.
+- **Automation Studio: pause, activate or delete several automations at once.**
+    - **Three buttons** next to **Edit notifications**: **Pause**, **Activate** and **Delete**. They work on the automations you ticked in the list.
+    - **Pause** stops the schedules of the selected automations.
+    - **Activate** turns their schedules back on, as they are set. It does not set a new schedule.
+    - **Delete** deletes the selected automations. This cannot be undone.
+    - **See it first:** a window lists which automations will be paused, activated or deleted, which already are as wanted, and which are left alone and why. Nothing happens before you confirm.
+    - **Left alone on pause and activate:** automations without a schedule, such as those started by a file, and those whose schedule has ended.
+    - **Left alone on delete:** automations that are running, and those whose schedule or trigger is active. Pause them first. An automation in a state the extension does not know is left alone too.
+    - **Each automation is checked twice:** it is read again right before, and skipped if somebody changed it meanwhile. Afterwards the extension reads what Marketing Cloud holds now, and says “not known” when it cannot tell.
+    - **One that fails does not stop the others.** **Stop after this automation** stops the run yourself.
+    - **Marketing Cloud's own automations,** such as those for Einstein, are never touched.
+    - **Only the open business unit:** if you switch to another one meanwhile, the run stops.
 - **Journey Builder: the emails that failed, and why.**
     - **A button Failed sends** on every version of a journey that was started.
     - **It lists the contacts whose email failed:** contact key, email activity, time, and the reason in plain words.
@@ -36,7 +48,6 @@
     - **It stops** when anything else about a person changed, when you click **Stop after this user**, or when you close the window.
     - **It refuses when it is not certain,** and the window says who is not changed and why, for example when two users have the same name and it cannot tell which of them holds a role.
     - **Integrations are marked:** the users of installed packages have a label, and **Select all** leaves them out.
-    - **Copy link** gives a link that opens this role or business unit, for coworkers who have the extension too.
     - The new names of the two buttons show only when Marketing Cloud is set to English.
 - **Links to the extension's own windows.**
     - **A button Copy link** in **Transactional Messages**, **Business Rules & Settings**, the **Automation calendar** and the **Audit Trail**.

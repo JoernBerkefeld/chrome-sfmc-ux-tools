@@ -9,6 +9,15 @@
     'use strict';
 
     const API = '/cloud/fuelapi/data/v1/audit/';
+    // where the page passes calls on to the business units of the account, and the one the demo
+    // is in: the top one, as the API hands it out
+    const ACCOUNTS = '/cloud/fuelapi/platform-internal/v1/accounts';
+    const UNIT = {
+        accountId: 100_000_001,
+        name: 'Demo Business Unit',
+        accountType: 'ENTERPRISE_2',
+        hasAccess: true,
+    };
     // the panel shows the last days up to today; the demo's clock starts at the same time on
     // every run
     const NOW = Date.parse('2026-11-20T10:30:00Z');
@@ -182,6 +191,12 @@
                 organization: { id: 100000001 },
                 enterprise: { id: 100000001 },
             });
+        }
+        // the business unit the user is in, and the account's list of them (deep-link-shell.js)
+        if (address.startsWith(ACCOUNTS)) {
+            return Response.json(
+                address.startsWith(`${ACCOUNTS}/@current`) ? UNIT : { count: 1, items: [UNIT] },
+            );
         }
         if (!address.startsWith(API)) {
             return passOn(url, options);

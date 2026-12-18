@@ -6,6 +6,13 @@
     where the scripts of the extension for Automation Studio run; it has the parts of the list that
     those scripts find. demo/automation-studio.js fills the list and answers the requests to
     Marketing Cloud's API with made-up automations.
+
+    With `?select` on the address it is the list with the checkboxes, the notification symbols and
+    the bar of Edit notifications, Pause, Activate and Delete as well: demo/automation-studio.js then
+    shows the row above the list, adds a few more automations, loads automation-schedule-load.js,
+    automation-list-rule.js, automation-list.js and automation-list.css of the built extension and
+    answers their reads and writes. Without it the page is what the pictures of the schedule lines
+    and of the calendar were taken of.
 -->
 <html lang="en">
     <head>
@@ -25,18 +32,25 @@
                 </button>
             </div>
         </div>
-        <div class="repeater-list">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th>Last Run</th>
-                    </tr>
-                </thead>
-                <tbody id="demo-automations"></tbody>
-            </table>
+        <div class="repeater">
+            <div class="repeater-header" hidden>
+                <div class="repeater-header-left">
+                    <input type="search" placeholder="Search" aria-label="Search automations" />
+                </div>
+            </div>
+            <div class="repeater-list">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Last Run</th>
+                        </tr>
+                    </thead>
+                    <tbody id="demo-automations"></tbody>
+                </table>
+            </div>
         </div>
         <script src="../dist/extension/automation-schedule-zones.js"></script>
         <script src="../dist/extension/automation-schedule-rule.js"></script>

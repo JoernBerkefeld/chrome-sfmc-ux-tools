@@ -54,6 +54,7 @@
     margin: 0 6px 0 0;
     vertical-align: middle;
 }
+.sfmc-ux-tools-manage-users-by,
 .sfmc-ux-tools-manage-users-said {
     color: #5c5c5c;
 }
@@ -191,11 +192,10 @@
     margin: 4px 0 0;
 }
 /*
- * The hidden frame with one of Marketing Cloud's pages, and the field a link is copied from: both
- * have a size, because the page in the frame lays itself out, but are outside of what is seen.
+ * The hidden frame with one of Marketing Cloud's pages: it has a size, because the page in the
+ * frame lays itself out, but is outside of what is seen.
  */
-.sfmc-ux-tools-manage-users-frame,
-.sfmc-ux-tools-manage-users-copy {
+.sfmc-ux-tools-manage-users-frame {
     border: 0;
     height: 600px;
     left: -10000px;

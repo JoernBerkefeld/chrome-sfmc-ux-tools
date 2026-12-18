@@ -22,6 +22,13 @@
  *   takes. Nothing is written over what somebody else changed meanwhile;
  * - automations that Marketing Cloud created for itself, and those of which anything is not
  *   known, are left alone.
+ *
+ * Three more buttons of the bar pause the schedules of the ticked automations, turn them back on,
+ * or delete the automations. They go the same way: a preview first, the business unit read again
+ * before the first change, each automation read again right before its own. What Marketing Cloud
+ * answers proves nothing there either: a schedule is read back, and after deleting the list is
+ * read once, which says what is gone. Nothing of this can be undone here, and an automation that
+ * fails does not keep the others from their turn.
  */
 (() => {
     'use strict';
@@ -35,6 +42,9 @@
     const FUEL = '/AutomationStudioFuel3/fuelapi/';
     const LEGACY = 'legacy/v1/beta/';
     const NOTIFICATIONS = `${LEGACY}automations/notifications/`;
+    // one automation with its status and schedule; pausing and activating are sent to the same place
+    const DETAIL = `${LEGACY}bulk/automations/automation/definition/`;
+    const DELETE = `${LEGACY}automation/Delete/`;
     // two ways to ask which business unit the session is in; only the first one tells its name
     const ACCOUNT = 'platform-internal/v1/accounts/@current';
     const TOKEN = 'platform/v1/tokenContext';
@@ -68,6 +78,57 @@
         'Not changed, because the run was stopped: an automation before it did not get what it was to have.';
     // what can come of an automation that stops the run
     const HALTING = new Set(['partly', 'unknown']);
+    const NO_UNIT =
+        'It could not be read which business unit you are in, so nothing can be changed here.';
+    const NO_LIST =
+        'The list of automations could not be read, so it cannot be ruled out that Marketing Cloud created it for a feature of its own.';
+    const NOT_UNDONE = 'This cannot be undone here.';
+    const DELETED = 'Deleted.';
+    const STILL_THERE = 'Not deleted: it is still there.';
+    const MAYBE_DELETED = 'It is not known whether it was deleted. Reload the list.';
+    const RELOAD = 'Reload the list to see the automations as they are now.';
+    // what the buttons next to "Edit notifications" do with the ticked automations, and the words
+    // of each: on its button, under the mouse, in its dialog and for what came of it
+    const ACTIONS = {
+        pause: {
+            button: 'Pause',
+            title: 'Pause automations',
+            hover: 'pauses the schedules of the selected automations. It shows which ones will be paused and asks first.',
+            says: 'added this dialog, which pauses the schedules of several automations at once. It shows which ones will be paused and asks before anything is changed.',
+            // what Marketing Cloud's API calls it
+            action: 'pauseSchedule',
+            will: 'Will be paused',
+            already: 'Already paused',
+            cannot: 'Cannot be paused here',
+            doing: 'Pausing',
+            done: 'paused',
+            ok: 'Paused.',
+        },
+        activate: {
+            button: 'Activate',
+            title: 'Activate automations',
+            hover: 'turns the schedules of the selected automations back on, as they are set. No new schedule is set. It shows which ones will be activated and asks first.',
+            says: 'added this dialog, which turns the schedules of several automations back on at once, as they are set. It shows which ones will be activated and asks before anything is changed.',
+            action: 'schedule',
+            will: 'Will be activated',
+            already: 'Already active',
+            cannot: 'Cannot be activated here',
+            doing: 'Activating',
+            done: 'activated',
+            ok: 'Activated.',
+        },
+        delete: {
+            button: 'Delete',
+            title: 'Delete automations',
+            hover: `deletes the selected automations. ${NOT_UNDONE} It shows which ones will be deleted and asks first.`,
+            says: `added this dialog, which deletes several automations at once. ${NOT_UNDONE} It shows which ones will be deleted and asks before anything is deleted.`,
+            will: 'Will be deleted',
+            cannot: 'Cannot be deleted here',
+            doing: 'Deleting',
+            done: 'deleted',
+            ok: DELETED,
+        },
+    };
 
     const ICON = chrome.runtime.getURL('icons/icon.svg');
     // the automations that are ticked, and the rows the list showed when they were
@@ -147,13 +208,25 @@
     const automations = (count) => (count === 1 ? '1 automation' : `${count} automations`);
 
     /**
+     * Finds the text with which Marketing Cloud says what went wrong.
+     *
+     * @param {object} [body] what it answered
+     * @returns {string|undefined} the text; nothing when it gave none
+     */
+    const told = (body) =>
+        [body?.message, body?.objectErrors?.[0]?.error, body?.globalErrors?.[0]?.error].find(
+            (text) => typeof text === 'string' && text,
+        );
+
+    /**
      * Asks Marketing Cloud's API through the page's own address for it. It never throws.
      *
      * @param {string} path address below the API
      * @param {object} [sent] what is to be stored; without it, something is read
+     * @param {string} [method] how it is asked, where that is neither storing nor reading, such as DELETE
      * @returns {Promise.<{isOk: boolean, body?: object, message?: string}>} the answer, or why there is none
      */
-    async function ask(path, sent) {
+    async function ask(path, sent, method = sent ? 'POST' : 'GET') {
         let response;
         try {
             response = await fetch(FUEL + path, {
@@ -161,16 +234,16 @@
                 cache: 'no-store',
                 credentials: 'same-origin',
                 redirect: 'error',
+                method,
                 ...(sent
                     ? {
-                          method: 'POST',
                           headers: {
                               Accept: 'application/json',
                               'Content-Type': 'application/json',
                           },
                           body: JSON.stringify(sent),
                       }
-                    : { method: 'GET', headers: { Accept: 'application/json' } }),
+                    : { headers: { Accept: 'application/json' } }),
             });
         } catch {
             return {
@@ -187,14 +260,9 @@
         if (response.ok) {
             return { isOk: true, body };
         }
-        const said = [
-            body?.message,
-            body?.objectErrors?.[0]?.error,
-            body?.globalErrors?.[0]?.error,
-        ].find((text) => typeof text === 'string' && text);
         return {
             isOk: false,
-            message: said ?? `Marketing Cloud answered with ${response.status}.`,
+            message: told(body) ?? `Marketing Cloud answered with ${response.status}.`,
         };
     }
 
@@ -343,7 +411,7 @@
         const box = gutter.querySelector(ROW_BOX);
         if (box.value !== id) {
             box.value = id;
-            box.title = `${MADE_BY}: select this automation for “Edit notifications” above the list`;
+            box.title = `${MADE_BY}: select this automation for the buttons above the list`;
             box.setAttribute('aria-label', `Select ${name}`);
         }
         box.checked = selected.has(id);
@@ -384,10 +452,10 @@
     }
 
     /**
-     * Builds the bar above the list: the checkbox for all rows shown, how many are ticked, and
-     * the button "Edit notifications".
+     * Builds the bar above the list: the checkbox for all rows shown, how many are ticked, the
+     * button "Edit notifications" and the buttons that pause, activate and delete.
      *
-     * @returns {{element: HTMLElement, box: HTMLInputElement, text: HTMLElement, count: HTMLElement, edit: HTMLButtonElement}} the bar and its parts
+     * @returns {{element: HTMLElement, box: HTMLInputElement, text: HTMLElement, count: HTMLElement, edit: HTMLButtonElement, acts: HTMLButtonElement[]}} the bar and its parts
      */
     function makeBar() {
         const element = make('div', 'bar');
@@ -418,6 +486,19 @@
             }
         });
         edit.title = `${MADE_BY}: changes who gets an email about errors and completed runs of the selected automations. It shows what will change and asks first.`;
+        const acts = Object.entries(ACTIONS).map(([mode, { button: text, hover }]) => {
+            // the one that cannot be undone looks unlike the others
+            const made = button(mode === 'delete' ? 'delete' : 'act', text, () => {
+                const items = rows()
+                    .filter(({ id }) => selected.has(id))
+                    .map(({ id, name }) => ({ id, name }));
+                if (items.length && !dialog?.isConnected) {
+                    openAction(items, mode);
+                }
+            });
+            made.title = `${MADE_BY}: ${hover}`;
+            return made;
+        });
         element.append(
             icon(
                 'added this bar, the checkboxes and the symbols in the list. The left half of a symbol is red with an exclamation mark when somebody gets an email about errors and skipped runs; the right half is blue with a tick when somebody gets one about completed runs.',
@@ -425,8 +506,9 @@
             label,
             count,
             edit,
+            ...acts,
         );
-        return { element, box, text, count, edit };
+        return { element, box, text, count, edit, acts };
     }
 
     /**
@@ -462,6 +544,9 @@
         bar.box.checked = selected.size === shown.length;
         bar.box.indeterminate = selected.size > 0 && selected.size < shown.length;
         bar.edit.disabled = selected.size === 0;
+        for (const act of bar.acts) {
+            act.disabled = selected.size === 0;
+        }
     }
 
     /**
@@ -1085,6 +1170,348 @@
             );
             offerUndo();
             view.comeBack();
+        }
+    }
+
+    /**
+     * Reads one automation with its status and schedule, as Marketing Cloud holds it now.
+     *
+     * @param {string} id the automation
+     * @returns {Promise.<object|undefined>} what Marketing Cloud answered; nothing when it did not, or answered for another automation
+     */
+    async function readDetail(id) {
+        const { body, isOk } = await ask(DETAIL + encodeURIComponent(id));
+        return isOk && body?.id === id ? body : undefined;
+    }
+
+    /**
+     * Reads the list of automations of the business unit the session is in.
+     *
+     * @returns {Promise.<object[]|undefined>} the automations as the list has them; nothing when it cannot be read
+     */
+    const readEntries = () => readList(async (path) => (await ask(LEGACY + path)).body);
+
+    /**
+     * Says why an automation cannot be paused, activated or deleted.
+     *
+     * @param {object} [detail] the automation, see readDetail()
+     * @param {string} mode pause, activate or delete
+     * @returns {string|undefined} the reason; nothing when it can be done
+     */
+    const whyNot = (detail, mode) =>
+        mode === 'delete' ? rules.deleteRefusal(detail) : rules.scheduleRefusal(detail, mode);
+
+    /**
+     * Writes what Marketing Cloud said about a request, to put it behind a sentence.
+     *
+     * @param {{isOk: boolean, body?: object, message?: string}} answer see ask()
+     * @returns {string} a space and its text; nothing when it gave none. It can say what went wrong and still answer that all is well
+     */
+    function heard(answer) {
+        const text = answer.isOk ? told(answer.body) : answer.message;
+        return text ? ` ${text}` : '';
+    }
+
+    /**
+     * Reads what the chosen automations are, and their status and schedule.
+     *
+     * @param {{id: string, name: string}[]} items the automations
+     * @param {() => boolean} isWanted false once nobody waits for the rest any more
+     * @returns {Promise.<{id: string, name: string, detail?: object, reason?: string}[]>} each with what Marketing Cloud answered for it, and why it is left alone whatever is to be done, if so
+     */
+    async function inspectDetails(items, isWanted) {
+        const entries = await readEntries();
+        const byId = new Map(entries?.map((entry) => [entry.id, entry]));
+        const inspected = items.map(({ id, name }) => ({
+            id,
+            // the page cuts long names short
+            name: byId.get(id)?.name ?? name,
+            reason: entries ? rules.refusal(byId.get(id), isSystem) : NO_LIST,
+        }));
+        await each([...inspected], async (item) => {
+            if (item.reason || !isWanted()) {
+                return;
+            }
+
+            item.detail = await readDetail(item.id);
+        });
+        return inspected;
+    }
+
+    /**
+     * Reads an automation again right before it is changed.
+     *
+     * @param {{id: string, detail: object}} item the automation, with what the preview was made of
+     * @param {{mode: string, done: string}} act what is to be done, see ACTIONS
+     * @returns {Promise.<{now?: object, said?: string}>} the automation as it is now; or, without it, why it is left alone
+     */
+    async function recheck({ id, detail }, act) {
+        const now = await readDetail(id);
+        if (!rules.isDetail(now)) {
+            return { said: `Not ${act.done}. ${whyNot(now, act.mode)}` };
+        }
+        if (!rules.isAsShown(detail, now, act.mode)) {
+            return { said: `Not ${act.done}, because it was changed elsewhere meanwhile.` };
+        }
+        const reason = whyNot(now, act.mode);
+        return reason ? { said: `Not ${act.done}. ${reason}` } : { now };
+    }
+
+    /**
+     * Pauses or activates the schedule of one automation, if it still is what was shown, and
+     * reads it back.
+     *
+     * @param {{id: string, detail: object}} item the automation, see recheck()
+     * @param {{mode: string, action: string, done: string, ok: string}} act what is to be done, see ACTIONS
+     * @returns {Promise.<{state: string, said: string}>} what came of it: done, failed (the schedule is not what it was to be), skipped (nothing was sent) or unknown
+     */
+    async function switchSchedule(item, act) {
+        const { now, said } = await recheck(item, act);
+        if (!now) {
+            return { state: 'skipped', said };
+        }
+        const answer = await ask(`${DETAIL}?action=${act.action}`, rules.scheduleRequest(now));
+        const why = heard(answer);
+        const read = await readDetail(item.id);
+        if (!rules.isDetail(read)) {
+            return {
+                state: 'unknown',
+                said: `It is not known whether it was ${act.done}. ${whyNot(read, act.mode)}${why}`,
+            };
+        }
+        if (rules.isDone(read, act.mode)) {
+            return { state: 'done', said: act.ok };
+        }
+        const state = rules.scheduleState(read);
+        return {
+            state: 'failed',
+            said:
+                state === rules.scheduleState(now)
+                    ? `Not ${act.done}: its schedule is still as it was.${why}`
+                    : `Not ${act.done}: its schedule is ${state ? `“${state}”` : 'gone'} now.${why}`,
+        };
+    }
+
+    /**
+     * Asks Marketing Cloud to delete one automation, if it still is what was shown.
+     *
+     * @param {{id: string, detail: object}} item the automation, see recheck()
+     * @param {{mode: string, done: string}} act what is to be done, see ACTIONS
+     * @returns {Promise.<{state: string, said?: string, why?: string}>} skipped when nothing was sent; else sent, with what Marketing Cloud said: its answer proves nothing, see settleDeleted()
+     */
+    async function deleteOne(item, act) {
+        const { now, said } = await recheck(item, act);
+        if (!now) {
+            return { state: 'skipped', said };
+        }
+        return {
+            state: 'sent',
+            why: heard(await ask(DELETE + encodeURIComponent(item.id), undefined, 'DELETE')),
+        };
+    }
+
+    /**
+     * Finds out what came of the automations Marketing Cloud was asked to delete, by reading the
+     * list once.
+     *
+     * @param {{id: string, state: string, why?: string}[]} results what came of each automation of the run, see deleteOne()
+     * @param {() => Promise.<string|undefined>} whyLost says why the list is not asked, when the session is not in the business unit of the run any more: the list of another one would have none of the automations, as if all were deleted
+     * @returns {Promise.<object[]>} the same, where a deletion was sent as done (gone from the list), failed (still in it) or unknown (the list cannot be read, or is that of another business unit)
+     */
+    async function settleDeleted(results, whyLost) {
+        if (results.every(({ state }) => state !== 'sent')) {
+            return results;
+        }
+        const entries = (await whyLost()) ? undefined : await readEntries();
+        const left = entries && new Set(entries.map(({ id }) => id));
+        return results.map((result) => {
+            if (result.state !== 'sent') {
+                return result;
+            }
+            if (!left) {
+                return { ...result, state: 'unknown', said: MAYBE_DELETED };
+            }
+            return left.has(result.id)
+                ? { ...result, state: 'failed', said: STILL_THERE + result.why }
+                : { ...result, state: 'done', said: DELETED };
+        });
+    }
+
+    /**
+     * Pauses, activates or deletes the automations the user confirmed, one after the other, and
+     * shows what came of each. One that fails does not stop the rest; the stop button and a closed
+     * dialog do. Afterwards no automation is ticked any more.
+     *
+     * @param {object} view the dialog, see openDialog()
+     * @param {{mid: string, name: string}} unit the business unit the preview was made in
+     * @param {{id: string, name: string, detail: object}[]} items the automations, see recheck()
+     * @param {object} act what is to be done: its mode and its words, see ACTIONS
+     */
+    async function runAction(view, unit, items, act) {
+        const { body, buttons } = view;
+        view.isBusy = true;
+        // why the automations that are left are not changed any more
+        let halt;
+        const stop = button('cancel', 'Stop after this automation', () => {
+            halt ??= `Not ${act.done}, because the run was stopped.`;
+            stop.disabled = true;
+        });
+        buttons.replaceChildren(stop);
+        const tell = showProgress(view, 'Checking the business unit …');
+        /**
+         * Shows what came of the run and lets the dialog be closed.
+         *
+         * @param {...HTMLElement} shown what is said
+         */
+        const finish = (...shown) => {
+            body.replaceChildren(...shown);
+            buttons.replaceChildren(button('cancel', 'Close', view.close));
+            // what was ticked may be gone, or not be what it was
+            selected.clear();
+            sync();
+            view.comeBack();
+        };
+        const current = await readUnit();
+        if (current?.mid !== unit.mid) {
+            finish(
+                make(
+                    'p',
+                    'warning',
+                    current
+                        ? `Nothing was ${act.done}: you are in another business unit now, ${current.name}. The selected automations are from ${unit.name}.`
+                        : `Nothing was ${act.done}: it could not be read again which business unit you are in.`,
+                ),
+            );
+            return;
+        }
+        /**
+         * Reads again which business unit the session is in.
+         *
+         * @returns {Promise.<string|undefined>} why nothing more can be done; nothing when it is still the one of the run
+         */
+        const whyLost = async () => {
+            const now = await readUnit();
+            if (now?.mid === unit.mid) {
+                return;
+            }
+            return now
+                ? 'you are in another business unit now.'
+                : 'it could not be read again which business unit you are in.';
+        };
+        let results = [];
+        // the business unit was read just now for the first automation, and is read again
+        // before each of the others
+        let isUnitRead = true;
+        for (const [index, item] of items.entries()) {
+            // without the dialog nobody sees what happens: nothing more is sent
+            if (!view.isOpen()) {
+                halt ??= `Not ${act.done}, because the run was stopped: the dialog was closed.`;
+            }
+            const lost = halt || isUnitRead ? undefined : await whyLost();
+            isUnitRead = false;
+            if (lost) {
+                halt ??= `Not ${act.done}, because the run was stopped: ${lost}`;
+            }
+            let result = { state: 'skipped', said: halt };
+            if (!halt) {
+                tell(`${act.doing} ${index + 1} of ${items.length}: ${item.name} …`);
+                result = await (act.mode === 'delete' ? deleteOne : switchSchedule)(item, act);
+            }
+            results.push({ id: item.id, name: item.name, ...result });
+        }
+        if (act.mode === 'delete') {
+            tell('Reading the list of automations …');
+            results = await settleDeleted(results, whyLost);
+        }
+        const summary = Object.entries({
+            done: act.done,
+            failed: 'failed',
+            skipped: 'skipped',
+            unknown: 'unknown',
+        })
+            .map(([state, text]) => ({
+                count: results.filter((result) => result.state === state).length,
+                text,
+            }))
+            .filter(({ count }) => count)
+            .map(({ count, text }) => `${count} ${text}`)
+            .join(', ');
+        const outcome = make('p', 'result', `${summary}.`);
+        outcome.setAttribute('role', 'status');
+        finish(
+            make('p', 'unit', `Business unit: ${unit.name}`),
+            outcome,
+            listed(results.map(({ name, said }) => ({ name, said: [said] }))),
+            // the list of the page does not learn of it by itself
+            ...(results.some(({ state }) => state === 'done') ? [make('p', 'hint', RELOAD)] : []),
+        );
+    }
+
+    /**
+     * Opens the dialog that pauses, activates or deletes the chosen automations: it shows which
+     * ones it will be done to, which are as wanted already and which are left alone, and does
+     * nothing before its button is clicked.
+     *
+     * @param {{id: string, name: string}[]} items the automations
+     * @param {string} mode pause, activate or delete
+     */
+    async function openAction(items, mode) {
+        const act = { mode, ...ACTIONS[mode] };
+        const view = openDialog(act.title, act.says);
+        const { body, buttons } = view;
+        const closeButton = (text) => button('cancel', text, view.close);
+        buttons.append(closeButton('Cancel'));
+        showProgress(view, `Reading ${automations(items.length)} …`);
+        const unit = await readUnit();
+        if (!unit) {
+            body.replaceChildren(make('p', 'warning', NO_UNIT));
+            buttons.replaceChildren(closeButton('Close'));
+            return;
+        }
+        const inspected = await inspectDetails(items, view.isOpen);
+        if (!view.isOpen()) {
+            return;
+        }
+        const open = [];
+        const already = [];
+        const refused = [];
+        for (const item of inspected) {
+            const reason = item.reason ?? whyNot(item.detail, mode);
+            if (reason) {
+                refused.push({ name: item.name, said: [reason] });
+            } else if (mode !== 'delete' && rules.isDone(item.detail, mode)) {
+                already.push({ name: item.name });
+            } else {
+                open.push(item);
+            }
+        }
+        body.replaceChildren(make('p', 'unit', `Business unit: ${unit.name}`));
+        buttons.replaceChildren(closeButton(open.length ? 'Cancel' : 'Close'));
+        if (open.length) {
+            body.append(
+                make('h3', undefined, `${act.will} (${open.length})`),
+                listed(open),
+                ...(mode === 'delete' ? [make('p', 'warning', NOT_UNDONE)] : []),
+            );
+            buttons.prepend(
+                button(
+                    mode === 'delete' ? 'danger' : 'go',
+                    `${act.button} ${automations(open.length)}`,
+                    () => runAction(view, unit, open, act),
+                ),
+            );
+        }
+        if (already.length) {
+            body.append(
+                make('h3', undefined, `${act.already} (${already.length})`),
+                listed(already),
+            );
+        }
+        if (refused.length) {
+            body.append(
+                make('h3', undefined, `${act.cannot} (${refused.length})`),
+                listed(refused),
+            );
         }
     }
 

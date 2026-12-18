@@ -1,0 +1,23 @@
+<!doctype html>
+<!--
+    SFMC UX Tools: demo page of the Marketing Cloud page around Contact Builder, for the pictures of
+    the README. The capture script opens it under a made-up address of Marketing Cloud's page
+    (https://mc.demo.exacttarget.com/demo/contact-builder.html), where the extension tells the
+    frames of the apps who is signed in (dates-shell.js), and answers every request to that address
+    with the file of the local server. Contact Builder is the frame, contact-builder-list.html,
+    under the made-up address of Contact Builder of the same stack. demo/contact-builder-list.js
+    answers the requests of both to Marketing Cloud's API with made-up content.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>SFMC UX Tools: Contact Builder dates demo (made-up content)</title>
+        <link rel="icon" href="data:," />
+        <link rel="stylesheet" href="contact-builder-list.css" />
+        <script src="contact-builder-list.js"></script>
+        <script src="../dist/extension/dates-shell.js"></script>
+    </head>
+    <body class="demo-shell">
+        <iframe class="demo-app" title="Contact Builder"></iframe>
+    </body>
+</html>

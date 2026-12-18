@@ -46,8 +46,9 @@
     // where both pages pass calls on to the API: the Marketing Cloud page under /cloud/, Automation
     // Studio under its own path; what follows is the same
     const API = '/fuelapi/legacy/v1/beta/';
-    // where the Marketing Cloud page passes calls on to the accounts of the business units
-    const ACCOUNTS = '/cloud/fuelapi/platform-internal/v1/accounts';
+    // where the Marketing Cloud page (under /cloud/) and Automation Studio (under its own path) pass
+    // calls on to the accounts of the business units
+    const ACCOUNTS = '/fuelapi/platform-internal/v1/accounts';
     const MID = 100_000_001;
     const USER = {
         id: 11,
@@ -94,6 +95,10 @@
      * they were planned for in UTC
      * @returns {object} the automation
      */
+    // `?select` on the address of the list: with the checkboxes, symbols and buttons of
+    // automation-list.js, see automation-studio-list.html
+    const isSelectable = new URLSearchParams(location.search).has('select');
+
     const automation = (number, fields) => ({
         id: guid(`${fields.unit ?? ''}${fields.name}`),
         key: `${fields.name}_Key`,
@@ -235,6 +240,53 @@
         }),
     ];
 
+    // with `?select` the list has three more, for what the buttons above it leave alone: one that
+    // runs now, one whose schedule ran its only time, and one Marketing Cloud made for itself
+    const EXTRAS = [
+        automation(12, {
+            name: 'Big_Segment_Demo',
+            description: 'Builds the made-up segment of the January campaign',
+            schedule: {
+                rule: 'FREQ=DAILY;INTERVAL=1',
+                start: '2026-10-01T09:30:00',
+                zone: 'GMT Standard Time',
+                words: 'Runs every day at 9:30 AM London time',
+            },
+            average: 1800,
+            count: 76,
+            isRunning: true,
+        }),
+        automation(13, {
+            name: 'Autumn_Sale_Send_Demo',
+            description: 'Sent the made-up autumn sale email once',
+            schedule: {
+                rule: 'FREQ=DAILY;INTERVAL=1;COUNT=1',
+                start: '2026-11-27T09:00:00',
+                zone: 'GMT Standard Time',
+                status: 'none',
+                words: 'Ran once on November 27 at 9:00 AM London time',
+            },
+            average: 300,
+            count: 1,
+        }),
+        automation(14, {
+            name: 'Einstein_Scoring_Demo',
+            description: 'Made by Marketing Cloud for Einstein Engagement Scoring',
+            isSystem: true,
+            schedule: {
+                rule: 'FREQ=HOURLY;INTERVAL=1',
+                start: '2026-10-01T00:10:00',
+                zone: 'GMT Standard Time',
+                words: 'Runs every hour at 10 past',
+            },
+            average: 120,
+            count: 1824,
+        }),
+    ];
+    // the automations of the business unit the list shows; with `?select` a copy, from which the
+    // demo deletes
+    const LISTED = isSelectable ? [...AUTOMATIONS, ...EXTRAS] : AUTOMATIONS;
+
     /**
      * The schedule of an automation as Marketing Cloud keeps it.
      *
@@ -344,6 +396,23 @@
     }
 
     /**
+     * The status of an automation, as Marketing Cloud names it.
+     *
+     * @param {object} one the automation
+     * @returns {string} Running, Scheduled, PausedSchedule or Ready
+     */
+    function statusOf(one) {
+        if (one.isRunning) {
+            return 'Running';
+        }
+        const state = one.schedule?.status ?? 'active';
+        if (state === 'none' || !one.schedule) {
+            return 'Ready';
+        }
+        return state === 'paused' ? 'PausedSchedule' : 'Scheduled';
+    }
+
+    /**
      * An automation as its own page reads it.
      *
      * @param {object} one the automation
@@ -354,7 +423,8 @@
         key: one.key,
         name: one.name,
         description: one.description,
-        status: one.schedule ? 'Scheduled' : 'Ready',
+        status: statusOf(one),
+        automationType: one.schedule ? 'scheduled' : 'triggered',
         ...(one.schedule && {
             scheduledTime: nextRun(one),
             scheduleObject: scheduleObject(one.schedule),
@@ -622,6 +692,116 @@
         );
     }
 
+    // who gets an email about an automation, by name: addresses for errors and skipped runs, for
+    // completed runs, and the note of each type, as Automation Studio keeps one per type
+    const NOTIFIED = {
+        Daily_Import_Demo: {
+            Error: ['data-team@example.com', 'ops@example.com'],
+            Complete: ['data-team@example.com'],
+            notes: { Complete: 'The orders are loaded.' },
+        },
+        Hourly_Sync_Demo: { Error: ['ops@example.com', 'oncall@example.com'] },
+        Year_End_Send_Demo: { Complete: ['marketing@example.com'] },
+        Five_Minute_Feed_Demo: {
+            Error: ['ops@example.com'],
+            notes: { Error: 'Check the demo SFTP feed first.' },
+        },
+        Crm_Pull_Demo: { Error: ['crm-admin@example.com'], Complete: ['crm-admin@example.com'] },
+        Weekly_Newsletter_Demo: { Complete: ['marketing@example.com'] },
+        Nightly_Scoring_Demo: { Error: ['data-team@example.com'] },
+        Big_Segment_Demo: { Error: ['marketing@example.com'] },
+        Autumn_Sale_Send_Demo: { Complete: ['marketing@example.com'] },
+    };
+    // the notifications of each automation as Marketing Cloud stores them: one worker per address
+    const workers = new Map(
+        LISTED.map(({ id, name }) => {
+            const { notes = {}, ...types } = NOTIFIED[name] ?? {};
+            return [
+                id,
+                Object.entries(types).flatMap(([type, addresses]) =>
+                    addresses.map((address) => ({
+                        programId: id,
+                        notificationType: type,
+                        definition: address,
+                        body: notes[type] ?? '',
+                        channelType: 'Account',
+                    })),
+                ),
+            ];
+        }),
+    );
+    // what the API accepts as one address of a worker
+    const ADDRESS = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+    /**
+     * An answer without a body, as Marketing Cloud gives it to a write.
+     *
+     * @param {number} [status] its status
+     * @returns {Response} the answer
+     */
+    const empty = (status = 200) => new Response(null, { status });
+
+    /**
+     * Answers the writes of the bar above the list, and the reads of notifications, with `?select`:
+     * storing notifications, pausing and activating a schedule, deleting an automation. What a
+     * write answers proves nothing to the extension; it reads again, and gets what was stored.
+     *
+     * @param {string} asked what follows the address of the API, with its query
+     * @param {{method?: string, body?: string}} options how it was asked
+     * @returns {Response|undefined} the answer; nothing for what answer() answers
+     */
+    function change(asked, { method = 'GET', body } = {}) {
+        const address = new URL(asked, 'https://demo.invalid/');
+        const path = decodeURIComponent(address.pathname.slice(1));
+        const sent = body ? JSON.parse(body) : {};
+        if (path.startsWith('automations/notifications/')) {
+            const id = path.slice('automations/notifications/'.length);
+            if (!byId(id, LISTED)) {
+                return empty(404);
+            }
+            if (method === 'GET') {
+                const stored = workers.get(id);
+                // an automation without notifications is answered with its id alone
+                return Response.json(
+                    stored.length > 0 ? { programId: id, workers: stored } : { programId: id },
+                );
+            }
+            const list = Array.isArray(sent.workers) ? sent.workers : [];
+            if (list.some(({ definition: one = '' }) => !ADDRESS.test(one))) {
+                return Response.json(
+                    {
+                        message: 'Invalid email address format.',
+                        objectErrors: [{ error: 'Invalid email address format.' }],
+                    },
+                    { status: 400 },
+                );
+            }
+            workers.set(
+                id,
+                list.map((worker) => ({ ...worker, programId: id })),
+            );
+            return empty();
+        }
+        const action = address.searchParams.get('action');
+        if (method === 'POST' && path === 'bulk/automations/automation/definition/' && action) {
+            const one = byId(String(sent.id ?? ''), LISTED);
+            if (!one?.schedule || sent.scheduleObject?.id !== scheduleObject(one.schedule).id) {
+                return Response.json({ message: 'The schedule was not found.' }, { status: 400 });
+            }
+            one.schedule.status = action === 'pauseSchedule' ? 'paused' : 'active';
+            return empty();
+        }
+        if (method !== 'DELETE' || !path.startsWith('automation/Delete/')) {
+            return;
+        }
+        const one = byId(path.slice('automation/Delete/'.length), LISTED);
+        // as seen live: a running automation is not deleted, and yet the answer is the same
+        if (one && !one.isRunning) {
+            LISTED.splice(LISTED.indexOf(one), 1);
+        }
+        return empty();
+    }
+
     const passOn = fetch;
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the extension's scripts ask the page's fetch
     globalThis.fetch = async (url, options) => {
@@ -634,7 +814,12 @@
         if (at === -1) {
             return passOn(url, options);
         }
-        const found = answer(text.slice(at + API.length));
+        const asked = text.slice(at + API.length);
+        const changed = isSelectable ? change(asked, options) : undefined;
+        if (changed) {
+            return changed;
+        }
+        const found = answer(asked, LISTED);
         return found ? Response.json(found) : new Response('', { status: 404 });
     };
 
@@ -666,7 +851,7 @@
      * @param {HTMLElement} rows the body of the list's table
      */
     function fillList(rows) {
-        for (const one of AUTOMATIONS) {
+        for (const one of LISTED) {
             const row = document.createElement('tr');
             const name = document.createElement('td');
             name.className = 'overviewName';
@@ -680,8 +865,8 @@
             const type = document.createElement('td');
             type.textContent = one.schedule ? 'Scheduled' : 'File Drop';
             const status = document.createElement('td');
-            const isPaused = one.schedule?.status === 'paused';
-            status.textContent = isPaused || !one.schedule ? 'Ready' : 'Scheduled';
+            const state = statusOf(one);
+            status.textContent = ['Running', 'Scheduled'].includes(state) ? state : 'Ready';
             const lastRun = document.createElement('td');
             lastRun.className = 'lastActionCell';
             const [last] = runsOf(one, Date.now() - 30 * DAY, Date.now());
@@ -697,10 +882,70 @@
         }
     }
 
+    /**
+     * Draws the text of an element's title where the mouse rests on it, as the browser does: a
+     * picture or a video of a browser without a window has no tooltips of its own.
+     */
+    function showTitles() {
+        const tip = document.createElement('div');
+        tip.className = 'demo-tooltip';
+        tip.hidden = true;
+        document.body.append(tip);
+        addEventListener('mouseover', (event) => {
+            const owner = event.target instanceof Element && event.target.closest('[title]');
+            if (!owner?.title) {
+                tip.hidden = true;
+                return;
+            }
+            const { left, bottom } = owner.getBoundingClientRect();
+            tip.textContent = owner.title;
+            tip.style.left = `${left}px`;
+            tip.style.top = `${bottom + 6}px`;
+            tip.hidden = false;
+        });
+    }
+
+    /**
+     * Adds to the list what automation-list.js needs and runs it, with `?select`: the row above the
+     * list, the part of Chrome's API it uses, and its files of the built extension, in the order
+     * the manifest names them.
+     */
+    function loadListTools() {
+        document.querySelector('.repeater-header').hidden = false;
+        // the browser has an object chrome on every page, without the part of extensions
+        // eslint-disable-next-line unicorn/no-global-object-property-assignment -- where the built scripts look for Chrome's API
+        globalThis.chrome = {
+            ...globalThis.chrome,
+            runtime: {
+                // the built extension, seen from this page; an absolute address, as Chrome gives one
+                getURL: (file) => new URL(`../dist/extension/${file}`, location.href).href,
+            },
+        };
+        const style = document.createElement('link');
+        style.rel = 'stylesheet';
+        style.href = '../dist/extension/automation-list.css';
+        document.head.append(style);
+        for (const file of [
+            'automation-schedule-load.js',
+            'automation-list-rule.js',
+            'automation-list.js',
+        ]) {
+            const script = document.createElement('script');
+            script.src = `../dist/extension/${file}`;
+            // one after the other, as they are listed
+            script.async = false;
+            document.body.append(script);
+        }
+        showTitles();
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         const rows = document.querySelector('#demo-automations');
         if (rows) {
             fillList(rows);
+        }
+        if (rows && isSelectable) {
+            loadListTools();
         }
         // `?all` on the address of the Marketing Cloud page: all business units read already
         if (new URLSearchParams(location.search).has('all')) {

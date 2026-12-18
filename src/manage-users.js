@@ -45,7 +45,6 @@
     // between this script and manage-users-shell.js in the Marketing Cloud page
     const ABOUT = 'sfmc-ux-tools:manage-users:about';
     const TOLD = 'sfmc-ux-tools:manage-users:told';
-    const LINK_FIELD = 'sfmc-ux-tools-setup';
     // milliseconds after which the Marketing Cloud page counts as not listening
     const GIVE_UP = 15_000;
     // milliseconds after which a save that leads to no page counts as lost
@@ -483,9 +482,8 @@
     // how far the list of users is, and the drawing of those who can be added
     let reading = 'Reading the list of users …';
     let drawOptions;
-    // why there are no users, and the business unit the user of the extension is in
+    // why there are no users
     let unread;
-    let mid;
     const remove = button('button', 'Remove selected (0)', () => {
         propose(
             people
@@ -1170,7 +1168,7 @@
             }
             const said = say?.(change);
             if (said) {
-                item.append(make('span', 'why', ` ${said}`));
+                item.append('. ', make('span', 'why', said));
             }
             list.append(item);
         }
@@ -1244,6 +1242,7 @@
                 isRole ? 'Change role assignments' : 'Change business unit users',
             ),
             icon('added this dialog, which asks before anything is saved.'),
+            make('span', 'by', MADE_BY),
         );
         const body = make('div', 'body');
         const buttons = make('div', 'buttons');
@@ -1573,32 +1572,6 @@
     }
 
     /**
-     * Creates the button that copies a link to this page.
-     *
-     * @returns {HTMLButtonElement} the button
-     */
-    function linkButton() {
-        const copy = button('button', 'Copy link', () => {
-            const target = `${here.page}.${here.id}.${mid}`;
-            const app = isRole ? 'Roles' : 'BusinessUnits';
-            const address = `https://${SHELL}/cloud/?${LINK_FIELD}=${target}#app/Setup/${app}`;
-            // the pages around this frame do not let it use the clipboard any other way
-            const field = make('textarea', 'copy', address);
-            document.body.append(field);
-            field.select();
-            const isCopied = document.execCommand('copy');
-            field.remove();
-            copy.textContent = isCopied ? 'Copied' : 'Copy link';
-            if (!isCopied) {
-                status.textContent = address;
-            }
-        });
-        copy.disabled = true;
-        copy.title = `${MADE_BY}: copies a link that opens this page. Whoever opens it needs the extension and access to Setup in this business unit.`;
-        return copy;
-    }
-
-    /**
      * Puts the bar and the checkboxes on the page.
      */
     function draw() {
@@ -1621,7 +1594,6 @@
             label,
             remove,
             add,
-            ...(isShellKnown ? [copy] : []),
             status,
             panel,
         );
@@ -1655,7 +1627,6 @@
     async function load() {
         const [about, list] = await Promise.all([askShell(), listUsers()]);
         ({ users, isComplete } = list);
-        ({ mid } = about);
         own = rule.ownIds(about.me, users);
         roleNames = new Map(
             (Array.isArray(about.roles) ? about.roles : []).map(({ id, name }) => [
@@ -1667,7 +1638,6 @@
             roleName = roleNames.get(here.id);
             title = roleName ? `the role ${roleName}` : 'this role';
         }
-        copy.disabled = !rule.isNumber(mid);
         if (users.length === 0) {
             unread = UNREAD;
             status.textContent = UNREAD;
@@ -1683,7 +1653,6 @@
         drawOptions();
     }
 
-    const copy = linkButton();
     draw();
     const isLoaded = load();
     // in the background: a few at a time, so that those the dialog needs need not queue up

@@ -10,15 +10,19 @@
     'use strict';
 
     const { clean, guidOf, isNumber } = globalThis.sfmcUxToolsManageUsersRule;
-    // the rows of the list and the headings of its columns, as Marketing Cloud's grid draws them
+    // the rows of the list, as Marketing Cloud's grid draws them
     const ROWS = 'tr[id^="grid1_row_"]';
-    const HEADINGS = 'td.HeadingCell';
     const TICK = 'input[type="checkbox"]';
-    // the columns that count who has a role or is in a business unit, by their headings
-    const COUNTS = {
-        units: /^business units$/i,
-        users: /^(?:number of )?users$/i,
-    };
+    // The grid writes its columns into a script of the page, in the order of its data: per column
+    // its field, its heading, a type, a width and whether it shows. The fields are the same in
+    // every language of Marketing Cloud, the headings are not. Texts of the list stand in quotes
+    // there, with their own quotes escaped, so none of them can look like this.
+    const COLUMNS = /\['Columns',\[(.*?)\]\],\['ColumnDisplayOrder'/s;
+    const COLUMN = /\['([A-Za-z]*)','(?:[^'\\]|\\.)*',\d+,\d+,(?:true|false),/g;
+    // the fields that count who has a role or is in a business unit
+    const COUNTS = { UserCount: 'users', NumberOfUsers: 'users', BUCount: 'units' };
+    // a cell names its row and then the place of its column in the data
+    const CELL = /^grid1_cell_\d+_(\d+)$/;
     // as many digits as a whole number holds exactly
     const COUNT = /^\d{1,15}$/;
     // the bar in which Marketing Cloud says what came of the last action, and its look of an error
@@ -31,16 +35,20 @@
      * Finds the columns that hold a count.
      *
      * @param {Document} page the list
-     * @returns {Object.<string, number>} per name in COUNTS the place of its column in a row; a column that was not found is missing
+     * @returns {Object.<string, string>} per place of a column in the grid's data the name of its count; a column that was not found is missing
      */
     function columnsOf(page) {
         const columns = {};
-        for (const heading of page.querySelectorAll(HEADINGS)) {
-            const text = clean(heading.textContent);
-            const name = Object.keys(COUNTS).find((key) => COUNTS[key].test(text));
-            if (name) {
-                columns[name] = [...heading.parentElement.children].indexOf(heading);
+        const written = [...page.querySelectorAll('script:not([src])')]
+            .map((script) => COLUMNS.exec(script.textContent)?.[1])
+            .find((text) => text !== undefined);
+        let place = 0;
+        const found = (written ?? '').matchAll(COLUMN);
+        for (const [, field] of found) {
+            if (Object.hasOwn(COUNTS, field)) {
+                columns[place] = COUNTS[field];
             }
+            place++;
         }
         return columns;
     }
@@ -63,7 +71,7 @@
      * Reads a row of the list.
      *
      * @param {HTMLTableRowElement} row the row
-     * @param {Object.<string, number>} columns where the counts are, from columnsOf
+     * @param {Object.<string, string>} columns where the counts are, from columnsOf
      * @returns {{name: string, id?: string, users?: number, units?: number}} what it says; a count that is no whole number is missing
      */
     function rowOf(row, columns) {
@@ -73,9 +81,10 @@
         if (id) {
             read.id = id;
         }
-        for (const [name, place] of Object.entries(columns)) {
-            const text = clean(row.cells[place]?.textContent);
-            if (COUNT.test(text)) {
+        for (const cell of row.cells) {
+            const name = columns[CELL.exec(cell.id)?.[1]];
+            const text = clean(cell.textContent);
+            if (name && COUNT.test(text)) {
                 read[name] = Number(text);
             }
         }

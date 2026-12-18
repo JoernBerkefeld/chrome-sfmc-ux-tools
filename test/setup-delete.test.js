@@ -21,30 +21,63 @@ const QUESTION = 'item(s) are selected. Are you sure you want to delete the sele
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+const ROLE_HEADINGS = ['Name', 'External Key', 'Description', 'Users', 'Business Units'];
+const UNIT_HEADINGS = ['Name', 'Description', 'Parent Name', 'Number of Users', 'Status'];
+// the fields of the grid's data, the same in every language; the second one never shows
+const ROLE_FIELDS = ['Checked', 'ID', 'Name', 'ExternalKey', 'Description', 'UserCount', 'BUCount'];
+const UNIT_FIELDS = [
+    'Checked',
+    'BusinessUnitID',
+    'Name',
+    'Description',
+    'BusinessUnitParentName',
+    'NumberOfUsers',
+    'IntegrationStatus',
+];
+const HIDDEN = 1;
+// the place of a shown cell in the data: the hidden column is skipped
+const placeOf = (shown) => (shown < HIDDEN ? shown : shown + 1);
+
 /**
  * Builds a list as Marketing Cloud's grid draws it.
  *
  * @param {string[]} headings the headings after the column of the checkboxes
  * @param {{link: string, cells: string[], isTicked?: boolean}[]} rows the rows: the address of the name's link, and the cells after the checkbox, the name first
  * @param {string} [note] the bar above the list
+ * @param {string[]|null} [fields] the fields of the grid's data; null for a page without them
  * @returns {string} the page
  */
-function grid(headings, rows, note = '<div id="notification" style="display:none;"></div>') {
+function grid(
+    headings,
+    rows,
+    note = '<div id="notification" style="display:none;"></div>',
+    fields = headings === UNIT_HEADINGS ? UNIT_FIELDS : ROLE_FIELDS,
+) {
     const head = ['', ...headings]
         .map((text) => `<td class="HeadingCell"><span>${text}</span></td>`)
         .join('');
     const body = rows.map(
         ({ link, cells, isTicked }, at) =>
-            `<tr id="grid1_row_${at}" class="Row"><td class="DataCell ca-sel-row"><div><input type="checkbox" id="checkbox_grid1_Checked_${at}"${isTicked ? ' checked' : ''}></div></td><td class="DataCell"><a href="${link}">${cells[0]}</a></td>${cells
+            `<tr id="grid1_row_${at}" class="Row"><td id="grid1_cell_${at}_0" class="DataCell ca-sel-row"><div><input type="checkbox" id="checkbox_grid1_Checked_${at}"${isTicked ? ' checked' : ''}></div></td><td id="grid1_cell_${at}_${placeOf(1)}" class="DataCell"><a href="${link}">${cells[0]}</a></td>${cells
                 .slice(1)
-                .map((text) => `<td class="DataCell">${text}</td>`)
+                .map(
+                    (text, index) =>
+                        `<td id="grid1_cell_${at}_${placeOf(index + 2)}" class="DataCell">${text}</td>`,
+                )
                 .join('')}</tr>`,
     );
-    return `<!doctype html><html><body><form id="form1"><div id="header">${note}</div><table id="grid1"><tr class="HeadingRow">${head}</tr>${body.join('')}</table></form></body></html>`;
+    const titles = ['&nbsp;', '', ...headings];
+    const written = fields
+        ? `<script>grid1_level_0 = [\n['TableName',''],['Columns',[${fields
+              .map(
+                  (field, at) =>
+                      `['${field}','${(titles[at] ?? '').replaceAll("'", String.raw`\'`)}',1,100,true,'left','default',,0,true,]`,
+              )
+              .join(',')}]],['ColumnDisplayOrder',[0,2,3,4,5,6]]];</script>`
+        : '';
+    return `<!doctype html><html><body><form id="form1"><div id="header">${note}</div><table id="grid1"><tr class="HeadingRow">${head}</tr>${body.join('')}</table>${written}</form></body></html>`;
 }
 
-const ROLE_HEADINGS = ['Name', 'External Key', 'Description', 'Users', 'Business Units'];
-const UNIT_HEADINGS = ['Name', 'Description', 'Parent Name', 'Number of Users', 'Status'];
 const roleRow = (id, name, users, units, isTicked) => ({
     link: `RoleDetails.aspx?id=${id}`,
     cells: [name, name, '', users, units],
@@ -165,17 +198,50 @@ test('setup delete: the list is added once and no note is made up without anyone
     assert.equal(box.querySelector(`${PREFIX}link`), null);
 });
 
-test('setup delete: headings in another language give the names without counts', async () => {
+test('setup delete: headings in another language give the same counts and links', async () => {
     const { ask } = await open(
         ROLES,
         grid(
-            ['Nom', 'Clé', 'Description', 'Utilisateurs', 'Unités'],
+            ['Nom', "Clé de l'élément", 'Description', 'Utilisateurs', "Unités d'affaires"],
             [roleRow(ROLE, 'Role North', '5', '2', true)],
         ),
     );
     const box = await ask(1);
-    assert.equal(textOf(box.querySelector(`${PREFIX}item`)), 'Role North');
-    assert.equal(box.querySelector(`${PREFIX}link`), null);
+    assert.equal(
+        textOf(box.querySelector(`${PREFIX}item`)),
+        'Role North 5 users and 2 business units still have it. Manage Assignments',
+    );
+});
+
+test('setup delete: a list that does not say which column is which gives the names alone', async () => {
+    const rows = [roleRow(ROLE, 'Role North', '5', '2', true)];
+    const pages = [
+        // no script with the columns
+        grid(ROLE_HEADINGS, rows, undefined, null),
+        // columns with other fields
+        grid(ROLE_HEADINGS, rows, undefined, ['Checked', 'ID', 'Name', 'A', 'B', 'C', 'D']),
+    ];
+    for (const page of pages) {
+        const box = await (await open(ROLES, page)).ask(1);
+        assert.equal(textOf(box.querySelector(`${PREFIX}item`)), 'Role North');
+        assert.equal(box.querySelector(`${PREFIX}link`), null);
+    }
+});
+
+test('setup delete: a business unit refused in another language gets the link too', async () => {
+    const { document } = await open(
+        UNITS,
+        grid(
+            ['Name', 'Beschreibung', 'Übergeordnet', 'Anzahl der Benutzer', 'Status'],
+            [unitRow(UNIT, 'Unit North', '8')],
+            `<div id="notification" class="result-error">Die Business Unit [${UNIT}] kann nicht gelöscht werden.</div>`,
+            UNIT_FIELDS,
+        ),
+    );
+    assert.equal(
+        textOf(document.querySelector(`${PREFIX}hint`)),
+        'Unit North has 8 users. Remove them with Manage Users, then delete it again.',
+    );
 });
 
 test('setup delete: a count that is no number is left out', async () => {

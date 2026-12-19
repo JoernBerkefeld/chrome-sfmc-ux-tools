@@ -643,6 +643,7 @@ Marketing Cloud lists who has a role and who is in a business unit, but to chang
 - **People whose default business unit it is:** the window lists them and asks once for a new default business unit for all of them. Whoever is not in that business unit yet is added to it.
 - **Everywhere or in one business unit:** when you add a role, you choose where it counts. Removing takes away only the entry you ticked. If somebody still has the role in a business unit afterwards, it says so.
 - **You see why Save is off:** while you add users, a short red note next to **Do not add** says what is missing (**Choose where first.**) or that the same place was chosen twice for one user, and that drop-down gets a red frame.
+- **Many users at once:** the list of people you picked scrolls by itself, so **Save** stays in view.
 - **Nothing is saved without your OK:** a window lists every change first. Then the people are saved one after another, each one is checked, and you see the result.
 - **It never removes** your own access or the last administrator of an administrator role, and nobody is left without a default business unit.
 - **It stops** when anything else about a person changed, when you click **Stop after this user**, or when you close the window.

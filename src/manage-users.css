@@ -132,6 +132,12 @@ select.sfmc-ux-tools-manage-users-wrong {
     margin: 8px 0;
     padding-left: 20px;
 }
+/* the users picked for adding: the list scrolls by itself, so that Save and the page's own lists
+   below it stay in view however many are picked */
+.sfmc-ux-tools-manage-users-panel > .sfmc-ux-tools-manage-users-list {
+    max-height: 30vh;
+    overflow-y: auto;
+}
 .sfmc-ux-tools-manage-users-list li {
     margin: 4px 0;
     overflow-wrap: anywhere;

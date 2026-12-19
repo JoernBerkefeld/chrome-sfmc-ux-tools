@@ -1467,12 +1467,30 @@
                 })),
             );
         });
+        // says, per picked user, what keeps Save from working, and marks the choice to change
         const check = () => {
-            const keys = pending.map(({ user, where }) => `${user.id} ${where}`);
-            save.disabled =
-                pending.length === 0 ||
-                new Set(keys).size !== keys.length ||
-                (isRole && pending.some(({ where }) => !where));
+            const counts = new Map();
+            for (const { user, where } of pending) {
+                const key = `${user.id} ${where}`;
+                counts.set(key, (counts.get(key) ?? 0) + 1);
+            }
+            let isWrong = false;
+            for (const item of pending) {
+                const { user, where, select, note } = item;
+                let said = '';
+                if (isRole && !where) {
+                    // while the places are being read, there is nothing to choose yet
+                    said = item.isChoosable ? 'Choose where first.' : '';
+                    isWrong = true;
+                } else if (counts.get(`${user.id} ${where}`) > 1) {
+                    said = 'Chosen twice for this user: choose another place, or do not add.';
+                    isWrong = true;
+                }
+                note.textContent = said;
+                select?.classList.toggle(`${NAME}-wrong`, said !== '');
+                select?.setAttribute('aria-invalid', String(said !== ''));
+            }
+            save.disabled = pending.length === 0 || isWrong;
         };
         const draw = () => {
             const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -1507,7 +1525,10 @@
          * @param {object} user the user
          */
         async function pick(user) {
-            const item = { user };
+            // why Save does not work for this user, next to "Do not add"
+            const note = make('span', 'wrong-note');
+            note.setAttribute('role', 'status');
+            const item = { user, note };
             pending.push(item);
             const row = make('li');
             row.append(person(user), ' ');
@@ -1515,6 +1536,7 @@
                 const select = make('select', 'where');
                 select.setAttribute('aria-label', `Where ${user.name} gets the role`);
                 select.append(new Option('Reading …', ''));
+                item.select = select;
                 row.append(select, ' ');
                 fillContexts(select, item, check);
             }
@@ -1525,6 +1547,8 @@
                     check();
                     draw();
                 }),
+                ' ',
+                note,
             );
             picked.append(row);
             search.value = '';
@@ -1566,6 +1590,8 @@
                 item.whereName = contexts.find(({ id }) => id === select.value)?.name;
                 check();
             });
+            item.isChoosable = true;
+            check();
         } catch (ex) {
             select.replaceChildren(new Option(ex.message, ''));
         }
@@ -1658,5 +1684,24 @@
     // in the background: a few at a time, so that those the dialog needs need not queue up
     const search = few(READS_AT_ONCE, find);
     // the tests wait for it
-    shared.isSearched = Promise.all([isLoaded, ...groups.map((group) => search(group))]);
+    // next to "Add users": how far it is, so that nobody takes the bare names for all there is
+    let known = 0;
+    const tellSearch = () => {
+        const isBusy = known < groups.length;
+        status.classList.toggle(`${NAME}-busy`, isBusy);
+        if (isBusy) {
+            status.textContent = `Finding out who these users are: ${known} of ${groups.length} … Usernames and disabled users show up as they are found.`;
+        } else if (status.textContent !== UNREAD) {
+            status.textContent = '';
+        }
+    };
+    tellSearch();
+    shared.isSearched = Promise.all([
+        isLoaded,
+        ...groups.map(async (group) => {
+            await search(group);
+            known++;
+            tellSearch();
+        }),
+    ]);
 })();

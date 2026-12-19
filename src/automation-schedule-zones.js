@@ -370,6 +370,9 @@
      */
     const hoverOf = (original) =>
         `SFMC UX Tools: wrote this date the way your Marketing Cloud user is set up. Marketing Cloud wrote: ${original}`;
+    // the mouse-over of a date that was checked and is right as Marketing Cloud wrote it
+    const CHECKED =
+        'SFMC UX Tools: checked this date. It is in the time zone and the way of writing of your Marketing Cloud user.';
 
     // the ways of counting hours that go to 24, as the browser names them
     const CYCLES_OF_24 = new Set(['h23', 'h24']);
@@ -393,6 +396,7 @@
         rewrite,
         readWritten,
         hoverOf,
+        CHECKED,
         names: ZONES.keys().toArray(),
         zoneOf,
         wall,

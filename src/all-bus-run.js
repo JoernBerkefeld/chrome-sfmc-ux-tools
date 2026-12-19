@@ -780,6 +780,8 @@
         loadResult,
         countResult,
         notHome,
+        currentMid,
+        hasOwnRun,
         go: (address) => location.assign(address),
     };
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object

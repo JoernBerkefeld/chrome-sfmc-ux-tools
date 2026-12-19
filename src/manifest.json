@@ -438,20 +438,6 @@
             "world": "MAIN",
             "all_frames": true,
             "run_at": "document_start"
-        },
-        {
-            "matches": ["https://*.marketingcloudapps.com/*"],
-            "include_globs": ["https://jbinteractions.*"],
-            "js": [
-                "automation-schedule-zones.js",
-                "csv.js",
-                "dates-write.js",
-                "journey-failed-sends-rule.js",
-                "journey-failed-sends.js"
-            ],
-            "css": ["journey-failed-sends.css"],
-            "all_frames": true,
-            "run_at": "document_start"
         }
     ]
 }

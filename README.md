@@ -22,7 +22,6 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **How often an automation runs, and when next:** Automation Studio's list says it under each scheduled automation. Before, it only said when the automation ran last.
 - **Who gets an email when an automation fails:** Automation Studio's list shows it with a small symbol, and you can change the addresses of many automations at once.
 - **Dates and times in your own time zone:** lists that show US Central time, your computer's time zone or the American way of writing now follow your Marketing Cloud user.
-- **Failed emails of a journey in one list:** who did not get which email, and why, also as a CSV file.
 - **Roles and business units for several users at once:** add or remove people on the page of a role or a business unit, with a preview first.
 - **Transactional SMS, push and OTT messages in a list:** a new entry in the Mobile Studio menu shows them, and lets you create, change and delete them. Transactional emails are there too, to look at only. Marketing Cloud itself has no place for this.
 - **The Audit Trail on screen:** a new entry **Audit Trail** in your user menu, below **Setup**, lists what was changed in the account and who signed in. Marketing Cloud records this but has no screen for it.
@@ -79,7 +78,6 @@ Every section below starts with the platforms it works on: [![Engagement](images
 - **Email Studio**: an open data extension, for [the other data extensions of its folder](#jump-between-the-data-extensions-of-a-folder).
 - **Contact Builder and Email Studio**: an open data extension, for [its retention and synchronization](#retention-and-synchronization-of-a-data-extension).
 - **Journey Builder**: new journeys and their API events, for readable keys and for [a real name before saving](#journey-builder-a-real-name-before-saving).
-- **Journey Builder**: a journey that was started, for [the emails that failed](#journey-builder-which-emails-failed-and-why).
 - **Setup**: the pages for a new sender profile, send classification, delivery profile, file location, role or user, for readable keys.
 - **Read-only editors**, such as the summary step of an activity, get colours, explanations and underlines, but no suggestions and no fixes.
 - **Setup → Installed Packages**: the dialog with the list of scopes, and the list of packages, for [Last Auth Call and Client Secret Expires in colour](#installed-packages-see-at-a-glance-which-api-integrations-are-old-or-expiring).
@@ -370,25 +368,10 @@ Marketing Cloud shows many dates in another time zone than yours, or always the 
     - **Automation Studio, Activities:** created and modified follow the time zone of your computer and are always written the American way. Both now follow your Marketing Cloud user.
 - **Right times are written your way:** Automation Studio's **History**, the dates on an automation's own page, **Modified** in CloudPages and **Last Updated** in MobileConnect.
 - **Point at a date** to read what Marketing Cloud wrote.
+- **A date that is already right says so:** point at it and the mouse-over tells you that the extension checked it. A date without any mouse-over from the extension could not be checked.
 - **No guessing:** if the extension is not sure which moment a date stands for, it leaves the date alone.
 - **Your data is never touched:** dates inside the records of a data extension stay as they are.
 - **After you change the time zone of your user,** reload Marketing Cloud.
-
-### Journey Builder: which emails failed, and why
-
-[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
-
-Journey Builder's history mixes the steps of all contacts, and shows the reason of a failed email only one at a time.
-
-![The made-up running journey Demo Welcome Series with the button Failed sends next to Health, and its window: Period Last 30 days, Email activity All email activities (11), Read again and Save as CSV, the line 11 of 11 failed email sends read, the note that skipped contacts are not listed, and a table of contact key, email activity, time and reason, such as The contact has no email address or The email address is on the suppression list Demo Suppression List](images/journey-failed-sends.png)
-
-- **A button Failed sends** on every version of a journey that was started. In a narrow window, it is next to the name of the journey.
-- **It lists the contacts whose email failed:** contact key, email activity, time, and the reason in plain words.
-- **Choose** the last 24 hours, 7 days or 30 days, and one email activity or all. Marketing Cloud keeps this history for 30 days.
-- **Save the list as a CSV file** for Excel or any other spreadsheet.
-- **It says when something is missing:** if not everything could be read, it says how many of how many, and never claims that nothing failed.
-- **Not in the list:** contacts that Marketing Cloud skipped, for example because they are unsubscribed. Journey Builder does not count them as failed, and the window says so.
-- **Read only:** nothing is changed, and nothing leaves Marketing Cloud except the file you save.
 
 ### Journey Builder: a real name before saving
 
@@ -454,15 +437,22 @@ Automation Studio's list says when each automation ran last. How often it runs a
 
 An automation can send an email when it fails, skips a run or completes. Marketing Cloud shows who gets it only on each automation's own page, one by one.
 
-![Automation Studio's list of made-up automations with a checkbox and a symbol in front of each: red and blue halves, only red, only blue or all grey; above it Select all 14 shown, 2 selected, Edit notifications, Pause, Activate and Delete; the box under the mouse lists who gets an email about a runtime error or skipped run and about a completed run, with a note](images/automation-notifications.png)
+![Automation Studio's list of made-up automations with a checkbox and two bells in front of each: red and green, only red, only green or both grey; above it Select all 14 shown, 2 selected, Edit notifications, Pause, Activate and Delete; the box under the mouse lists who gets an email about a runtime error or skipped run and about a completed run, with a note](images/automation-notifications.png)
+
+![The window Edit notifications for four made-up automations: under Runtime Error or Skipped Run a row per address with in how many automations it is and the buttons Add to all 4 and Remove from all, oncall@example.com in green because the other three will get it, Remove all above the list, the field for a further address with Add, and the same for Run Completion](images/automation-notifications-form.png)
 
 ![The window Edit notifications before saving: for three made-up automations what they have now and what they will have, with oncall@example.com added to the error emails; Hourly_Sync_Demo under Already as wanted, Einstein_Scoring_Demo under Cannot be changed here because Marketing Cloud made it, and the button Change 3 automations](images/automation-notifications-preview.png)
 
-- **See who gets an email:** a small symbol in front of each automation. Its left half is red with an exclamation mark when somebody gets an email about errors and skipped runs. Its right half is blue with a tick when somebody gets one about completed runs. A grey half means nobody does.
+- **See who gets an email:** a small symbol in front of each automation. It is two bells. The left bell is red with an exclamation mark when somebody gets an email about errors and skipped runs. The right bell is green with a tick when somebody gets one about completed runs. A grey bell means nobody does.
 - **Point at the symbol** to read the addresses and notes.
 - **Select automations** with the checkbox in front of each one, or all that the list shows with **Select all**. When the list changes, for example after a search, the selection is cleared.
-- **Edit notifications** of all selected automations at once. For each of the two emails you choose: leave the addresses as they are, add some, remove some, or replace all. You can also write a new note.
-- **Paste many addresses at once,** separated by commas, semicolons or new lines. What is not an email address is marked.
+- **Edit notifications** of all selected automations at once. For each of the two emails, the window lists every address that is in use, and in how many of the selected automations.
+    - **Add to all** gives an address to the automations that do not have it yet.
+    - **Remove from all** takes one address away, **Remove all** every address.
+    - **A new address** is typed into the field below the list and goes to all selected automations.
+    - **Undo** on a row takes your choice back. Rows that will change are green (added) or red and struck through (removed).
+    - **A new note** can be written for everybody who gets the email.
+- **Type or paste many addresses at once:** a comma, a semicolon, a space, Enter or a click outside the field ends an address. What is not an email address is marked.
 - **See it before it is saved:** the window lists for each automation what it has now and what it will have. Nothing is saved before you confirm.
 - **Each automation is checked twice:** it is read again right before it is changed, and after. If somebody else changed its notifications meanwhile, it is skipped.
 - **It stops when something is unclear:** if an automation did not get what it should, the rest is left alone. **Stop after this automation** stops it yourself.
@@ -648,9 +638,11 @@ Marketing Cloud lists who has a role and who is in a business unit, but to chang
 - **Who has a role:** in **Setup → Roles**, **View Assignments** is now called **Manage Assignments**. There you can tick people and remove them together, or pick several people and add them in one go.
 - **Who is in a business unit:** in **Setup → Business Units**, **View Users** is now called **Manage Users**, with the same buttons.
 - **No waiting:** you can tick people right away. The extension finds out in the background who they are. Only if you click **Remove selected** before it knows the people you ticked, its window waits for them.
+- **You see that it is still looking:** next to **Add users**, a small turning ring and a line say how many people were found so far. Usernames and grey (disabled) users show up as they are found.
 - **You see who is who:** the username appears behind each name, and disabled users are grey.
 - **People whose default business unit it is:** the window lists them and asks once for a new default business unit for all of them. Whoever is not in that business unit yet is added to it.
 - **Everywhere or in one business unit:** when you add a role, you choose where it counts. Removing takes away only the entry you ticked. If somebody still has the role in a business unit afterwards, it says so.
+- **You see why Save is off:** while you add users, a short red note next to **Do not add** says what is missing (**Choose where first.**) or that the same place was chosen twice for one user, and that drop-down gets a red frame.
 - **Nothing is saved without your OK:** a window lists every change first. Then the people are saved one after another, each one is checked, and you see the result.
 - **It never removes** your own access or the last administrator of an administrator role, and nobody is left without a default business unit.
 - **It stops** when anything else about a person changed, when you click **Stop after this user**, or when you close the window.
@@ -659,6 +651,7 @@ Marketing Cloud lists who has a role and who is in a business unit, but to chang
 - **Integrations are marked:** the users of installed packages have a label, and **Select all** leaves them out.
 - **Deleting a role:** Marketing Cloud only asks "1 item(s) are selected". The question now lists the roles you ticked and says how many users and business units still have each one, with a link to **Manage Assignments**. Marketing Cloud deletes a role without asking again, even while someone still has it.
 - **Deleting a business unit:** the question lists the business units you ticked and says which still have users. Marketing Cloud does not delete a business unit while it has users.
+- **A red Delete button instead of OK** in both questions. When every business unit you ticked still has users, the button is hidden and only **Cancel** is left, because Marketing Cloud would refuse them all.
 - **"Business unit cannot be deleted because it has one or more users":** this error now names the business unit, says how many users it has, and links to **Manage Users**. Remove them there, then delete it again.
 - The numbers of users and the links when you delete show in every language of Marketing Cloud; the added texts themselves are in English.
 - The new names of the two buttons show only when Marketing Cloud is set to English.
@@ -972,6 +965,7 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
         - The search box works here too.
     - **Download CSV** saves the comparison on show: the rule, one column per business unit titled with its MID and name on two lines, the default, Salesforce's description and the extension's note. The file name has the MID of the top parent, such as `business-rules-all-bus-123456789-2026-12-06.csv`.
     - **Read again** starts a new run, which replaces both comparisons.
+    - **Your own changes are picked up:** when you open the panel, and each time Security Settings, the Login IP Allowlist or Account Settings load in Setup (as they do after you save), the business unit you are in is read again and its column is brought up to date. A line above the table names the business units that were read again, with the time. Changes made by others elsewhere need **Read again**.
     - **Kept only in this tab:** both comparisons stay until you close this browser tab, also when you close the panel. Open it again from the menu entry and they are there, without a new run. Once the browser tab is closed, they are gone. They are stored nowhere else.
     - **What it cannot see:** Marketing Cloud tabs opened before the extension was installed or updated, until they are reloaded, and tabs of sites where Chrome lets the extension run only on click. Other browsers and other Chrome profiles have their own sessions and are not switched.
 - **Read only:** the panel only reads. Only Salesforce Support can change business rules.
@@ -1026,6 +1020,7 @@ Each business unit has its own **security settings**: session timeout, when logi
     - **Show only differences** is ticked at first. The search box finds settings and values.
     - **Download CSV** saves the comparison on show.
     - **Read again** starts a new run, which replaces both comparisons.
+    - **Your own changes are picked up:** when you open the panel, and each time Security Settings, the Login IP Allowlist or Account Settings load in Setup (as they do after you save), the business unit you are in is read again and its column is brought up to date. A line above the table names the business units that were read again, with the time. Changes made by others elsewhere need **Read again**.
 - **Login IP Allowlist:** one more row, right under **IP Allowlisting List Source**, shows which IP addresses each business unit allows for logins (**Setup > Security > Login IP Allowlist**).
     - Each allowed range on its own line, with an empty line between entries, sorted by address: start and end address, where it applies in brackets, then the description someone gave it in grey, such as `192.0.2.0 – 192.0.2.255 (API+GUI) Office`. **API+GUI** stands for Marketing Cloud's "Any", **GUI** for "User interface" and **API** for "API calls". **No entries** when the list is empty.
     - **The parent business unit** always shows its list: that is the enterprise list itself.
@@ -1173,6 +1168,7 @@ The address of Content Builder is always the same, whatever you open in it. So y
 
 - **A button with the share sign** (three joined dots) that copies a link, in **Transactional Messages**, **Business Rules & Settings**, the **Automation calendar** and the **Audit Trail**.
 - **The link opens the same window** on the same tab or view, in the same business unit. It works for coworkers who have the extension too.
+- **In Transactional Messages the link also names the open message:** it opens the panel right on that email, SMS, push or chat message.
 - **Another business unit?** You are asked first. Then Marketing Cloud switches, and the window opens.
 - **Nothing starts by itself:** a link to a comparison of all business units shows the start page of it, not a run.
 - **Reload keeps it open.** Closing the window takes it out of the address.

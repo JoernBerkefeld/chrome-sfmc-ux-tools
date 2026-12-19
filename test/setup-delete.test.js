@@ -305,6 +305,48 @@ test('setup delete: the question about business units says which still have user
     assert.match(textOf(box.querySelector(`${PREFIX}title`)), /^Business units you ticked:$/);
 });
 
+// Marketing Cloud's confirming button of a dialog
+const confirmOf = (box) => box.querySelector('#mc-alert-ok-btn');
+
+test('setup delete: the confirming button is a red Delete, and is hidden when nothing can be deleted', async () => {
+    // one of two business units can go: Delete stays
+    const mixed = await open(
+        UNITS,
+        grid(UNIT_HEADINGS, [
+            unitRow(UNIT, 'Unit North', '8', true),
+            unitRow(OTHER_UNIT, 'Unit South', '0', true),
+        ]),
+    );
+    const some = confirmOf(await mixed.ask(2));
+    assert.equal(some.textContent, 'Delete');
+    assert.equal(some.hidden, false);
+    assert.ok(some.classList.contains('sfmc-ux-tools-setup-delete-confirm'));
+    assert.match(some.title, /^SFMC UX Tools: renamed this button from “OK”/);
+
+    // each ticked business unit has users: only Cancel is left
+    const full = await open(UNITS, grid(UNIT_HEADINGS, [unitRow(UNIT, 'Unit North', '8', true)]));
+    const box = await full.ask(1);
+    assert.equal(confirmOf(box).hidden, true);
+    assert.equal(box.querySelector('#mc-alert-cancel-btn').hidden, false);
+    // the dialog goes, and the button is used for another message: it is as it was
+    box.querySelector('#mc-alert-text').textContent = 'Saved.';
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(confirmOf(box).hidden, false);
+    assert.equal(confirmOf(box).textContent, 'OK');
+    assert.equal(box.querySelector('.sfmc-ux-tools-setup-delete-box'), null);
+
+    // a role is deleted even while someone has it: Delete, never hidden
+    const roles = await open(
+        ROLES,
+        grid(ROLE_HEADINGS, [roleRow(ROLE, 'Role North', '5', '2', true)]),
+    );
+    const role = confirmOf(await roles.ask(1));
+    assert.equal(role.textContent, 'Delete');
+    assert.equal(role.hidden, false);
+    // another dialog keeps its OK
+    assert.equal(confirmOf(await roles.ask(1, false)).textContent, 'OK');
+});
+
 test('setup delete: the error about a business unit with users gets the link', async () => {
     const { document } = await open(
         UNITS,

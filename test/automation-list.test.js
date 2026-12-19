@@ -22,7 +22,7 @@ const DELETE = 'legacy/v1/beta/automation/Delete/';
 const ACCOUNT = 'platform-internal/v1/accounts/@current';
 const TOKEN = 'platform/v1/tokenContext';
 const UNIT = { accountId: 7, name: 'Test unit' };
-const LEAVE = { mode: 'leave', addresses: [] };
+const LEAVE = { add: [], remove: [] };
 
 /**
  * Builds a notification as this extension holds it.
@@ -169,70 +169,132 @@ test("Marketing Cloud's own automations and those with unreadable activities are
     }
 });
 
-test('each way to change the addresses gives the complete list of notifications', () => {
+test('adding and removing addresses gives the complete list of notifications', () => {
     const { plan } = load();
     const workers = [
         worker('Error', 'a', 'note'),
         worker('Error', 'b', 'note'),
         worker('Complete', 'a', 'done'),
     ];
-    const change = (choice) => plan(workers, { Error: choice, Complete: LEAVE });
+    const change = (choice) => plan(workers, { Error: { ...LEAVE, ...choice }, Complete: LEAVE });
     const complete = worker('Complete', 'a', 'done');
     const c = 'c@example.com';
 
-    assert.deepEqual(change(LEAVE), workers);
+    assert.deepEqual(change({}), workers);
     // a new address gets the note the others of its type share; one that is there stays once
-    assert.deepEqual(change({ mode: 'add', addresses: ['A@example.com', c] }), [
+    assert.deepEqual(change({ add: ['A@example.com', c] }), [
         worker('Error', 'a', 'note'),
         worker('Error', 'b', 'note'),
         worker('Error', 'c', 'note'),
         complete,
     ]);
-    assert.deepEqual(change({ mode: 'remove', addresses: ['A@EXAMPLE.com', c] }), [
+    assert.deepEqual(change({ remove: ['A@EXAMPLE.com', c] }), [
         worker('Error', 'b', 'note'),
         complete,
     ]);
-    assert.deepEqual(change({ mode: 'replace', addresses: [c, 'b@example.com'] }), [
+    // both in one go, which replaces all when every address in use is removed
+    assert.deepEqual(change({ add: [c], remove: ['a@example.com'] }), [
         worker('Error', 'b', 'note'),
         worker('Error', 'c', 'note'),
         complete,
     ]);
-    assert.deepEqual(change({ mode: 'replace', addresses: [] }), [complete]);
+    assert.deepEqual(change({ add: [c], remove: ['a@example.com', 'b@example.com'] }), [
+        worker('Error', 'c', 'note'),
+        complete,
+    ]);
+    assert.deepEqual(change({ remove: ['a@example.com', 'b@example.com'] }), [complete]);
+});
+
+test('a type in which nothing was chosen keeps the very workers it has', () => {
+    const { plan, isSame } = load();
+    // the same address twice, as an automation can hold it
+    const workers = [worker('Error', 'a'), worker('Error', 'a'), worker('Complete', 'z')];
+    const after = plan(workers, { Error: LEAVE, Complete: { ...LEAVE, add: ['y@example.com'] } });
+    assert.deepEqual(after.slice(0, 2), workers.slice(0, 2));
+    assert.equal(isSame(plan(workers, { Error: LEAVE, Complete: LEAVE }), workers), true);
+    // and a choice that does not touch the address held twice leaves both
+    const other = { ...LEAVE, add: ['a@example.com'], remove: ['none@example.com'] };
+    assert.deepEqual(plan(workers, { Error: other, Complete: LEAVE }), workers);
+});
+
+test('leaving the field takes what is typed, but not on the way to a button, and nothing is drawn for nothing', async () => {
+    const at = await page({ 1: [stored('Error', 'a')], 2: [] });
+    await at.edit('1', '2');
+    const field = at.field('Error');
+    const input = at.find('address', field);
+    const blur = (relatedTarget = null) =>
+        input.dispatchEvent(new at.window.FocusEvent('blur', { relatedTarget }));
+    await at.press(PREVIEW);
+    const row = field.querySelector(`.${NAME}-row`);
+    blur();
+    assert.equal(field.querySelector(`.${NAME}-row`), row);
+    assert.match(at.find('mistake').textContent, /Nothing to change/);
+    input.value = 'b@example.com';
+    blur(at.find('to-all', field));
+    assert.equal(input.value, 'b@example.com');
+    blur();
+    assert.equal(at.rows(field).length, 2);
+    // a comma and Enter end an address too
+    for (const key of [',', 'Enter']) {
+        input.value = `${key.length}@example.com`;
+        input.dispatchEvent(new at.window.KeyboardEvent('keydown', { key, cancelable: true }));
+    }
+    assert.equal(at.rows(field).length, 4);
+});
+
+test('the keyboard stays in the part of the dialog after each of its buttons', async () => {
+    const at = await page({ 1: [stored('Error', 'a')], 2: [] });
+    await at.edit('1', '2');
+    const field = at.field('Error');
+    const focused = () => at.document.activeElement;
+    at.rows(field)[0].press('Remove from all');
+    assert.equal(focused().textContent, 'Undo');
+    at.rows(field)[0].press('Undo');
+    assert.equal(focused().textContent, 'Add to all 2');
+    at.find('remove-all', field).click();
+    assert.equal(focused(), at.find('address', field));
+    // a new address that is taken back leaves no row: the field gets the keyboard
+    at.field('Error', 'new@example.com');
+    at.find('add', field).click();
+    at.rows(field)[1].press('Undo');
+    assert.equal(focused(), at.find('address', field));
+    assert.equal(at.rows(field).length, 1);
+    // and it is back in the field, to be corrected
+    assert.equal(focused().value, 'new@example.com');
+    at.find('add', field).click();
+    // unless something else is typed there meanwhile: then it only goes
+    focused().value = 'other';
+    at.rows(field)[1].press('Undo');
+    assert.equal(focused().value, 'other');
+    assert.equal(at.rows(field).length, 1);
 });
 
 test('notes are kept per address unless a new one is written', () => {
     const { plan } = load();
     const workers = [worker('Error', 'a', 'one'), worker('Error', 'b', 'two')];
-    const change = (choice) => plan(workers, { Error: choice, Complete: LEAVE });
+    const change = (choice) => plan(workers, { Error: { ...LEAVE, ...choice }, Complete: LEAVE });
     // the notes differ, so a new address gets none of them
-    assert.deepEqual(change({ mode: 'add', addresses: ['c@example.com'] }), [
-        ...workers,
-        worker('Error', 'c'),
-    ]);
-    assert.deepEqual(change({ ...LEAVE, note: 'new' }), [
+    assert.deepEqual(change({ add: ['c@example.com'] }), [...workers, worker('Error', 'c')]);
+    assert.deepEqual(change({ note: 'new' }), [
         worker('Error', 'a', 'new'),
         worker('Error', 'b', 'new'),
     ]);
-    assert.deepEqual(change({ mode: 'remove', addresses: ['a@example.com'], note: '' }), [
-        worker('Error', 'b'),
-    ]);
+    assert.deepEqual(change({ remove: ['a@example.com'], note: '' }), [worker('Error', 'b')]);
     // a type nobody is told about has no note either
     assert.deepEqual(plan([], { Error: { ...LEAVE, note: 'new' }, Complete: LEAVE }), []);
 });
 
 test('what cannot be carried out is said before anything is shown', () => {
     const { mistake } = load();
-    const say = (Error, Complete = LEAVE) => mistake({ Error, Complete });
-    assert.match(say(LEAVE), /Nothing to change/);
-    assert.match(say({ mode: 'add', addresses: [] }), /Skipped Run: enter at least one address/);
-    assert.match(say(LEAVE, { mode: 'remove', addresses: [] }), /^Run Completion: enter/);
-    assert.match(say({ mode: 'add', addresses: ['x', 'a@example.com'] }), /“x” is not an email/);
-    assert.match(say({ mode: 'replace', addresses: ['x', 'y'] }), /“x”, “y” are not email/);
-    assert.equal(say({ mode: 'add', addresses: ['a@example.com'] }), undefined);
-    assert.equal(say({ mode: 'replace', addresses: [] }), undefined);
+    const say = (Error, Complete = {}) =>
+        mistake({ Error: { ...LEAVE, ...Error }, Complete: { ...LEAVE, ...Complete } });
+    assert.match(say({}), /Nothing to change/);
+    assert.match(say({ add: ['x', 'a@example.com'] }), /Skipped Run: “x” is not an email/);
+    assert.match(say({}, { add: ['x', 'y'] }), /^Run Completion: “x”, “y” are not email/);
+    assert.equal(say({ add: ['a@example.com'] }), undefined);
     // an odd address that is stored can be removed
-    assert.equal(say({ mode: 'remove', addresses: ['x'] }), undefined);
-    assert.equal(say({ ...LEAVE, note: '' }), undefined);
+    assert.equal(say({ remove: ['x'] }), undefined);
+    assert.equal(say({ note: '' }), undefined);
 });
 
 test('two lists of notifications are the same whatever their order and spelling', () => {
@@ -484,23 +546,35 @@ async function page(account, { answer = () => {}, kinds = {}, details = {} } = {
             await settle();
         },
         /**
-         * Chooses what to do with the addresses of a type.
+         * Finds the part of the dialog for a type and types into its field for a new address.
          *
          * @param {string} type the type
-         * @param {string} mode leave, add, remove or replace
-         * @param {string} [typed] what is typed into the field for the addresses
+         * @param {string} [typed] what is typed into the field; it is taken when the preview is asked for
          * @returns {Element} the part of the dialog for the type
          */
-        choose: (type, mode, typed = '') => {
+        field: (type, typed = '') => {
             const field = [...dialog().querySelectorAll('fieldset')].find(
                 (part) => part.dataset.type === type,
             );
-            const select = field.querySelector('select');
-            select.value = mode;
-            select.dispatchEvent(new window.Event('change', { bubbles: true }));
             find('address', field).value = typed;
             return field;
         },
+        /**
+         * Reads the rows of a part of the dialog.
+         *
+         * @param {Element} field the part
+         * @returns {{text: string, state: string, buttons: string[], press: (text: string) => void}[]} per row what it says before its buttons, its state, what its buttons say and a way to click one of them
+         */
+        rows: (field) =>
+            [...field.querySelectorAll(`.${NAME}-row`)].map((row) => ({
+                text: `${find('row-address', row).textContent} | ${find('share', row).textContent}`,
+                state: row.dataset.state,
+                buttons: [...row.querySelectorAll('button')].map((button) => button.textContent),
+                press: (text) =>
+                    [...row.querySelectorAll('button')]
+                        .find((button) => button.textContent === text)
+                        .click(),
+            })),
     };
 }
 
@@ -514,7 +588,7 @@ test('each row gets one checkbox and one symbol in its own cell, and no cell is 
         [...at.symbol(id).querySelectorAll('path')].map((path) =>
             path.getAttribute('class').slice(NAME.length + 1),
         );
-    // a lit half has a sign of its own, not only a colour
+    // a lit bell has a sign of its own, not only a colour
     assert.deepEqual(classes('1'), ['error', 'sign', 'off']);
     assert.deepEqual(classes('2'), ['off', 'off']);
     assert.deepEqual(classes('3'), ['off', 'complete', 'sign']);
@@ -613,8 +687,8 @@ test('the dialog shows what will change, changes it and gives it back', async ()
     });
     await at.edit('1', '2', '3');
     assert.match(at.text(), /Business unit: Test unit \(MID 7\)/);
-    assert.match(at.text(), /a@example\.com \(1\)/);
-    at.choose('Error', 'add', 'new@example.com');
+    assert.match(at.text(), /a@example\.comin 1 of 3/);
+    at.field('Error', 'new@example.com');
     await at.press(PREVIEW);
     assert.equal(at.written.length, 0);
     assert.match(
@@ -652,44 +726,171 @@ test('the dialog shows what will change, changes it and gives it back', async ()
     assert.equal(at.dialog(), null);
 });
 
-test('addresses become bubbles, wrong ones are marked and keep the preview away', async () => {
-    const at = await page({ 1: [stored('Error', 'a')] });
-    await at.edit('1');
-    const field = at.choose('Error', 'replace', 'x');
+test('typed addresses become rows, wrong ones are marked and keep the preview away', async () => {
+    const at = await page({ 1: [stored('Error', 'a')], 2: [] });
+    await at.edit('1', '2');
+    const field = at.field('Error', 'x');
     const input = at.find('address', field);
     // no list of the browser or of a password manager over the window
     assert.equal(input.autocomplete, 'off');
-    const bubbles = () =>
-        [...field.querySelectorAll(`.${NAME}-bubble`)].map((bubble) => bubble.firstChild.data);
+    assert.equal(field.querySelector('select'), null);
+    const texts = () => at.rows(field).map(({ text }) => text);
     const paste = new at.window.Event('paste', { cancelable: true });
     paste.clipboardData = { getData: () => ',b@example.com; c@example.com\nb@example.com' };
     input.setSelectionRange(1, 1);
     input.dispatchEvent(paste);
-    input.value = 'd@example.com';
-    input.dispatchEvent(new at.window.KeyboardEvent('keydown', { key: ';', cancelable: true }));
-    assert.deepEqual(bubbles(), ['⚠ ', 'b@example.com', 'c@example.com', 'd@example.com']);
+    // a semicolon, a comma, a space or Enter ends an address, and so does leaving the field
+    for (const [typed, key] of [
+        ['d@example.com', ';'],
+        ['e@example.com', ' '],
+    ]) {
+        input.value = typed;
+        input.dispatchEvent(new at.window.KeyboardEvent('keydown', { key, cancelable: true }));
+    }
+    input.value = 'f@example.com';
+    input.dispatchEvent(new at.window.Event('blur'));
+    assert.equal(input.value, '');
+    assert.deepEqual(texts(), [
+        'a@example.com | in 1 of 2',
+        '⚠ x | new, will be added to all 2',
+        'b@example.com | new, will be added to all 2',
+        'c@example.com | new, will be added to all 2',
+        'd@example.com | new, will be added to all 2',
+        'e@example.com | new, will be added to all 2',
+        'f@example.com | new, will be added to all 2',
+    ]);
     await at.press(PREVIEW);
     assert.match(at.find('mistake').textContent, /“x” is not an email address/);
-    at.find('take-out', field).click();
+    at.rows(field)[1].press('Undo');
     assert.equal(at.find('mistake').textContent, '');
-    assert.deepEqual(bubbles(), ['b@example.com', 'c@example.com', 'd@example.com']);
-    // an address in use is put in with a click
-    at.find('used', field).click();
+    assert.equal(texts().length, 6);
+    // what is still in the field counts too
+    input.value = 'g@example.com';
     await at.press(PREVIEW);
     assert.match(
         at.text(),
-        /a@example\.com → a@example\.com, b@example\.com, c@example\.com, d@example\.com/,
+        /nobody → b@example\.com, c@example\.com, d@example\.com, e@example\.com, f@example\.com, g@example\.com/,
     );
     // what was chosen is still there on the way back
     await at.press('Back');
-    assert.equal(bubbles().length, 4);
+    assert.equal(texts().length, 7);
+});
+
+test('an address in use is added to all or removed from all on its row, and Undo takes that back', async () => {
+    const at = await page({
+        1: [stored('Error', 'a'), stored('Error', 'b')],
+        2: [stored('Error', 'a')],
+        3: [],
+    });
+    await at.edit('1', '2', '3');
+    const field = at.field('Error');
+    const rows = () => at.rows(field);
+    assert.deepEqual(
+        rows().map(({ text, buttons }) => [text, buttons]),
+        [
+            ['a@example.com | in 2 of 3', ['Add to all 3', 'Remove from all']],
+            ['b@example.com | in 1 of 3', ['Add to all 3', 'Remove from all']],
+        ],
+    );
+    // each button names its address for a screen reader
+    assert.equal(
+        field.querySelector(`.${NAME}-to-all`).getAttribute('aria-label'),
+        'Add a@example.com to all 3 automations',
+    );
+    rows()[0].press('Add to all 3');
+    rows()[1].press('Remove from all');
+    assert.deepEqual(
+        rows().map(({ text, state, buttons }) => [text, state, buttons]),
+        [
+            ['a@example.com | in 2 of 3, will be added to the other 1', 'add', ['Undo']],
+            ['b@example.com | in 1 of 3, will be removed', 'remove', ['Undo']],
+        ],
+    );
+    await at.press(PREVIEW);
+    assert.match(
+        at.text(),
+        /name of 1Runtime Error or Skipped Run: a@example\.com, b@example\.com → a@example\.com/,
+    );
+    assert.match(at.text(), /name of 3Runtime Error or Skipped Run: nobody → a@example\.com/);
+    assert.match(at.text(), /Already as wanted \(1\)name of 2/);
+    await at.press('Back');
+    rows()[0].press('Undo');
+    rows()[1].press('Undo');
+    assert.deepEqual(
+        rows().map(({ state }) => state),
+        ['same', 'same'],
+    );
+    await at.press(PREVIEW);
+    assert.match(at.find('mistake').textContent, /Nothing to change/);
+});
+
+test('Remove all marks every address in use, and a typed one that is in use is kept for all', async () => {
+    const at = await page({
+        1: [stored('Error', 'a'), stored('Error', 'b')],
+        2: [stored('Error', 'b')],
+    });
+    await at.edit('1', '2');
+    const field = at.field('Error');
+    const removeAll = at.find('remove-all', field);
+    assert.equal(removeAll.hidden, false);
+    removeAll.click();
+    assert.equal(removeAll.hidden, true);
+    assert.deepEqual(
+        at.rows(field).map(({ state }) => state),
+        ['remove', 'remove'],
+    );
+    // typed in other capitals: the row of the address is used, not a second one
+    const input = at.find('address', field);
+    input.value = 'A@Example.com B@EXAMPLE.com new@example.com';
+    at.find('add', field).click();
+    assert.deepEqual(
+        at.rows(field).map(({ text, state }) => [text, state]),
+        [
+            ['b@example.com | in all 2', 'same'],
+            ['a@example.com | in 1 of 2, will be added to the other 1', 'add'],
+            ['new@example.com | new, will be added to all 2', 'add'],
+        ],
+    );
+    removeAll.click();
+    await at.press(PREVIEW);
+    assert.match(
+        at.text(),
+        /name of 1Runtime Error or Skipped Run: a@example\.com, b@example\.com → new@example\.com/,
+    );
+});
+
+test('one automation is spoken of as one, and a stored address that is none is not spread', async () => {
+    const one = await page({ 1: [stored('Error', 'a')] });
+    await one.edit('1');
+    const field = one.field('Error');
+    assert.deepEqual(
+        one.rows(field).map(({ text, buttons }) => [text, buttons]),
+        [['a@example.com | has it', ['Remove']]],
+    );
+    assert.equal(one.find('address', field).placeholder, 'Add an address to the automation');
+    // Run Completion has nobody: it says so and offers no Remove all
+    const complete = one.field('Complete');
+    assert.equal(one.find('hint', complete).hidden, false);
+    assert.equal(one.find('hint', complete).textContent, 'Nobody gets this email now.');
+    assert.equal(one.find('remove-all', complete).hidden, true);
+    assert.equal(one.find('hint', field).hidden, true);
+
+    const odd = await page({ 1: [{ ...stored('Error', 'a'), definition: 'odd' }], 2: [] });
+    await odd.edit('1', '2');
+    const part = odd.field('Error', 'ODD');
+    assert.deepEqual(odd.rows(part)[0].buttons, ['Remove from all']);
+    // typed, it is not spread either, and it can be removed
+    odd.find('add', part).click();
+    assert.equal(odd.rows(part)[0].state, 'same');
+    odd.rows(part)[0].press('Remove from all');
+    await odd.press(PREVIEW);
+    assert.match(odd.text(), /odd → nobody/);
 });
 
 test('a new note is written only when asked for', async () => {
     const at = await page({ 1: [stored('Error', 'a', 'old')] });
     await at.edit('1');
-    const field = at.choose('Error', 'leave');
-    assert.equal(at.find('bubbles', field).hidden, true);
+    const field = at.field('Error');
     assert.equal(at.find('note', field).hidden, true);
     at.find('check', field).click();
     assert.equal(at.find('note', field).hidden, false);
@@ -715,7 +916,7 @@ test('system automations, unknown types and unread ones are refused with a reaso
     assert.match(at.text(), /name of 2It has a notification of the type “Skip”/);
     assert.match(at.text(), /name of 3Its activities could not be read/);
     assert.match(at.text(), /name of 4Its notifications could not be read/);
-    at.choose('Complete', 'add', 'a@example.com');
+    at.field('Complete', 'a@example.com');
     await at.press(PREVIEW);
     await at.press('Change 1 automation');
     assert.deepEqual(
@@ -731,7 +932,7 @@ test('nothing is offered when the list of automations or the business unit canno
     );
     await unlisted.edit('1');
     assert.match(unlisted.text(), /list of automations could not be read/);
-    assert.equal(unlisted.dialog().querySelectorAll('select').length, 0);
+    assert.equal(unlisted.dialog().querySelectorAll('fieldset').length, 0);
 
     const nowhere = await page(
         { 1: [] },
@@ -739,7 +940,7 @@ test('nothing is offered when the list of automations or the business unit canno
     );
     await nowhere.edit('1');
     assert.match(nowhere.text(), /could not be read which business unit/);
-    assert.equal(nowhere.dialog().querySelectorAll('select').length, 0);
+    assert.equal(nowhere.dialog().querySelectorAll('fieldset').length, 0);
 });
 
 test('the business unit is named by its MID where its name cannot be read', async () => {
@@ -759,7 +960,7 @@ test('the run stops before the first write when the business unit changed', asyn
     let unit = UNIT;
     const at = await page({ 1: [] }, { answer: (path) => path === ACCOUNT && { body: unit } });
     await at.edit('1');
-    at.choose('Error', 'add', 'a@example.com');
+    at.field('Error', 'a@example.com');
     await at.press(PREVIEW);
     unit = { accountId: 8, name: 'Other unit' };
     await at.press('Change 1 automation');
@@ -773,7 +974,7 @@ test('the run stops before the first write when the business unit changed', asyn
 test('an automation that was changed after the preview is skipped, also by Undo', async () => {
     const at = await page({ 1: [], 2: [] });
     await at.edit('1', '2');
-    at.choose('Error', 'add', 'a@example.com');
+    at.field('Error', 'a@example.com');
     await at.press(PREVIEW);
     at.account[1] = [stored('Error', 'other')];
     await at.press('Change 2 automations');
@@ -809,7 +1010,7 @@ test('an automation that was changed after the preview is skipped, also by Undo'
 async function preview(account, options) {
     const at = await page(account, options);
     await at.edit(...Object.keys(account));
-    at.choose('Error', 'add', 'a@example.com');
+    at.field('Error', 'a@example.com');
     await at.press(PREVIEW);
     return at;
 }

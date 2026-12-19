@@ -20,6 +20,7 @@
     const VALUES = 'sfmc-ux-tools:security:values';
     const COMPARE = 'sfmc-ux-tools:security:compare';
     const READY = 'sfmc-ux-tools:security:ready';
+    const LOADED = 'sfmc-ux-tools:security:loaded';
     const PAGE = '/Content/Administration/SecuritySettings.aspx';
     const MARK = 'data-sfmc-ux-tools-security-compare';
     const LABEL = 'Compare business units';
@@ -721,6 +722,9 @@
         );
         if (page) {
             addCompare(shellOrigin, page.after);
+            // the page loads again after a save: the Marketing Cloud page then reads this
+            // business unit anew for the comparison it keeps. Nothing of the page is sent
+            window.top.postMessage({ type: LOADED }, shellOrigin);
         }
     }
 })();

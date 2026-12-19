@@ -200,30 +200,25 @@
      *
      * @param {object[]} own the workers of that type
      * @param {string} type the type
-     * @param {{mode: string, addresses: string[], note?: string}} choice what to do, see plan()
-     * @returns {object[]} the workers of that type afterwards
+     * @param {{add: string[], remove: string[], note?: string}} choice what to do, see plan()
+     * @returns {object[]} the workers of that type afterwards; the very ones it has where nothing was chosen
      */
-    function planType(own, type, { mode, addresses, note }) {
-        if (mode === 'leave' && note === undefined) {
+    function planType(own, type, { add, remove, note }) {
+        if (note === undefined && !add.length && !remove.length) {
             return own;
         }
-        const named = new Set(addresses.map((address) => same(address)));
-        const isNamed = ({ address }) => named.has(same(address));
-        let kept = own;
-        if (mode === 'remove') {
-            kept = own.filter((worker) => !isNamed(worker));
-        } else if (mode === 'replace') {
-            kept = own.filter((worker) => isNamed(worker));
-        }
+        const gone = new Set(remove.map((address) => same(address)));
+        const kept = own.filter(({ address }) => !gone.has(same(address)));
         // Automation Studio has one note per type, so a new address gets the one that is there;
         // where the notes differ, none of them is taken for it
         const notes = new Set(own.map((worker) => worker.note));
         const [shared] = notes.size === 1 ? notes : [''];
-        const added =
-            mode === 'add' || mode === 'replace'
-                ? addresses.map((address) => ({ type, address, note: shared }))
-                : [];
-        return once([...kept, ...added]).map((worker) => ({
+        // only what is added is looked at: an address the automation holds twice stays twice
+        const held = new Set(kept.map(({ address }) => same(address)));
+        const added = once(add.map((address) => ({ type, address, note: shared }))).filter(
+            ({ address }) => !held.has(same(address)),
+        );
+        return [...kept, ...added].map((worker) => ({
             ...worker,
             note: note ?? worker.note,
         }));
@@ -233,7 +228,7 @@
      * Works out all notifications of an automation after a change.
      *
      * @param {object[]} workers the workers it has
-     * @param {Object.<string, {mode: string, addresses: string[], note?: string}>} choices by type what to do: leave, add, remove or replace with the addresses, and the new note of all addresses of the type, if it gets one
+     * @param {Object.<string, {add: string[], remove: string[], note?: string}>} choices by type the addresses that all are to have, those that none is to have, and the new note of all addresses of the type, if it gets one
      * @returns {object[]} the complete list of its workers afterwards
      */
     function plan(workers, choices) {
@@ -249,27 +244,21 @@
     /**
      * Says what is wrong with what was chosen in the dialog.
      *
-     * @param {Object.<string, {mode: string, addresses: string[], note?: string}>} choices see plan()
+     * @param {Object.<string, {add: string[], remove: string[], note?: string}>} choices see plan()
      * @returns {string|undefined} what is wrong; nothing when it can be done
      */
     function mistake(choices) {
         for (const { type, label } of TYPES) {
-            const { mode, addresses } = choices[type];
-            if (mode === 'leave') {
-                continue;
-            }
-            const wrong = addresses.filter((address) => !isAddress(address));
             // an address to remove only has to be one that is there
-            if (mode !== 'remove' && wrong.length) {
+            const wrong = choices[type].add.filter((address) => !isAddress(address));
+            if (wrong.length) {
                 return `${label}: ${wrong.map((address) => `“${address}”`).join(', ')} ${wrong.length === 1 ? 'is not an email address' : 'are not email addresses'}.`;
             }
-            if (mode !== 'replace' && !addresses.length) {
-                return `${label}: enter at least one address to ${mode}.`;
-            }
         }
-        const isChosen = TYPES.some(
-            ({ type }) => choices[type].mode !== 'leave' || choices[type].note !== undefined,
-        );
+        const isChosen = TYPES.some(({ type }) => {
+            const { add, remove, note } = choices[type];
+            return add.length > 0 || remove.length > 0 || note !== undefined;
+        });
         return isChosen ? undefined : 'Nothing to change was chosen yet.';
     }
 

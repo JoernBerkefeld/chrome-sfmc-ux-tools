@@ -264,6 +264,91 @@ function browser({ isAnswering = true, isAddingInit = true } = {}) {
     };
 }
 
+const LOADED = 'sfmc-ux-tools:security:loaded';
+
+/**
+ * A tab that keeps a comparison of the parent and the child, both with 30 minutes, while the
+ * child, which the tab is in, has 45 by now.
+ *
+ * @returns {object} the tab, loaded
+ */
+async function keptOld() {
+    const tab = browser();
+    tab.state.storage[RESULT] = JSON.stringify({
+        at: '2026-01-02T03:04:05.000Z',
+        isHome: true,
+        start: CHILD,
+        units: [PARENT, CHILD],
+        results: { [PARENT.mid]: settings('30 minutes'), [CHILD.mid]: settings('30 minutes') },
+        failed: [],
+    });
+    tab.load();
+    await settle();
+    return tab;
+}
+const keptNow = (tab) => JSON.parse(tab.state.page.sessionStorage.getItem(RESULT));
+
+test('a settings page that loads inside Setup has the open business unit read again into the comparison', async () => {
+    const tab = await keptOld();
+    // only the members host of the stack is heard
+    tab.state.answer({ type: LOADED }, { origin: 'https://evil.example.com' });
+    await settle();
+    assert.equal(tab.state.asked.length, 0);
+    assert.equal(keptNow(tab).updated, undefined);
+
+    tab.state.answer({ type: LOADED });
+    await settle();
+    const kept = keptNow(tab);
+    assert.deepEqual(kept.results[CHILD.mid], settings('45 minutes'));
+    assert.deepEqual(kept.results[PARENT.mid], settings('30 minutes'));
+    assert.deepEqual(Object.keys(kept.updated), [CHILD.mid]);
+    // nothing was switched, and no panel opened
+    assert.equal(tab.state.gone.length, 0);
+    assert.equal(tab.panel(), null);
+
+    // what is the same as kept is not marked anew
+    const { updated } = kept;
+    tab.state.answer({ type: LOADED });
+    await settle();
+    assert.deepEqual(keptNow(tab).updated, updated);
+
+    // the panel says which business unit was read again
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    assert.match(tab.texts('kept')[0], /^Read again since, after a change: Made-up Child \(/u);
+});
+
+test('opening the panel reads the open business unit again, and the table on show follows', async () => {
+    const tab = await keptOld();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    assert.deepEqual(keptNow(tab).results[CHILD.mid], settings('45 minutes'));
+    assert.match(tab.panel().querySelector(':scope tbody').textContent, /45 minutes/u);
+    assert.match(tab.texts('kept')[0], /Made-up Child/u);
+});
+
+test('nothing is read again for a business unit that is not compared, and a read in part changes nothing', async () => {
+    const away = await keptOld();
+    away.state.current = '999999';
+    away.state.answer({ type: LOADED });
+    await settle();
+    assert.equal(away.state.asked.length, 0);
+    assert.equal(keptNow(away).updated, undefined);
+
+    const tab = await keptOld();
+    const whole = ANSWERS[CHILD.mid];
+    ANSWERS[CHILD.mid] = {
+        data: { ...settings('45 minutes'), accountError: 'Made-up reason.' },
+    };
+    try {
+        tab.state.answer({ type: LOADED });
+        await settle();
+    } finally {
+        ANSWERS[CHILD.mid] = whole;
+    }
+    assert.deepEqual(keptNow(tab).results[CHILD.mid], settings('30 minutes'));
+});
+
 test('the compare message opens the prepare block only from the members host of the stack', async () => {
     const tab = browser();
     tab.load();
@@ -803,6 +888,9 @@ test('the top parent shows its own Login IP Allowlist, which is the enterprise l
             ['Uses the enterprise list', true],
         ],
     );
+    // the setting that names the list stays above it, although all business units have the same
+    assert.equal(row.previousElementSibling.firstChild.textContent, 'IP Allowlisting List Source');
+    assert.equal(tab.panel().querySelector('input[type="checkbox"]').checked, true);
 });
 
 test('the CSV has the entries of the Login IP Allowlist on one line', async () => {
@@ -862,6 +950,8 @@ test('the Security Settings tab shows when the panel opens on it with only the b
 
 test('the Account Settings follow the Security Settings, and say why where they could not be read', async () => {
     const tab = browser();
+    // the tab is in a business unit that is not compared, so nothing of it is read again
+    tab.state.current = '999999';
     const withAccount = {
         ...settings('30 minutes'),
         sections: [
@@ -906,6 +996,8 @@ test('the Account Settings follow the Security Settings, and say why where they 
 
 test('one line says why where no business unit had its Account Settings read', async () => {
     const tab = browser();
+    // the tab is in a business unit that is not compared, so nothing of it is read again
+    tab.state.current = '999999';
     const failed = {
         ...settings('30 minutes'),
         accountError:

@@ -867,6 +867,25 @@
         state = '';
         text = '';
         showView(id);
+        // what the user changed in this business unit since the comparison was read
+        globalThis.sfmcUxToolsAllBusBoth?.refresh();
+    }
+
+    /**
+     * Draws a comparison again, if the panel shows it right now: not while its tab shows the
+     * start of a run or something else.
+     *
+     * @param {'all'|'security'} id the view of the comparison
+     */
+    function redraw(id) {
+        const tab = [...(views?.children ?? [])].find((item) => item.dataset.view === id);
+        if (
+            dialog?.open &&
+            tab?.getAttribute('aria-selected') === 'true' &&
+            body.querySelector(`.${NAME}-compared`)
+        ) {
+            showView(id);
+        }
     }
 
     /**
@@ -938,6 +957,7 @@
         ask,
         currentUnit,
         open,
+        redraw,
         legend,
         folded,
         panel: () => ({ body, say, unitLine, about, close: () => dialog?.close() }),

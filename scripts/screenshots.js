@@ -1237,54 +1237,6 @@ async function journeyName(context) {
     await page.close();
 }
 
-// the button and the window "Failed sends" of Journey Builder
-const FAILED_SENDS_BUTTON = '.sfmc-ux-tools-failed-sends-button';
-const FAILED_SENDS = '.sfmc-ux-tools-failed-sends-panel';
-
-/**
- * Journey Builder: the button "Failed sends" next to Health on a running journey version, and
- * the window it opens with the failed emails of the last 30 days, their reasons and the filters.
- *
- * @param {object} context browser, origin and problems
- */
-async function journeyFailedSends(context) {
-    const page = await openPage(context.browser, context.origin, context.problems, SHARP);
-    await page.goto(
-        `${JOURNEY_BUILDER}/demo/journey-failed-sends.html#7d3a1c52-0b4e-4f6a-9c21-5e8f0a6b2d41/2`,
-    );
-    await expect(
-        page,
-        'the button Failed sends right after Health',
-        (button) =>
-            document.querySelector(button)?.previousElementSibling?.textContent === 'Health',
-        FAILED_SENDS_BUTTON,
-    );
-    await page.click(FAILED_SENDS_BUTTON);
-    await expect(
-        page,
-        'the 11 failed sends of 2 email activities, all read, with their reasons',
-        (panel) => {
-            const open = document.querySelector(`${panel}[open]`);
-            const rows = open?.querySelectorAll(':scope tbody tr') ?? [];
-            return (
-                rows.length === 11 &&
-                open.querySelector('.sfmc-ux-tools-failed-sends-note').textContent ===
-                    '11 of 11 failed email sends read. Last 30 days.' &&
-                open.querySelectorAll('select')[1].options.length === 3 &&
-                [...rows].some((row) => row.textContent.includes('suppression list'))
-            );
-        },
-        FAILED_SENDS,
-    );
-    await pause(200);
-    await picture(
-        page,
-        'journey-failed-sends.png',
-        await regionOf(page, [FAILED_SENDS_BUTTON, FAILED_SENDS]),
-    );
-    await page.close();
-}
-
 /**
  * Installed packages, as an animation: Select all ticks every scope, also those further down.
  *
@@ -2357,7 +2309,7 @@ async function expectResult(page, result) {
 }
 
 /**
- * Automation Studio: the symbols of who gets an email about errors (red) and completed runs (blue)
+ * Automation Studio: the symbols of who gets an email about errors (a red bell) and completed runs (a green bell)
  * in front of each automation, the checkboxes, two of them ticked, and the bar with Select all,
  * Edit notifications, Pause, Activate and Delete; with the mouse-over of a symbol.
  *
@@ -2434,9 +2386,19 @@ async function automationNotificationsPreview(context) {
         (selector) => document.querySelector(selector),
         field,
     );
-    await page.select(`${field} select`, 'add');
-    await page.type(`${field} input`, 'oncall@example.com');
+    await page.type(`${field} input[type="text"]`, 'oncall@example.com');
     await page.keyboard.press('Enter');
+    await expect(
+        page,
+        'the row of the new address in Edit notifications',
+        (selector) => document.querySelector(`${selector} li[data-state="add"]`),
+        field,
+    );
+    await picture(
+        page,
+        'automation-notifications-form.png',
+        await regionOf(page, [LIST_DIALOG], { margin: 0 }),
+    );
     await clickButton(page, LIST_DIALOG, 'Show what will change');
     await expectHeadings(page, 'the preview of Edit notifications', [
         'Will be changed (3)',
@@ -2610,7 +2572,6 @@ const CAPTURES = {
     readableKeys,
     journeyKey,
     journeyName,
-    journeyFailedSends,
     scopes,
     sqlCheck,
     recordSearch,

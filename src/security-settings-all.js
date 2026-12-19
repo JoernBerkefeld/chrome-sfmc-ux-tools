@@ -33,6 +33,7 @@
     const READ = 'sfmc-ux-tools:security:read';
     const VALUES = 'sfmc-ux-tools:security:values';
     const READY = 'sfmc-ux-tools:security:ready';
+    const LOADED = 'sfmc-ux-tools:security:loaded';
 
     const shared = globalThis.sfmcUxToolsBusinessRules;
     const engine = globalThis.sfmcUxToolsAllBus;
@@ -332,7 +333,10 @@
                     continue;
                 }
 
-                lines.push(allowlistIn(section.title));
+                // and the two stay together: the list says little without the setting above it
+                const list = allowlistIn(section.title);
+                lines.at(-1).shownWith = list;
+                lines.push(list);
                 isPlaced = true;
             }
         }
@@ -384,7 +388,7 @@
         const words = text.trim().toLowerCase();
         return lines.filter(
             (item) =>
-                (!isOnlyDiffering || item.isDiffering) &&
+                (!isOnlyDiffering || item.isDiffering || item.shownWith?.isDiffering) &&
                 (!words ||
                     [item.section, item.label, ...item.cells].some((value) =>
                         value.toLowerCase().includes(words),
@@ -530,6 +534,10 @@
         const parts = [
             make('p', 'compared', `Read${when}: ${result.units.length} business units.`),
         ];
+        const again = globalThis.sfmcUxToolsAllBusBoth?.updatedLine(result);
+        if (again) {
+            parts.push(make('p', 'kept', again));
+        }
         const failures = result.failed ?? [];
         for (const failed of failures) {
             const said = `Not read: ${failed.name} (MID ${failed.mid}). ${failed.reason}`;
@@ -634,5 +642,13 @@
         isFromSetup = true;
         shared.open('security');
         isFromSetup = false;
+    });
+
+    // a page of the settings loaded inside Setup, as it does after a save: what the comparison
+    // kept holds of this business unit is read again
+    window.addEventListener('message', (event) => {
+        if (event.origin === MEMBERS && event.data?.type === LOADED) {
+            globalThis.sfmcUxToolsAllBusBoth?.refresh();
+        }
     });
 })();

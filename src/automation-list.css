@@ -101,15 +101,15 @@ input.sfmc-ux-tools-automation-list-check {
     line-height: 0;
     margin-left: 6px;
     vertical-align: middle;
-    width: 26px;
+    width: 28px;
 }
-/* nothing is known yet, or it could not be read: a dashed outline instead of two grey halves */
+/* nothing is known yet, or it could not be read: a dashed outline instead of two grey bells */
 .sfmc-ux-tools-automation-list-symbol-unknown path {
     fill: none;
     stroke-dasharray: 2 2;
 }
 .sfmc-ux-tools-automation-list-off {
-    fill: #ececec;
+    fill: #fff;
     stroke: #939393;
 }
 .sfmc-ux-tools-automation-list-error {
@@ -117,15 +117,15 @@ input.sfmc-ux-tools-automation-list-check {
     stroke: #ba0517;
 }
 .sfmc-ux-tools-automation-list-complete {
-    fill: #0b5cab;
-    stroke: #0b5cab;
+    fill: #2e844a;
+    stroke: #2e844a;
 }
 .sfmc-ux-tools-automation-list-sign {
     fill: none;
     stroke: #fff;
     stroke-linecap: round;
     stroke-linejoin: round;
-    stroke-width: 1.6;
+    stroke-width: 1.4;
 }
 .sfmc-ux-tools-automation-list-dialog {
     background: #fff;
@@ -197,65 +197,71 @@ input.sfmc-ux-tools-automation-list-check {
     padding: 0 4px;
     width: auto;
 }
-.sfmc-ux-tools-automation-list-now {
-    margin-bottom: 6px;
+/* the rows of the addresses of one type: the address, how many have it, and its buttons */
+ul.sfmc-ux-tools-automation-list-rows {
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    list-style: none;
+    margin: 0 0 6px;
+    padding: 0;
+}
+.sfmc-ux-tools-automation-list-row {
+    align-items: center;
+    border-left: 3px solid transparent;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 4px 8px;
+}
+.sfmc-ux-tools-automation-list-row + .sfmc-ux-tools-automation-list-row {
+    border-top: 1px solid #e5e5e5;
+}
+.sfmc-ux-tools-automation-list-row[data-state='add'] {
+    background: #ebf7e6;
+    border-left-color: #2e844a;
+}
+.sfmc-ux-tools-automation-list-row[data-state='remove'] {
+    background: #fef1ee;
+    border-left-color: #ba0517;
+}
+.sfmc-ux-tools-automation-list-row-address {
     overflow-wrap: anywhere;
 }
-.sfmc-ux-tools-automation-list-used {
-    background: #f3f3f3;
-    border: 1px solid #c9c9c9;
-    border-radius: 12px;
-    color: #181818;
-    cursor: pointer;
-    font: inherit;
-    margin: 0 4px 4px 0;
-    padding: 0 8px;
+.sfmc-ux-tools-automation-list-row[data-state='remove'] .sfmc-ux-tools-automation-list-row-address {
+    text-decoration: line-through;
 }
-.sfmc-ux-tools-automation-list-used:disabled {
-    cursor: default;
+.sfmc-ux-tools-automation-list-row-address.sfmc-ux-tools-automation-list-invalid {
+    color: #8e030f;
 }
-select.sfmc-ux-tools-automation-list-mode {
+.sfmc-ux-tools-automation-list-share {
+    color: #5c5c5c;
+    flex: 1 1 auto;
+}
+.sfmc-ux-tools-automation-list-row button,
+button.sfmc-ux-tools-automation-list-add,
+button.sfmc-ux-tools-automation-list-remove-all {
     background: #fff;
     border: 1px solid #c9c9c9;
     border-radius: 4px;
-    color: #181818;
-    display: block;
-    font: inherit;
-    height: auto;
-    margin: 0 0 6px;
-    padding: 4px 8px;
-    width: auto;
-}
-.sfmc-ux-tools-automation-list-bubbles {
-    border: 1px solid #c9c9c9;
-    border-radius: 4px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 4px;
-}
-.sfmc-ux-tools-automation-list-bubble {
-    background: #eaf5fe;
-    border: 1px solid #aacbff;
-    border-radius: 12px;
-    overflow-wrap: anywhere;
-    padding: 0 4px 0 8px;
-}
-.sfmc-ux-tools-automation-list-bubble.sfmc-ux-tools-automation-list-invalid {
-    background: #feded8;
-    border: 1px dashed #ba0517;
-    color: #8e030f;
-}
-.sfmc-ux-tools-automation-list-take-out {
-    background: none;
-    border: 0;
-    color: inherit;
+    color: #0176d3;
     cursor: pointer;
     font: inherit;
-    padding: 0 4px;
+    padding: 0 8px;
+}
+button.sfmc-ux-tools-automation-list-remove-all {
+    display: block;
+    margin: 0 0 6px auto;
+}
+button.sfmc-ux-tools-automation-list-remove-all[hidden] {
+    display: none;
+}
+.sfmc-ux-tools-automation-list-adder {
+    display: flex;
+    gap: 6px;
 }
 input.sfmc-ux-tools-automation-list-address {
-    border: 0;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
     box-shadow: none;
     color: #181818;
     flex: 1 1 180px;
@@ -263,7 +269,7 @@ input.sfmc-ux-tools-automation-list-address {
     height: auto;
     margin: 0;
     min-width: 0;
-    padding: 2px 4px;
+    padding: 2px 8px;
 }
 .sfmc-ux-tools-automation-list-note-choice {
     margin-top: 8px;

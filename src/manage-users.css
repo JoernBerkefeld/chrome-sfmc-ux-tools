@@ -20,6 +20,29 @@
 .sfmc-ux-tools-manage-users-progress {
     margin: 0;
 }
+/* while the users behind the names are looked up: a small turning ring before the text */
+.sfmc-ux-tools-manage-users-busy::before {
+    animation: sfmc-ux-tools-manage-users-turn 0.9s linear infinite;
+    border: 2px solid #c9c9c9;
+    border-radius: 50%;
+    border-top-color: #0176d3;
+    content: '';
+    display: inline-block;
+    height: 10px;
+    margin-right: 6px;
+    vertical-align: -1px;
+    width: 10px;
+}
+@keyframes sfmc-ux-tools-manage-users-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sfmc-ux-tools-manage-users-busy::before {
+        animation: none;
+    }
+}
 .sfmc-ux-tools-manage-users-panel {
     flex-basis: 100%;
 }
@@ -60,6 +83,13 @@
 }
 .sfmc-ux-tools-manage-users-why {
     color: #8c4b02;
+}
+/* a choice that keeps Save from working, and the short note that says why */
+select.sfmc-ux-tools-manage-users-wrong {
+    border: 2px solid #ba0517;
+}
+.sfmc-ux-tools-manage-users-wrong-note {
+    color: #ba0517;
 }
 .sfmc-ux-tools-manage-users-badge {
     background: #fff;

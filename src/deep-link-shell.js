@@ -187,13 +187,16 @@
     // the field of this page's query that names one of the extension's panels, as
     // <mid>.<panel>.<tab or view>, and the only panels, tabs and views it is taken for
     const PANEL_FIELD = 'ux-tools-panel=';
-    const PANEL_VALUE = new RegExp(String.raw`^(${DIGITS})\.([a-z-]+)\.([a-z-]+)$`);
+    const PANEL_VALUE = new RegExp(String.raw`^(${DIGITS})\.([a-z-]+)\.([a-z-]+)(?:\.(.+))?$`);
     const PANELS = new Map([
         ['transactional-messages', ['sms', 'push', 'ott', 'email']],
         ['business-rules', ['one', 'all', 'security']],
         ['automation-calendar', ['day', 'week', 'month', 'all-day', 'all-week']],
         ['audit-trail', ['changes', 'sign-ins']],
     ]);
+    // the panels whose link can name one item of the view as well, after one more dot: the key
+    // of a transactional message
+    const ITEM_PANELS = new Set(['transactional-messages']);
     // a link to a panel alone, where a link into one of the three apps has its app
     const PANEL = 'panel';
     // where a link to a panel is kept for the switch of the business unit, next to a link into
@@ -216,7 +219,8 @@
      * @param {{mid: string, name: string, view: string}} panel the link
      * @returns {string} the value of its field
      */
-    const panelValue = ({ mid, name, view }) => `${mid}.${name}.${view}`;
+    const panelValue = ({ mid, name, view, item }) =>
+        `${mid}.${name}.${view}${item ? `.${encodeURIComponent(item)}` : ''}`;
 
     /**
      * Reads a link to a panel. Only a panel, a tab and a view that the extension has are taken.
@@ -225,8 +229,21 @@
      * @returns {{mid: string, name: string, view: string}|null} the link; null for anything else
      */
     function readPanel(value) {
-        const [, mid, name, view] = PANEL_VALUE.exec(value) ?? [];
-        return PANELS.get(name)?.includes(view) ? { mid, name, view } : null;
+        const [, mid, name, view, written] = PANEL_VALUE.exec(value) ?? [];
+        if (!PANELS.get(name)?.includes(view) || (written && !ITEM_PANELS.has(name))) {
+            return null;
+        }
+        if (!written) {
+            return { mid, name, view };
+        }
+        try {
+            const item = decodeURIComponent(written);
+            // only dots would name another path in a request
+            return /^\.+$/.test(item) ? null : { mid, name, view, item };
+        } catch {
+            // not written as this script writes an item
+            return null;
+        }
     }
 
     /**
@@ -1328,15 +1345,16 @@
      *
      * @param {string} name the panel
      * @param {string} view its tab or view
+     * @param {string} [item] the one item of the view that it shows, if so
      */
-    function showPanel(name, view) {
-        if (openedPanel?.name === name && openedPanel.view === view) {
+    function showPanel(name, view, item) {
+        if (openedPanel?.name === name && openedPanel.view === view && openedPanel.item === item) {
             return;
         }
         // whatever the address asked for, a panel is open now
         askedPanel = null;
         isPanelDue = false;
-        openedPanel = { name, view };
+        openedPanel = { name, view, ...(item && { item }) };
         openedPanel.reading = namePanel(openedPanel);
     }
 
@@ -1435,17 +1453,17 @@
         if (!open) {
             return;
         }
-        const { view } = askedPanel;
+        const { view, item } = askedPanel;
         askedPanel = null;
         isPanelDue = false;
-        open(view);
+        open(view, item);
     }
 
     /**
      * Takes the script of a panel, which runs after this one.
      *
      * @param {string} name the panel
-     * @param {(view: string) => void} open opens it on a tab or view
+     * @param {(view: string, item?: string) => void} open opens it on a tab or view, or on one item of it
      */
     function registerPanel(name, open) {
         openers.set(name, open);

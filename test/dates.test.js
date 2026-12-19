@@ -124,7 +124,11 @@ const itemRow = (id, text) => `<tr data-id="${id}"><td>Name</td><td class="date"
 const DE_LIST = '/contactsmeta/fuelapi/contacts/v1/customobjects/category/5';
 const LIST = `${CONTACT}#admin/data-extensions`;
 
-test('Contact Builder list: a summer date gets its hour back, a winter date stays', async () => {
+// the mouse-over of a date that is right as Marketing Cloud wrote it
+const CHECKED =
+    'SFMC UX Tools: checked this date. It is in the time zone and the way of writing of your Marketing Cloud user.';
+
+test('Contact Builder list: a summer date gets its hour back, a winter date stays and says it was checked', async () => {
     const { document, answer } = await frame(
         LIST,
         table(deRow(ONE, '13/04/2026, 12:37'), deRow(TWO, '14/12/2026, 12:37')),
@@ -139,7 +143,9 @@ test('Contact Builder list: a summer date gets its hour back, a winter date stay
     assert.deepEqual(shown(document), ['13/04/2026, 13:37', '14/12/2026, 12:37']);
     const [summer, winter] = document.querySelectorAll('.date');
     assert.equal(summer.title, hover('13/04/2026, 12:37'));
-    assert.equal(winter.hasAttribute('title'), false);
+    // the winter date was checked against what Marketing Cloud holds, and says so
+    assert.equal(winter.title, CHECKED);
+    assert.equal(winter.textContent, '14/12/2026, 12:37');
 });
 
 test('Contact Builder: with the distance of summer, a winter date gets its hour back, over New Year', async () => {
@@ -264,6 +270,12 @@ test("a list that is filled again is corrected again, and the page's own mouse-o
     node.nodeValue = '14/12/2026, 12:37';
     await settle();
     assert.equal(cell.textContent, '14/12/2026, 12:37');
+    assert.equal(cell.title, `Own\n${CHECKED}`);
+    // the same text for an item that is not known: no longer said to be checked
+    document.querySelector('a').href =
+        '#admin/data-extension/00000000-0000-0000-0000-00000000dead/properties/';
+    node.nodeValue = '14/12/2026, 12:37 ';
+    await settle();
     assert.equal(cell.title, 'Own');
 
     // all rows are drawn anew, then one is emptied

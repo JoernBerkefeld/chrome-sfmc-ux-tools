@@ -285,6 +285,10 @@
         const parts = [
             make('p', 'compared', `Read${when}: ${result.units.length} business units.`),
         ];
+        const again = globalThis.sfmcUxToolsAllBusBoth?.updatedLine(result);
+        if (again) {
+            parts.push(make('p', 'kept', again));
+        }
         const failures = result.failed ?? [];
         for (const failed of failures) {
             const said = `Not read: ${failed.name} (MID ${failed.mid}). ${failed.reason}`;

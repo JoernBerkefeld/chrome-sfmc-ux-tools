@@ -213,9 +213,105 @@
         });
     }
 
+    // a read of the open business unit that is under way, and whether one more was asked for
+    let refreshing;
+    let isAskedAgain = false;
+    // a run that just ended read everything: the panel it opens needs no read
+    let isJustRead = false;
+
+    /**
+     * Reads the business unit the session is in again, and puts what changed into the comparisons
+     * kept, each marked with the time. Nothing while a run is under way, while no comparison is
+     * kept, or for a business unit that is not in it. A part that could not be read, or only in
+     * part, keeps what it had.
+     */
+    async function refreshOnce() {
+        if (engine.hasOwnRun()) {
+            return;
+        }
+        const mid = await engine.currentMid();
+        const isIn = (result) => result?.units?.some((unit) => unit.mid === mid);
+        if (!mid || PARTS.every((part) => !isIn(engine.loadResult(part.key)))) {
+            return;
+        }
+        let data;
+        try {
+            data = await read();
+        } catch {
+            return;
+        }
+        // the user may have started a run or switched the business unit meanwhile
+        if (engine.hasOwnRun() || (await engine.currentMid()) !== mid) {
+            return;
+        }
+        for (const part of PARTS) {
+            const result = engine.loadResult(part.key);
+            const read = data[part.id];
+            const isWhole = read && !read.allowlistError && !read.accountError;
+            if (!isWhole || !isIn(result)) {
+                continue;
+            }
+            result.descriptions ??= {};
+            const value =
+                part.id === 'rules' ? part.view().valuesOf(read, result.descriptions) : read;
+            if (JSON.stringify(value) === JSON.stringify(result.results[mid])) {
+                continue;
+            }
+            result.results[mid] = value;
+            result.updated = { ...result.updated, [mid]: new Date().toISOString() };
+            if (isKept(part.key, result)) {
+                shared.redraw(part.id === 'rules' ? 'all' : 'security');
+            }
+        }
+    }
+
+    /**
+     * Brings the business unit the session is in up to date in the comparisons kept: one read at
+     * a time, and one more after it when asked meanwhile.
+     *
+     * @returns {Promise.<void>} done when no read is left
+     */
+    function refresh() {
+        if (isJustRead) {
+            isJustRead = false;
+            return Promise.resolve();
+        }
+        if (refreshing) {
+            isAskedAgain = true;
+            return refreshing;
+        }
+        refreshing = (async () => {
+            try {
+                do {
+                    isAskedAgain = false;
+                    await refreshOnce();
+                } while (isAskedAgain);
+            } finally {
+                refreshing = undefined;
+            }
+        })();
+        return refreshing;
+    }
+
+    /**
+     * Says which business units of a comparison were read again since, and when.
+     *
+     * @param {object} result the comparison kept
+     * @returns {string} the line; empty when none was
+     */
+    function updatedLine(result) {
+        const said = result.units
+            .filter((unit) => result.updated?.[unit.mid])
+            .map(
+                (unit) =>
+                    `${unit.name} (${new Date(result.updated[unit.mid]).toLocaleTimeString()})`,
+            );
+        return said.length ? `Read again since, after a change: ${said.join(', ')}.` : '';
+    }
+
     // what the views use of this script
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
-    globalThis.sfmcUxToolsAllBusBoth = { prepare };
+    globalThis.sfmcUxToolsAllBusBoth = { prepare, refresh, updatedLine };
 
     // the run (all-bus-run.js); a run that this tab holds goes on here
     engine.register(KIND, {
@@ -233,7 +329,10 @@
         store,
         save: hasKept,
         // the tab the run was started from: the Security Settings, else the business rules
-        onFinished: (result) => shared.open(result.from === 'security' ? 'security' : 'all'),
+        onFinished: (result) => {
+            isJustRead = true;
+            shared.open(result.from === 'security' ? 'security' : 'all');
+        },
         onStartFailed: (message) => {
             shared.open('one');
             shared.panel().say(message, true);

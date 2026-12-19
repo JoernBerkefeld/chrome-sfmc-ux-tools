@@ -139,7 +139,6 @@ export default [
             'src/editor-typescript-loader.js',
             'src/readable-keys.js',
             'src/journey-settings.js',
-            'src/journey-failed-sends.js',
             'src/transactional-messages.js',
             'src/audit-trail.js',
             'src/business-rules.js',

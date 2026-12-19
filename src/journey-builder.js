@@ -11,12 +11,6 @@
  * Journey names: a new journey is called "New Journey" with the date and time, a name that is
  * also handed on to its API event. Saving a journey under that name is held back until it has a
  * name of its own.
- *
- * For the script of the extension's own world (journey-failed-sends.js) it
- * tells which journeys the server's answers to the page held, and reads pages of the journey
- * history. Seen live: that search is refused without the header X-CSRF-Token that the page sends
- * with its requests. The token is taken from those requests and stays in this script: it is
- * neither stored nor handed on, and only sent back to the address it came from.
  */
 (() => {
     'use strict';
@@ -99,16 +93,6 @@
     // before it goes out with the key Journey Builder made up
     const PATIENCE = 10_000;
     const toKey = globalThis.sfmcUxToolsToKey;
-    // the header without which the server refuses a search of the journey history
-    const TOKEN_HEADER = 'X-CSRF-Token';
-    const HISTORY = '/fuelapi/interaction/v1/interactions/journeyhistory/search';
-    // what is told to, asked by and answered to the extension's own world: events of the document,
-    // with one text of JSON each
-    const SEEN_EVENT = 'sfmc-ux-tools:journey:seen';
-    const ASK_EVENT = 'sfmc-ux-tools:journey:history-ask';
-    const ANSWER_EVENT = 'sfmc-ux-tools:journey:history-answer';
-    // the token the page sent last; only ever kept here
-    let token = null;
     // requests by the method and address they were opened with
     const opened = new WeakMap();
     // requests the page gave up
@@ -320,97 +304,9 @@
                 }
             }
             offerJourneyKey();
-            tellSeen(journeys);
         } catch {
             // not an answer that lists journeys
         }
-    }
-
-    /**
-     * Tells something to the extension's own world.
-     *
-     * @param {string} type name of the event
-     * @param {object} content what is told
-     */
-    function tell(type, content) {
-        document.dispatchEvent(new CustomEvent(type, { detail: JSON.stringify(content) }));
-    }
-
-    /**
-     * Tells the extension's own world which journeys an answer of the server held.
-     *
-     * @param {object[]} journeys the journeys as the server described them
-     */
-    function tellSeen(journeys) {
-        tell(SEEN_EVENT, {
-            journeys: journeys
-                .filter((journey) => typeof journey?.id === 'string')
-                .map(({ id, definitionId, version, name, status }) => ({
-                    id,
-                    definitionId,
-                    version,
-                    name,
-                    status,
-                })),
-        });
-    }
-
-    /**
-     * Keeps the token that the page sends with a request to its own address.
-     *
-     * @param {(name: string, value: string) => void} set the browser's own way to set a header
-     * @param {XMLHttpRequest} request request of the page
-     * @param {unknown[]} parameters name and value of the header
-     * @returns {void}
-     */
-    function setHeader(set, request, parameters) {
-        const [name, value] = parameters;
-        if (value && String(name).toLowerCase() === TOKEN_HEADER.toLowerCase()) {
-            try {
-                const [, url] = opened.get(request) ?? [];
-                if (url && new URL(url, location.href).origin === location.origin) {
-                    token = String(value);
-                }
-            } catch {
-                // not an address this script knows how to read
-            }
-        }
-        return Reflect.apply(set, request, parameters);
-    }
-
-    /**
-     * Reads one page of the journey history for the extension's own world, and answers with what
-     * the server said. The token is not part of the answer.
-     *
-     * @param {CustomEvent} event the question: ask, its number; page and size; search, the body
-     */
-    async function readHistory(event) {
-        const { ask: number, page, size, search } = JSON.parse(event.detail);
-        const answer = { ask: number, page, hasToken: token !== null, status: 0 };
-        try {
-            if (token !== null) {
-                const query = `$page=${Number(page)}&$pageSize=${Number(size)}&$orderBy=${encodeURIComponent('TransactionTime desc')}`;
-                const response = await fetch(`${HISTORY}?${query}`, {
-                    method: 'POST',
-                    cache: 'no-store',
-                    credentials: 'same-origin',
-                    redirect: 'error',
-                    headers: {
-                        Accept: 'application/json',
-                        'Content-Type': 'application/json',
-                        [TOKEN_HEADER]: token,
-                    },
-                    body: JSON.stringify(search),
-                });
-                answer.status = response.status;
-                if (response.ok) {
-                    answer.content = await response.json();
-                }
-            }
-        } catch {
-            // no answer, or one that is no JSON: the answer says so by having no content
-        }
-        tell(ANSWER_EVENT, answer);
     }
 
     /**
@@ -701,10 +597,6 @@
             return Reflect.apply(open, request, parameters);
         },
     });
-    XMLHttpRequest.prototype.setRequestHeader = new Proxy(
-        XMLHttpRequest.prototype.setRequestHeader,
-        { apply: setHeader },
-    );
     XMLHttpRequest.prototype.send = new Proxy(XMLHttpRequest.prototype.send, {
         apply: sendWithReadableKey,
     });
@@ -719,7 +611,6 @@
         subtree: true,
         characterData: true,
     });
-    document.addEventListener(ASK_EVENT, readHistory);
     document.addEventListener('input', onInput, { capture: true });
     document.addEventListener('click', onClick, { capture: true });
 })();

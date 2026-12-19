@@ -528,6 +528,15 @@ test('entries of a role are shown with their usernames, same names included', as
     assert.equal(at.entry('Shop').querySelector('input').checked, false);
 });
 
+test('the bar says that users are still being found, and stops saying so', async () => {
+    const of = account([person('11', 'Alex Example', { direct: [ROLE] }), person('1', 'Me')]);
+    const at = await detail('role', of);
+    // detail() waits for the search: by then the note is gone
+    const status = at.document.querySelector(`${PREFIX}status`);
+    assert.equal(status.textContent, '');
+    assert.equal(status.classList.contains('sfmc-ux-tools-manage-users-busy'), false);
+});
+
 test('without the own user nothing can be removed', async () => {
     const at = await detail(
         'role',
@@ -866,6 +875,61 @@ test('several users are added at once, each in the context chosen', async () => 
     assert.equal(await at.save(), '2 of 2 saved and read back.');
     assert.deepEqual(people[0].direct, [ROLE]);
     assert.deepEqual(people[1].inUnit, { [UNIT]: [ROLE] });
+});
+
+// whether the choice of a picked user is marked as the one to change
+const isMarked = ({ select }) =>
+    select.classList.contains('sfmc-ux-tools-manage-users-wrong') &&
+    select.getAttribute('aria-invalid') === 'true';
+
+test('a picked user says next to "Do not add" why Save is off, and the choice to change is marked', async () => {
+    const people = [person('11', 'Alex Example'), person('1', 'Me')];
+    const at = await detail('role', account(people));
+    at.bar('Add users').click();
+    const search = at.document.querySelector(`${PREFIX}search`);
+    const save = at.document.querySelector(`${PREFIX}panel > ${PREFIX}save`);
+    const rows = () =>
+        [...at.document.querySelectorAll(`${PREFIX}list > li`)].map((row) => ({
+            select: row.querySelector('select'),
+            note: row.querySelector(`${PREFIX}wrong-note`).textContent,
+        }));
+    const choose = (select, where) => {
+        select.value = where;
+        select.dispatchEvent(new at.window.Event('change'));
+    };
+    // the same user twice: a role can be given in several places
+    const pick = () => {
+        search.value = 'alex';
+        search.dispatchEvent(new at.window.Event('input'));
+        at.document.querySelector(`${PREFIX}option`).click();
+    };
+    pick();
+    pick();
+    await until(() => rows().every(({ select }) => select.options.length > 1));
+    assert.deepEqual(
+        rows().map(({ note }) => note),
+        ['Choose where first.', 'Choose where first.'],
+    );
+    assert.ok(rows().every((row) => isMarked(row)));
+    assert.equal(save.disabled, true);
+
+    choose(rows()[0].select, '0');
+    assert.deepEqual(
+        rows().map((row) => [row.note, isMarked(row)]),
+        [
+            ['', false],
+            ['Choose where first.', true],
+        ],
+    );
+    choose(rows()[1].select, '0');
+    assert.ok(
+        rows().every((row) => row.note.startsWith('Chosen twice for this user') && isMarked(row)),
+    );
+    assert.equal(save.disabled, true);
+
+    choose(rows()[1].select, UNIT);
+    assert.ok(rows().every((row) => row.note === '' && !isMarked(row)));
+    assert.equal(save.disabled, false);
 });
 
 test('users of a business unit are removed', async () => {

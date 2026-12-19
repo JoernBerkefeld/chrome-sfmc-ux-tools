@@ -81,7 +81,13 @@
         const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
         for (let node = texts.nextNode(); node; node = texts.nextNode()) {
             const element = node.parentElement;
-            if (!TIME.test(node.nodeValue) || dates.isWritten(node) || element.closest(NOT_SHOWN)) {
+            // a date that was only checked is checked again when its row shows another item
+            const isChecked = dates.isChecked(node);
+            if (
+                !TIME.test(node.nodeValue) ||
+                (!isChecked && dates.isWritten(node)) ||
+                element.closest(NOT_SHOWN)
+            ) {
                 continue;
             }
             // a long list changes often, and most of its dates are right
@@ -93,7 +99,10 @@
             const found = rule.correct(node.nodeValue, page, user, items, browserZone);
             if (found) {
                 dates.put(node, found.original, found.written);
-            } else {
+            } else if (isChecked) {
+                dates.drop(node);
+            }
+            if (!found || found.written === found.original) {
                 settled.set(node, seen);
             }
         }

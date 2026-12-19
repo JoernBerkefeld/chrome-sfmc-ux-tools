@@ -10,7 +10,8 @@
  * to the error about a business unit that still has users.
  *
  * It only reads the page and adds to it: nothing is sent, and Marketing Cloud's own buttons do
- * what they always did.
+ * what they always did. The confirming button is called "Delete" and is red; it is hidden when
+ * each ticked business unit still has users, because Marketing Cloud would refuse them all.
  */
 (() => {
     'use strict';
@@ -30,6 +31,9 @@
     // Marketing Cloud's own question: its text, and the button only a question has
     const QUESTION = 'mc-alert-text';
     const CANCEL = 'mc-alert-cancel-btn';
+    const CONFIRM = 'mc-alert-ok-btn';
+    // on Marketing Cloud's confirming button while it is changed, with what it said before
+    const WAS = 'data-sfmc-ux-tools-setup-delete-was';
     const NOTE = 'notification';
 
     /**
@@ -132,6 +136,8 @@
         );
         const list = make('ul', 'list');
         let isHeld = false;
+        // a business unit with users is refused: when each ticked one has some, nothing can go
+        const isBlocked = !isRoles && ticked.every((row) => row.users > 0);
         for (const row of ticked) {
             const item = make('li', 'item');
             item.append(make('strong', 'name', row.name || '(name not read)'));
@@ -158,6 +164,44 @@
             );
         }
         text.after(box);
+        const confirm = document.querySelector(`#${CONFIRM}`);
+        if (!confirm || confirm.hasAttribute(WAS)) {
+            return;
+        }
+
+        confirm.setAttribute(WAS, confirm.textContent);
+        if (isBlocked) {
+            confirm.hidden = true;
+        } else {
+            confirm.textContent = 'Delete';
+            confirm.title = `${MADE_BY}: renamed this button from “${confirm.getAttribute(WAS)}” and made it red. It deletes what you ticked.`;
+            confirm.classList.add(`${NAME}-confirm`);
+        }
+    }
+
+    /**
+     * Gives Marketing Cloud's confirming button back as it was, once its dialog asks something
+     * else than the delete question this script added to.
+     */
+    function restore() {
+        const confirm = document.querySelector(`#${CONFIRM}[${CSS.escape(WAS)}]`);
+        if (!confirm) {
+            return;
+        }
+        const box = document.querySelector(`.${CSS.escape(NAME)}-box`);
+        const text = document.querySelector(`#${QUESTION}`);
+        const isAsking =
+            box && text && rule.isDeleteQuestion(text.textContent, rule.tickedOf(document).length);
+        if (isAsking) {
+            return;
+        }
+        // what was added belongs to the question that is gone
+        box?.remove();
+        confirm.hidden = false;
+        confirm.textContent = confirm.getAttribute(WAS);
+        confirm.removeAttribute('title');
+        confirm.classList.remove(`${NAME}-confirm`);
+        confirm.removeAttribute(WAS);
     }
 
     /**
@@ -187,6 +231,7 @@
      * Looks at the page again, whenever it changed.
      */
     function look() {
+        restore();
         explain();
         if (!isRoles) {
             help();

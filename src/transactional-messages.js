@@ -3784,6 +3784,8 @@
      */
     async function openDetails(kind, key, notice) {
         const mine = ++asked;
+        // the link to the panel names this message from here on
+        links?.show(LINK, kind.id, key);
         const said = notice ? [make('p', 'notice', notice)] : [];
         fill(...said, make('p', 'hint', 'Loading …'));
         const before = changed;
@@ -4416,15 +4418,21 @@
      * Opens the panel.
      *
      * @param {string} [id] the kind of message whose tab to show; the first unless told otherwise
+     * @param {string} [key] the key of the one message to show, as a link names it
      */
-    function open(id) {
+    function open(id, key) {
+        const kind = KINDS.find((item) => item.id === id) ?? KINDS[0];
+        if (key) {
+            openOn(kind, key);
+            return;
+        }
         if (!dialog) {
             build();
         }
         if (!dialog.open) {
             dialog.showModal();
         }
-        openList(KINDS.find((kind) => kind.id === id) ?? KINDS[0]);
+        openList(kind);
     }
 
     /**

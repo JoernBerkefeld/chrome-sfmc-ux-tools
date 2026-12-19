@@ -366,7 +366,7 @@
      * @param {{zone?: string, locale?: string, utcOffset?: string}} user the user, as dates-write.js reads it
      * @param {() => object[]} items gives the raw dates of the items the text can belong to
      * @param {string} browserZone the zone of the browser
-     * @returns {{original: string, written: string}|undefined} the date as Marketing Cloud wrote it, and as it should be; nothing if the text is to stay as it is
+     * @returns {{original: string, written: string}|undefined} the date as Marketing Cloud wrote it, and as it should be; the same twice when it is right as it stands; nothing if that is not known
      */
     function correct(text, page, user, items, browserZone) {
         let original = text.trim();
@@ -378,7 +378,8 @@
             original = page.fields ? ownDate(text, page, user, items()) : original;
             written = original && zones.rewrite(original, user.locale, page.form);
         }
-        return written && written !== original ? { original, written } : undefined;
+        // also when it is right as it stands: the reader is then told that it was checked
+        return written ? { original, written } : undefined;
     }
 
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object

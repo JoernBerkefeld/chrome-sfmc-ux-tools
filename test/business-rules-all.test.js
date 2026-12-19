@@ -1246,9 +1246,10 @@ test('both comparisons stay while the tab is open: closing the panel drops neith
     );
     assert.match(tab.texts('compared')[0], /: 2 business units\.$/u);
     assert.equal(tab.texts('prepare-head').length, 0);
-    // nothing was read or switched again
+    // nothing was switched again; only the business unit the tab is in was read anew, once per
+    // opening of the panel, for what may have changed in it
     assert.equal(tab.state.gone.length, switched);
-    assert.equal(tab.state.securityReads, reads);
+    assert.equal(tab.state.securityReads, reads + 2);
     assert.ok(tab.state.page.sessionStorage.getItem(RESULT));
     assert.ok(tab.state.page.sessionStorage.getItem(SECURITY));
 });

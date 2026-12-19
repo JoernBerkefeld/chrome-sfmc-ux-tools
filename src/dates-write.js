@@ -83,7 +83,14 @@
             mark.native = title;
         }
         if (mark.notes.size) {
-            const hovers = mark.notes.values().map(({ original }) => zones.hoverOf(original));
+            // one line for all dates of the element that are right as they stand
+            const hovers = new Set(
+                mark.notes
+                    .values()
+                    .map(({ original, isSame }) =>
+                        isSame ? zones.CHECKED : zones.hoverOf(original),
+                    ),
+            );
             mark.title = [...(mark.native ? [mark.native] : []), ...hovers].join('\n');
             element.setAttribute('title', mark.title);
             element.setAttribute(MARK, '');
@@ -98,8 +105,9 @@
     }
 
     /**
-     * Writes a date anew, with the mouse-over that says what Marketing Cloud wrote. An own
-     * mouse-over of the element is kept.
+     * Writes a date anew, with the mouse-over that says what Marketing Cloud wrote; one that is
+     * right as it stands gets the mouse-over that says it was checked. An own mouse-over of the
+     * element is kept.
      *
      * @param {Text} node the page's text node with the date
      * @param {string} original the date in it, as Marketing Cloud wrote it
@@ -109,8 +117,10 @@
         const element = node.parentElement;
         const mark = marks.get(element) ?? { notes: new Map() };
         marks.set(element, mark);
-        node.nodeValue = node.nodeValue.replace(original, () => written);
-        mark.notes.set(node, { value: node.nodeValue, original });
+        if (written !== original) {
+            node.nodeValue = node.nodeValue.replace(original, () => written);
+        }
+        mark.notes.set(node, { value: node.nodeValue, original, isSame: written === original });
         label(element, mark);
     }
 
@@ -123,6 +133,27 @@
     function isWritten(node) {
         const note = marks.get(node.parentElement)?.notes.get(node);
         return note !== undefined && note.value === node.nodeValue;
+    }
+
+    /**
+     * Whether a text is a date that was checked and left as Marketing Cloud wrote it.
+     *
+     * @param {Text} node the text node
+     * @returns {boolean} whether it is
+     */
+    const isChecked = (node) =>
+        isWritten(node) && marks.get(node.parentElement).notes.get(node).isSame === true;
+
+    /**
+     * Takes back what put() said of a text: it is no longer known to be right.
+     *
+     * @param {Text} node the text node
+     */
+    function drop(node) {
+        const mark = marks.get(node.parentElement);
+        if (mark?.notes.delete(node)) {
+            label(node.parentElement, mark);
+        }
     }
 
     /**
@@ -144,5 +175,14 @@
     }
 
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
-    globalThis.sfmcUxToolsDates = { userOf, instantOf, textOf, put, isWritten, tidy };
+    globalThis.sfmcUxToolsDates = {
+        userOf,
+        instantOf,
+        textOf,
+        put,
+        isWritten,
+        isChecked,
+        drop,
+        tidy,
+    };
 })();

@@ -39,3 +39,11 @@
     font-weight: bold;
     text-decoration: underline;
 }
+/* Marketing Cloud's confirming button of the delete question: red, as a button that deletes */
+.sfmc-ux-tools-setup-delete-confirm,
+.sfmc-ux-tools-setup-delete-confirm:hover,
+.sfmc-ux-tools-setup-delete-confirm:focus {
+    background: #ba0517 !important;
+    border-color: #ba0517 !important;
+    color: #fff !important;
+}

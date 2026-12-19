@@ -32,6 +32,7 @@ const READ = 'sfmc-ux-tools:security:read';
 const VALUES = 'sfmc-ux-tools:security:values';
 const COMPARE = 'sfmc-ux-tools:security:compare';
 const READY = 'sfmc-ux-tools:security:ready';
+const LOADED = 'sfmc-ux-tools:security:loaded';
 const BUTTON = '[data-sfmc-ux-tools-security-compare]';
 const EXPECTED = {
     sections: [
@@ -279,7 +280,12 @@ test('the Init frame tells the Marketing Cloud page that it is ready, at once', 
 
 test('no ready message outside the Init frame or when the page is not framed', async () => {
     const { sent } = await framed(`${SETTINGS}?hostApp=mcsetup`, FIXTURE, SETUP);
-    assert.deepEqual(sent, []);
+    // inside Setup the page only says that it loaded, as it does after a save, and sends nothing
+    // of what it shows
+    assert.deepEqual(sent, [{ message: { type: LOADED }, origin: MC }]);
+    // outside Setup it says nothing
+    const outside = await framed(`${SETTINGS}?hostApp=mcsetup`, FIXTURE);
+    assert.deepEqual(outside.sent, []);
     const { window } = new JSDOM('<!doctype html><body></body>', {
         url: `${MEMBERS}/Init.aspx`,
         runScripts: 'outside-only',
@@ -600,7 +606,12 @@ test('the page inside Setup gets one Compare button after Edit, which asks for t
     );
     assert.match(button.title, /^SFMC UX Tools: /);
     button.click();
-    assert.deepEqual(sent, [{ message: { type: COMPARE }, origin: MC }]);
+    // each run of the script said that the page loaded
+    assert.deepEqual(sent, [
+        { message: { type: LOADED }, origin: MC },
+        { message: { type: LOADED }, origin: MC },
+        { message: { type: COMPARE }, origin: MC },
+    ]);
 });
 
 test('no Compare button outside Setup or when the page is not framed', async () => {
@@ -734,7 +745,10 @@ test('the Account Settings page inside Setup gets the Compare button after Edit'
     assert.equal(buttons.length, 1);
     assert.equal(buttons[0].previousElementSibling.id, 'toolbar1_0');
     buttons[0].click();
-    assert.deepEqual(sent, [{ message: { type: COMPARE }, origin: MC }]);
+    assert.deepEqual(sent, [
+        { message: { type: LOADED }, origin: MC },
+        { message: { type: COMPARE }, origin: MC },
+    ]);
 });
 
 /**
@@ -766,7 +780,10 @@ test('the Login IP Allowlist page inside Setup gets the Compare button after its
     assert.equal(buttons.length, 1);
     assert.equal(buttons[0].previousElementSibling.id, 'toolbar1_5');
     buttons[0].click();
-    assert.deepEqual(sent, [{ message: { type: COMPARE }, origin: MC }]);
+    assert.deepEqual(sent, [
+        { message: { type: LOADED }, origin: MC },
+        { message: { type: COMPARE }, origin: MC },
+    ]);
 
     // the same page outside Setup gets none
     const outside = await framed(

@@ -130,8 +130,10 @@ function page(address, { current = MID, loaded, storage = {}, remembered, isDown
         },
     };
     const state = { current, isDown };
+    const asked = [];
     window.fetch = async (url) => {
         const path = String(url);
+        asked.push(path);
         if (path.startsWith(ACCOUNTS) && !state.isDown) {
             const rest = path.slice(ACCOUNTS.length);
             if (rest.startsWith('?')) {
@@ -183,6 +185,7 @@ function page(address, { current = MID, loaded, storage = {}, remembered, isDown
         links,
         went,
         copied,
+        asked,
         panel,
         dialogs,
         reloads: () => reloads,
@@ -284,6 +287,38 @@ test('a link opens each panel on each of its tabs, and closing it takes it out o
             assert.equal(tab.address(), `?x=1${AUTOMATION}`, what);
         }
     }
+});
+
+test('a link names one transactional message, opens the panel on it, and the list takes it out again', async () => {
+    const { parsePanel, withPanel } = page('').links;
+    const parse = (value) => parsePanel(`?${FIELD}${value}`);
+    // the key is written so that it fits into an address, dots and all
+    const link = parse('500.transactional-messages.email.Order%20Receipt%26Co.v2');
+    assert.deepEqual(
+        { ...link },
+        { mid: '500', name: 'transactional-messages', view: 'email', item: 'Order Receipt&Co.v2' },
+    );
+    assert.equal(
+        withPanel('', link),
+        `?${FIELD}500.transactional-messages.email.Order%20Receipt%26Co.v2`,
+    );
+    // not what this script writes, and not for a panel without items
+    assert.equal(parse('500.transactional-messages.email.%E0%A4%A'), null);
+    assert.equal(parse('500.business-rules.one.Demo_Key'), null);
+    assert.equal(parse('500.transactional-messages.email...'), null);
+
+    const address = `?${FIELD}500.transactional-messages.email.Demo_Key`;
+    const tab = page(address);
+    await tab.run();
+    assert.equal(tab.isOpen('transactional-messages'), true);
+    assert.equal(tab.chosen('transactional-messages').kind, 'email');
+    // the message itself was asked for, not the list
+    assert.ok(tab.asked.some((path) => path.endsWith('/email/definitions/Demo_Key')));
+    assert.equal(tab.address(), address);
+    // back on the list of another kind, the link names the list alone
+    tab.panel('transactional-messages').querySelector(':scope [data-kind="sms"]').click();
+    await settle();
+    assert.equal(tab.address(), `?${FIELD}500.transactional-messages.sms`);
 });
 
 test('a link to a comparison that was not run shows its start, and starts nothing', async () => {

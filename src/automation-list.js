@@ -1,7 +1,7 @@
 /*
  * SFMC UX Tools — Automation Studio's list of automations does not say who gets an email when one
  * fails or ends, and its notifications can only be changed on the page of one automation at a
- * time. This adds to each row a symbol in two halves, for errors and for completed runs, and a
+ * time. This adds to each row a symbol of two bells, for errors and for completed runs, and a
  * checkbox, and above the list a bar with a button "Edit notifications" for the ticked rows.
  *
  * No cell or column is added: symbol and checkbox are in room made on the left of the list's own
@@ -62,11 +62,14 @@
     const GUTTER_CELL = `${NAME}-gutter-cell`;
     const GUTTER_HEAD = `${NAME}-gutter-head`;
     const SVG = 'http://www.w3.org/2000/svg';
-    // the two halves of the symbol, and the sign each has when it is lit: an exclamation mark and
-    // a tick, so that they differ by more than their colour
-    const HALVES = {
-        Error: { half: 'M7 .5h5.5v13H7a6.5 6.5 0 0 1 0-13z', sign: 'M7.5 3.5v4.5M7.5 10.5v.1' },
-        Complete: { half: 'M13.5.5H19a6.5 6.5 0 0 1 0 13h-5.5z', sign: 'M15.8 7.3l2 2 3.4-4.6' },
+    // the symbol is two bells. One bell, with its clapper below it:
+    const BELL =
+        'M6.5.7a4 4 0 0 0-4 4v3.1L.9 10.3h11.2l-1.6-2.5V4.7a4 4 0 0 0-4-4zM5 12a1.5 1.5 0 0 0 3 0';
+    // how far to the right each bell is, and the sign it has when it is lit: an exclamation mark
+    // and a tick, so that they differ by more than their colour
+    const BELLS = {
+        Error: { left: 0.5, sign: 'M6.5 3.4v3.2M6.5 8.4v.1' },
+        Complete: { left: 14.5, sign: 'M4.5 6l1.5 1.6 2.6-3.4' },
     };
     const CLOSED = 'Not changed, because the run was stopped: the dialog was closed.';
     const ELSEWHERE = 'Not changed, because its notifications were changed elsewhere meanwhile.';
@@ -365,20 +368,22 @@
         box.setAttribute('aria-label', hover);
         box.title = hover;
         const image = document.createElementNS(SVG, 'svg');
-        image.setAttribute('viewBox', '0 0 26 14');
+        image.setAttribute('viewBox', '0 0 28 14');
         image.setAttribute('aria-hidden', 'true');
         for (const { type, isOn } of halves) {
-            const half = document.createElementNS(SVG, 'path');
-            half.setAttribute('d', HALVES[type].half);
-            half.setAttribute('class', `${NAME}-${isOn ? type.toLowerCase() : 'off'}`);
-            image.append(half);
-            if (!isOn) {
-                continue;
+            const group = document.createElementNS(SVG, 'g');
+            group.setAttribute('transform', `translate(${BELLS[type].left} .5)`);
+            const bell = document.createElementNS(SVG, 'path');
+            bell.setAttribute('d', BELL);
+            bell.setAttribute('class', `${NAME}-${isOn ? type.toLowerCase() : 'off'}`);
+            group.append(bell);
+            if (isOn) {
+                const sign = document.createElementNS(SVG, 'path');
+                sign.setAttribute('d', BELLS[type].sign);
+                sign.setAttribute('class', `${NAME}-sign`);
+                group.append(sign);
             }
-            const sign = document.createElementNS(SVG, 'path');
-            sign.setAttribute('d', HALVES[type].sign);
-            sign.setAttribute('class', `${NAME}-sign`);
-            image.append(sign);
+            image.append(group);
         }
         box.append(image);
         drawn.set(box, state);
@@ -501,7 +506,7 @@
         });
         element.append(
             icon(
-                'added this bar, the checkboxes and the symbols in the list. The left half of a symbol is red with an exclamation mark when somebody gets an email about errors and skipped runs; the right half is blue with a tick when somebody gets one about completed runs.',
+                'added this bar, the checkboxes and the symbols in the list. The left bell of a symbol is red with an exclamation mark when somebody gets an email about errors and skipped runs; the right bell is green with a tick when somebody gets one about completed runs. A grey bell means nobody does.',
             ),
             label,
             count,
@@ -689,101 +694,205 @@
     }
 
     /**
-     * Builds the part of the dialog for one type of notification.
+     * Lists the addresses of the rows that are in one state.
+     *
+     * @param {{address: string, state: string}[]} rows the rows of a type
+     * @param {string} wanted the state
+     * @returns {string[]} their addresses
+     */
+    const addressesIn = (rows, wanted) =>
+        rows.filter(({ state }) => state === wanted).map(({ address }) => address);
+
+    // the keys that end an address typed into the field
+    const ENDS = new Set(['Enter', ',', ';', ' ']);
+
+    /**
+     * Builds the part of the dialog for one type of notification: a row per address, with what
+     * is to become of it.
      *
      * @param {{type: string, label: string}} kind the type
      * @param {{address: string, count: number}[]} now the addresses the chosen automations have
-     * @param {() => void} changed called when the addresses or what to do with them change
-     * @returns {{element: HTMLElement, choice: () => {mode: string, addresses: string[], note?: string}}} the part, and what is chosen in it
+     * @param {number} total how many automations are chosen
+     * @param {() => void} changed called when what is to become of an address changes
+     * @returns {{element: HTMLElement, choice: () => {add: string[], remove: string[], note?: string}}} the part, and what is chosen in it
      */
-    function makeField({ type, label }, now, changed) {
+    function makeField({ type, label }, now, total, changed) {
         const element = make('fieldset', 'field');
         element.dataset.type = type;
-        const addresses = [];
-        const mode = make('select', 'mode');
-        mode.setAttribute('aria-label', `${label}: what to do with the addresses`);
-        const modes = {
-            leave: 'Leave the addresses as they are',
-            add: 'Add addresses',
-            remove: 'Remove addresses',
-            replace: 'Replace all addresses',
-        };
-        for (const [value, text] of Object.entries(modes)) {
-            const option = make('option', undefined, text);
-            option.value = value;
-            mode.append(option);
-        }
-        const bubbles = make('div', 'bubbles');
+        const all = total === 1 ? 'the automation' : `all ${total}`;
+        // per address how many automations have it (none: a new one) and what is to become of it:
+        // same, add (all are to have it) or remove (none is to have it)
+        const rows = now.map(({ address, count }) => ({ address, count, state: 'same' }));
+        const list = make('ul', 'rows');
+        const nobody = make('p', 'hint', 'Nobody gets this email now.');
+        const removeAll = button('remove-all', 'Remove all', () => {
+            for (const row of rows) {
+                if (row.count) {
+                    row.state = 'remove';
+                }
+            }
+            draw();
+            input.focus();
+        });
+        removeAll.title = `Marks every address that ${total === 1 ? 'the automation has' : 'the selected automations have'} now as to be removed.`;
+        removeAll.setAttribute('aria-label', `${label}: remove all addresses`);
         const input = make('input', 'address');
         input.type = 'text';
-        input.placeholder = 'name@example.com';
+        input.placeholder = `Add an address to ${total === 1 ? all : `${all} automations`}`;
         // the browser and password managers would lay their lists of own addresses over the window
         input.autocomplete = 'off';
         input.dataset['1pIgnore'] = '';
         input.dataset.lpignore = 'true';
         input.dataset.bwignore = 'true';
-        input.setAttribute('aria-label', `${label}: addresses`);
-        bubbles.append(input);
-        const hint = make('p', 'hint');
-        const current = make('div', 'now', 'Now: ');
+        input.setAttribute('aria-label', `${label}: an address to add`);
+
         /**
-         * Draws the bubbles of the addresses entered so far, and what depends on the mode.
+         * Says how many automations have an address, and what is to become of it.
+         *
+         * @param {{count: number, state: string}} row the address
+         * @returns {string} that
+         */
+        function shareOf({ count, state }) {
+            if (!count) {
+                return `new, will be added to ${all}`;
+            }
+            const has =
+                total === 1 ? 'has it' : `in ${count === total ? 'all' : `${count} of`} ${total}`;
+            if (state === 'add') {
+                return `${has}, will be added to the other ${total - count}`;
+            }
+            return state === 'remove' ? `${has}, will be removed` : has;
+        }
+
+        /**
+         * Makes a button of a row, which names the address to a screen reader.
+         *
+         * @param {{address: string, count: number, state: string}} row the address it belongs to
+         * @param {string} part its class
+         * @param {string} text what it says
+         * @param {string} says what it does to the address
+         * @param {() => void} act what it does
+         * @returns {HTMLButtonElement} the button
+         */
+        function rowButton(row, part, text, says, act) {
+            const made = button(part, text, () => {
+                const place = rows.indexOf(row);
+                act();
+                draw();
+                // the row was drawn anew: the keyboard stays on it, or goes to the field
+                const next = rows.includes(row) && list.children[place]?.querySelector('button');
+                (next || input).focus();
+            });
+            made.setAttribute('aria-label', says);
+            return made;
+        }
+
+        /**
+         * Draws the rows of the addresses with their buttons.
          */
         function draw() {
-            for (const old of bubbles.querySelectorAll(`.${NAME}-bubble`)) {
-                old.remove();
-            }
-            for (const [index, address] of addresses.entries()) {
-                const bubble = make('span', 'bubble', address);
-                if (!rules.isAddress(address)) {
-                    bubble.classList.add(`${NAME}-invalid`);
-                    bubble.title = 'This is not an email address.';
-                    bubble.prepend('⚠ ');
-                }
-                const remove = button('take-out', '×', () => {
-                    addresses.splice(index, 1);
-                    draw();
-                    input.focus();
-                });
-                remove.title = `Take ${address} out of this field`;
-                remove.setAttribute('aria-label', remove.title);
-                bubble.append(remove);
-                input.before(bubble);
-            }
-            const isLeft = mode.value === 'leave';
-            bubbles.hidden = isLeft;
-            hint.hidden = isLeft;
-            hint.textContent =
-                'Separate several addresses with a comma, a semicolon or Enter.' +
-                (mode.value === 'replace'
-                    ? ' Without any address, nobody gets this email any more.'
-                    : '');
-            for (const add of current.querySelectorAll('button')) {
-                add.disabled = isLeft;
-            }
+            list.replaceChildren(
+                ...rows.map((row) => {
+                    const { address, count, state } = row;
+                    const item = make('li', 'row');
+                    item.dataset.state = state;
+                    const name = make('span', 'row-address', address);
+                    const isValid = rules.isAddress(address);
+                    if (!count && !isValid) {
+                        name.classList.add(`${NAME}-invalid`);
+                        name.title = 'This is not an email address.';
+                        name.prepend('⚠ ');
+                    }
+                    item.append(name, make('span', 'share', shareOf(row)));
+                    if (state !== 'same' || !count) {
+                        item.append(
+                            rowButton(row, 'undo-row', 'Undo', `Undo for ${address}`, () => {
+                                if (count) {
+                                    row.state = 'same';
+                                } else {
+                                    rows.splice(rows.indexOf(row), 1);
+                                    // back into the field, to be corrected, unless something
+                                    // else is being typed there
+                                    if (!input.value.trim()) {
+                                        input.value = address;
+                                    }
+                                }
+                            }),
+                        );
+                        return item;
+                    }
+                    // an address in use that is none is not spread any further
+                    if (isValid && count < total) {
+                        item.append(
+                            rowButton(
+                                row,
+                                'to-all',
+                                `Add to all ${total}`,
+                                `Add ${address} to all ${total} automations`,
+                                () => {
+                                    row.state = 'add';
+                                },
+                            ),
+                        );
+                    }
+                    item.append(
+                        rowButton(
+                            row,
+                            'from-all',
+                            total === 1 ? 'Remove' : 'Remove from all',
+                            `Remove ${address} from ${total === 1 ? all : `${all} automations`}`,
+                            () => {
+                                row.state = 'remove';
+                            },
+                        ),
+                    );
+                    return item;
+                }),
+            );
+            const inUse = rows.filter(({ count }) => count);
+            list.hidden = rows.length === 0;
+            nobody.hidden = inUse.length > 0;
+            removeAll.hidden = inUse.every(({ state }) => state === 'remove');
             changed();
         }
         const take = (text) => {
             for (const address of rules.split(text)) {
-                if (addresses.every((known) => rules.same(known) !== rules.same(address))) {
-                    addresses.push(address);
+                const known = rows.find((row) => rules.same(row.address) === rules.same(address));
+                if (!known) {
+                    rows.push({ address, count: 0, state: 'add' });
+                } else if (known.count) {
+                    // all are to have it: those that do not get it, and it is not removed. A stored
+                    // one that is no address is not spread
+                    const isSpread = known.count < total && rules.isAddress(known.address);
+                    known.state = isSpread ? 'add' : 'same';
                 }
             }
             draw();
         };
-        // what is typed but not yet a bubble becomes one
+        // what is typed but not yet a row becomes one
         const takeTyped = () => {
             const { value } = input;
             input.value = '';
-            take(value);
+            // nothing typed: the rows stay the very ones, and so does what the window says
+            if (value.trim()) {
+                take(value);
+            }
         };
         input.addEventListener('keydown', (event) => {
-            if (!['Enter', ',', ';'].includes(event.key)) {
+            if (!ENDS.has(event.key)) {
                 return;
             }
 
             event.preventDefault();
             takeTyped();
+        });
+        // as in a mail program: leaving the field takes what is typed. Not on the way to a button:
+        // the rows drawn anew would move it away from under the mouse, and Add and the preview
+        // take what is typed themselves
+        input.addEventListener('blur', (event) => {
+            if (!event.relatedTarget?.closest('button')) {
+                takeTyped();
+            }
         });
         input.addEventListener('paste', (event) => {
             event.preventDefault();
@@ -797,15 +906,13 @@
             );
             takeTyped();
         });
-        mode.addEventListener('change', draw);
-        for (const { address, count } of now) {
-            const add = button('used', `${address} (${count})`, () => take(address));
-            add.title = `${automations(count)} of the selected ones ${count === 1 ? 'has' : 'have'} this address. After you chose what to do with the addresses, a click puts it into the field.`;
-            current.append(add);
-        }
-        if (!now.length) {
-            current.append('nobody');
-        }
+        const adder = make('div', 'adder');
+        const add = button('add', 'Add', () => {
+            takeTyped();
+            input.focus();
+        });
+        add.setAttribute('aria-label', `${label}: add the address to ${all}`);
+        adder.append(input, add);
         const noteLabel = make('label', 'note-choice');
         const noteBox = make('input', 'check');
         noteBox.type = 'checkbox';
@@ -821,10 +928,15 @@
         });
         element.append(
             make('legend', undefined, label),
-            current,
-            mode,
-            bubbles,
-            hint,
+            removeAll,
+            nobody,
+            list,
+            adder,
+            make(
+                'p',
+                'hint',
+                'Separate several addresses with a comma, a semicolon, a space or Enter.',
+            ),
             noteLabel,
             note,
         );
@@ -834,8 +946,8 @@
             choice: () => {
                 takeTyped();
                 return {
-                    mode: mode.value,
-                    addresses: [...addresses],
+                    add: addressesIn(rows, 'add'),
+                    remove: addressesIn(rows, 'remove'),
                     note: noteBox.checked ? note.value.trim() : undefined,
                 };
             },
@@ -973,7 +1085,7 @@
         mistake.setAttribute('role', 'alert');
         const fields = rules.TYPES.map((kind) => ({
             type: kind.type,
-            ...makeField(kind, used[kind.type], () => {
+            ...makeField(kind, used[kind.type], open.length, () => {
                 mistake.textContent = '';
             }),
         }));

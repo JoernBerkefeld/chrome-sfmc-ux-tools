@@ -297,7 +297,7 @@ test('setup delete: the question about business units says which still have user
     assert.equal(textOf(box.querySelector(`${PREFIX}title`)), 'Will be deleted (1):');
     assert.equal(
         textOf(box.querySelector(`${PREFIX}skipped`)),
-        'Will be skipped, because users are still in it (1):',
+        'Will not be deleted, because users are still in it (1):',
     );
     assert.equal(
         box.querySelector(`${PREFIX}link`).getAttribute('href'),
@@ -307,14 +307,6 @@ test('setup delete: the question about business units says which still have user
         textOf(box.querySelector(`${PREFIX}why`)),
         /does not delete a business unit while it has users/,
     );
-    // Delete sends only what can be deleted: the other one is unticked first
-    const ticks = () =>
-        [...box.ownerDocument.querySelectorAll('tr[id^="grid1_row_"] input[type="checkbox"]')].map(
-            (tick) => tick.checked,
-        );
-    assert.deepEqual(ticks(), [true, true]);
-    box.querySelector('#mc-alert-ok-btn').click();
-    assert.deepEqual(ticks(), [false, true]);
 });
 
 // Marketing Cloud's confirming button of a dialog
@@ -359,6 +351,51 @@ test('setup delete: the confirming button is a red Delete, and is hidden when no
     assert.equal(role.hidden, false);
     // another dialog keeps its OK
     assert.equal(confirmOf(await roles.ask(1, false)).textContent, 'OK');
+});
+
+test('setup delete: pressing Delete unticks the business units with users, and Cancel ticks them again', async () => {
+    const { ask, document, window } = await open(
+        UNITS,
+        grid(UNIT_HEADINGS, [
+            unitRow(UNIT, 'Unit North', '8', true),
+            unitRow(OTHER_UNIT, 'Unit South', '0', true),
+        ]),
+    );
+    const ticks = () =>
+        [...document.querySelectorAll('tr[id^="grid1_row_"] input[type="checkbox"]')].map(
+            (tick) => tick.checked,
+        );
+    const button = document.createElement('nobr');
+    button.textContent = 'Delete';
+    document.body.append(button);
+    const press = () => button.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    press();
+    assert.deepEqual(ticks(), [false, true]);
+    // Marketing Cloud asks about the one that is left
+    const box = await ask(1);
+    assert.deepEqual(
+        [...box.querySelectorAll(`${PREFIX}item`)].map((item) => textOf(item)),
+        ['Unit South', 'Unit North 8 users are still in it. Manage Users'],
+    );
+    assert.match(textOf(box.querySelector(`${PREFIX}why`)), /^SFMC UX Tools unticked it:/);
+    assert.equal(box.querySelector('#mc-alert-ok-btn').textContent, 'Delete');
+    box.querySelector('#mc-alert-cancel-btn').click();
+    assert.deepEqual(ticks(), [true, true]);
+
+    // each ticked one has users: all stay ticked, and the question has no confirming button
+    const full = await open(UNITS, grid(UNIT_HEADINGS, [unitRow(UNIT, 'Unit North', '8', true)]));
+    const other = full.document.createElement('nobr');
+    other.textContent = 'Delete';
+    full.document.body.append(other);
+    other.dispatchEvent(new full.window.Event('pointerdown', { bubbles: true }));
+    assert.equal(
+        full.document.querySelector(':scope tr[id^="grid1_row_"] input[type="checkbox"]').checked,
+        true,
+    );
+    // another button of the toolbar unticks nothing
+    button.textContent = 'Manage Roles';
+    press();
+    assert.deepEqual(ticks(), [true, true]);
 });
 
 test('setup delete: the error about a business unit with users gets the link', async () => {

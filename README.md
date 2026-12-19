@@ -652,7 +652,8 @@ Marketing Cloud lists who has a role and who is in a business unit, but to chang
 - **Integrations are marked:** the users of installed packages have a label, and **Select all** leaves them out.
 - **Deleting a role:** Marketing Cloud only asks "1 item(s) are selected". The question now lists the roles you ticked and says how many users and business units still have each one, with a link to **Manage Assignments**. Marketing Cloud deletes a role without asking again, even while someone still has it.
 - **Deleting a business unit:** the question lists the business units you ticked and says which still have users. Marketing Cloud does not delete a business unit while it has users.
-- **Two lists for business units:** **Will be deleted** and **Will be skipped, because users are still in them**, each skipped one with its link to **Manage Users**. **Delete** sends only the first list, so Marketing Cloud's red error about users does not come up.
+- **Two lists for business units:** **Will be deleted** and, in red, **Will not be deleted, because users are still in them**, each of those with its link to **Manage Users**.
+- **Only what can be deleted is sent:** when you click **Delete** in the toolbar, the business units with users are unticked, so Marketing Cloud's red error about them does not come up. **Cancel** ticks them again. This needs Marketing Cloud in English; in another language Marketing Cloud refuses them itself, as before.
 - **A red Delete button instead of OK** in both questions. When every business unit you ticked still has users, the button is hidden and only **Cancel** is left.
 - **"Business unit cannot be deleted because it has one or more users":** this error now names the business unit, says how many users it has, and links to **Manage Users**. Remove them there, then delete it again.
 - The numbers of users and the links when you delete show in every language of Marketing Cloud; the added texts themselves are in English.

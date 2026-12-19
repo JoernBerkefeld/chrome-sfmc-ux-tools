@@ -35,6 +35,12 @@
     // on Marketing Cloud's confirming button while it is changed, with what it said before
     const WAS = 'data-sfmc-ux-tools-setup-delete-was';
     const NOTE = 'notification';
+    const ROWS = 'tr[id^="grid1_row_"]';
+    // what the toolbar's button says in English. In another language it is not found, and
+    // Marketing Cloud refuses a business unit with users as it always did
+    const DELETE = 'Delete';
+    // the business units with users that were unticked for the question that is open
+    let left = [];
 
     /**
      * Creates an element of this script.
@@ -159,8 +165,11 @@
             }
             box.append(title, list);
         };
-        // a business unit with users is refused: it is left out of the delete
-        const skipped = isRoles ? [] : ticked.filter((row) => row.users > 0);
+        // a business unit with users is refused by Marketing Cloud. Those that leaveOut()
+        // unticked are no longer among the ticked ones
+        const skipped = isRoles
+            ? []
+            : [...left.map(({ row }) => row), ...ticked.filter((row) => row.users > 0)];
         const going = ticked.filter((row) => !skipped.includes(row));
         const isBlocked = going.length === 0;
         if (isRoles) {
@@ -180,7 +189,7 @@
             }
             if (skipped.length > 0) {
                 add(
-                    `Will be skipped, because users are still in ${skipped.length === 1 ? 'it' : 'them'} (${skipped.length}):`,
+                    `Will not be deleted, because users are still in ${skipped.length === 1 ? 'it' : 'them'} (${skipped.length}):`,
                     skipped,
                     'skipped',
                 );
@@ -190,7 +199,9 @@
                         'why',
                         isBlocked
                             ? 'Nothing can be deleted: Marketing Cloud does not delete a business unit while it has users. Remove them first.'
-                            : 'Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.',
+                            : left.length > 0
+                              ? `${MADE_BY} unticked ${left.length === 1 ? 'it' : 'them'}: Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.`
+                              : 'Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.',
                     ),
                 );
             }
@@ -212,23 +223,6 @@
     }
 
     /**
-     * Takes the business units that will be skipped out of what is ticked, right before Marketing
-     * Cloud's own button sends the delete: it would refuse them, and say so in an error.
-     *
-     * @param {Event} event a click on the page
-     */
-    function leaveOut(event) {
-        const confirm = event.target.closest?.(`#${CONFIRM}[${CSS.escape(WAS)}]`);
-        if (!confirm || isRoles) {
-            return;
-        }
-        for (const tick of rule.heldTicksOf(document)) {
-            // a click, so that the list itself takes note of it
-            tick.click();
-        }
-    }
-
-    /**
      * Gives Marketing Cloud's confirming button back as it was, once its dialog asks something
      * else than the delete question this script added to.
      */
@@ -246,6 +240,7 @@
         }
         // what was added belongs to the question that is gone
         box?.remove();
+        left = [];
         confirm.hidden = false;
         confirm.textContent = confirm.getAttribute(WAS);
         confirm.removeAttribute('title');
@@ -287,9 +282,62 @@
         }
     }
 
+    /**
+     * Takes the business units with users out of what is ticked, the moment Delete of the toolbar
+     * is pressed: Marketing Cloud then asks about the others only, and shows no error. When each
+     * ticked one has users, all stay ticked, and its question comes without a confirming button.
+     *
+     * @param {Event} event a press on the page
+     */
+    function leaveOut(event) {
+        const label = event.target.closest?.('nobr');
+        if (
+            isRoles ||
+            !label ||
+            label.closest('[id^="grid1"]') ||
+            label.textContent.replaceAll(/\s+/g, ' ').trim() !== DELETE
+        ) {
+            return;
+        }
+        const ticks = [...document.querySelectorAll(ROWS)]
+            .map((row) => row.cells[0]?.querySelector('input[type="checkbox"]'))
+            .filter((tick) => tick?.checked === true);
+        const rows = rule.tickedOf(document);
+        const held = rows
+            .map((row, index) => ({ row, tick: ticks[index] }))
+            .filter(({ row }) => row.users > 0);
+        left = [];
+        if (held.length === 0 || held.length === rows.length) {
+            return;
+        }
+        for (const { tick } of held) {
+            // a click, so that the list itself takes note of it
+            tick.click();
+        }
+        left = held;
+    }
+
+    /**
+     * Ticks the business units again that were left out, when the question is cancelled.
+     *
+     * @param {Event} event a click on the page
+     */
+    function tickAgain(event) {
+        if (!event.target.closest?.(`#${CANCEL}`)) {
+            return;
+        }
+        for (const { tick } of left) {
+            if (tick.isConnected && !tick.checked) {
+                tick.click();
+            }
+        }
+        left = [];
+    }
+
+    // before Marketing Cloud's own handlers: the first event of a press on the toolbar
+    document.addEventListener('pointerdown', leaveOut, { capture: true });
+    document.addEventListener('click', tickAgain, { capture: true });
     look();
-    // before Marketing Cloud's own handler of the button
-    document.addEventListener('click', leaveOut, { capture: true });
     new MutationObserver(look).observe(document.body, {
         attributes: true,
         attributeFilter: ['class', 'style'],

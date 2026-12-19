@@ -129,39 +129,71 @@
             return;
         }
         const box = make('div', 'box');
-        const title = make('p', 'title');
-        title.append(
-            icon('added this list of what you ticked, and what the list says about their users.'),
-            ` ${isRoles ? 'Roles' : 'Business units'} you ticked:`,
-        );
-        const list = make('ul', 'list');
-        let isHeld = false;
-        // a business unit with users is refused: when each ticked one has some, nothing can go
-        const isBlocked = !isRoles && ticked.every((row) => row.users > 0);
-        for (const row of ticked) {
-            const item = make('li', 'item');
-            item.append(make('strong', 'name', row.name || '(name not read)'));
-            const says = held(row);
-            if (says) {
-                isHeld = true;
-                item.append(make('span', 'held', ` ${says}`));
-                if (row.id) {
-                    item.append(' ', link(row.id));
-                }
-            }
-            list.append(item);
-        }
-        box.append(title, list);
-        if (isHeld) {
-            box.append(
-                make(
-                    'p',
-                    'why',
-                    isRoles
-                        ? 'Marketing Cloud deletes a role without asking again, even while someone still has it.'
-                        : 'Marketing Cloud does not delete a business unit while it has users: remove them first.',
+        /**
+         * Adds one list of ticked rows under its heading.
+         *
+         * @param {string} heading what becomes of them
+         * @param {object[]} rows the rows
+         * @param {string} [part] what the heading is, for the stylesheet
+         */
+        const add = (heading, rows, part = 'title') => {
+            const title = make('p', part);
+            title.append(
+                icon(
+                    'added this list of what you ticked, and what the list says about their users.',
                 ),
+                ` ${heading}`,
             );
+            const list = make('ul', 'list');
+            for (const row of rows) {
+                const item = make('li', 'item');
+                item.append(make('strong', 'name', row.name || '(name not read)'));
+                const says = held(row);
+                if (says) {
+                    item.append(make('span', 'held', ` ${says}`));
+                    if (row.id) {
+                        item.append(' ', link(row.id));
+                    }
+                }
+                list.append(item);
+            }
+            box.append(title, list);
+        };
+        // a business unit with users is refused: it is left out of the delete
+        const skipped = isRoles ? [] : ticked.filter((row) => row.users > 0);
+        const going = ticked.filter((row) => !skipped.includes(row));
+        const isBlocked = going.length === 0;
+        if (isRoles) {
+            add('Roles you ticked:', ticked);
+            if (ticked.some((row) => held(row))) {
+                box.append(
+                    make(
+                        'p',
+                        'why',
+                        'Marketing Cloud deletes a role without asking again, even while someone still has it.',
+                    ),
+                );
+            }
+        } else {
+            if (going.length > 0) {
+                add(`Will be deleted (${going.length}):`, going);
+            }
+            if (skipped.length > 0) {
+                add(
+                    `Will be skipped, because users are still in ${skipped.length === 1 ? 'it' : 'them'} (${skipped.length}):`,
+                    skipped,
+                    'skipped',
+                );
+                box.append(
+                    make(
+                        'p',
+                        'why',
+                        isBlocked
+                            ? 'Nothing can be deleted: Marketing Cloud does not delete a business unit while it has users. Remove them first.'
+                            : 'Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.',
+                    ),
+                );
+            }
         }
         text.after(box);
         const confirm = document.querySelector(`#${CONFIRM}`);
@@ -176,6 +208,23 @@
             confirm.textContent = 'Delete';
             confirm.title = `${MADE_BY}: renamed this button from “${confirm.getAttribute(WAS)}” and made it red. It deletes what you ticked.`;
             confirm.classList.add(`${NAME}-confirm`);
+        }
+    }
+
+    /**
+     * Takes the business units that will be skipped out of what is ticked, right before Marketing
+     * Cloud's own button sends the delete: it would refuse them, and say so in an error.
+     *
+     * @param {Event} event a click on the page
+     */
+    function leaveOut(event) {
+        const confirm = event.target.closest?.(`#${CONFIRM}[${CSS.escape(WAS)}]`);
+        if (!confirm || isRoles) {
+            return;
+        }
+        for (const tick of rule.heldTicksOf(document)) {
+            // a click, so that the list itself takes note of it
+            tick.click();
         }
     }
 
@@ -239,6 +288,8 @@
     }
 
     look();
+    // before Marketing Cloud's own handler of the button
+    document.addEventListener('click', leaveOut, { capture: true });
     new MutationObserver(look).observe(document.body, {
         attributes: true,
         attributeFilter: ['class', 'style'],

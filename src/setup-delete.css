@@ -9,8 +9,17 @@
     padding-top: 10px;
 }
 .sfmc-ux-tools-setup-delete-title,
+.sfmc-ux-tools-setup-delete-skipped,
 .sfmc-ux-tools-setup-delete-why {
     margin: 0;
+}
+/* what will not be deleted stands out, and stands apart from what will */
+.sfmc-ux-tools-setup-delete-skipped {
+    color: #ba0517;
+    font-weight: bold;
+}
+.sfmc-ux-tools-setup-delete-list + .sfmc-ux-tools-setup-delete-skipped {
+    margin-top: 10px;
 }
 .sfmc-ux-tools-setup-delete-why {
     color: #5c5c5c;

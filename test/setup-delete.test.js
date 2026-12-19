@@ -292,7 +292,12 @@ test('setup delete: the question about business units says which still have user
     const box = await ask(2);
     assert.deepEqual(
         [...box.querySelectorAll(`${PREFIX}item`)].map((item) => textOf(item)),
-        ['Unit North 8 users are still in it. Manage Users', 'Unit South'],
+        ['Unit South', 'Unit North 8 users are still in it. Manage Users'],
+    );
+    assert.equal(textOf(box.querySelector(`${PREFIX}title`)), 'Will be deleted (1):');
+    assert.equal(
+        textOf(box.querySelector(`${PREFIX}skipped`)),
+        'Will be skipped, because users are still in it (1):',
     );
     assert.equal(
         box.querySelector(`${PREFIX}link`).getAttribute('href'),
@@ -302,7 +307,14 @@ test('setup delete: the question about business units says which still have user
         textOf(box.querySelector(`${PREFIX}why`)),
         /does not delete a business unit while it has users/,
     );
-    assert.match(textOf(box.querySelector(`${PREFIX}title`)), /^Business units you ticked:$/);
+    // Delete sends only what can be deleted: the other one is unticked first
+    const ticks = () =>
+        [...box.ownerDocument.querySelectorAll('tr[id^="grid1_row_"] input[type="checkbox"]')].map(
+            (tick) => tick.checked,
+        );
+    assert.deepEqual(ticks(), [true, true]);
+    box.querySelector('#mc-alert-ok-btn').click();
+    assert.deepEqual(ticks(), [false, true]);
 });
 
 // Marketing Cloud's confirming button of a dialog
@@ -327,6 +339,8 @@ test('setup delete: the confirming button is a red Delete, and is hidden when no
     const full = await open(UNITS, grid(UNIT_HEADINGS, [unitRow(UNIT, 'Unit North', '8', true)]));
     const box = await full.ask(1);
     assert.equal(confirmOf(box).hidden, true);
+    assert.match(textOf(box), /Nothing can be deleted/);
+    assert.equal(box.querySelector('.sfmc-ux-tools-setup-delete-title'), null);
     assert.equal(box.querySelector('#mc-alert-cancel-btn').hidden, false);
     // the dialog goes, and the button is used for another message: it is as it was
     box.querySelector('#mc-alert-text').textContent = 'Saved.';

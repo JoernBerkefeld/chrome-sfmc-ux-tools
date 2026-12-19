@@ -105,6 +105,20 @@
     }
 
     /**
+     * Finds the checkboxes of the ticked rows that still have users.
+     *
+     * @param {Document} page the list of business units
+     * @returns {HTMLInputElement[]} them, in the order of the list
+     */
+    function heldTicksOf(page) {
+        const columns = columnsOf(page);
+        return [...page.querySelectorAll(ROWS)]
+            .filter((row) => rowOf(row, columns).users > 0)
+            .map((row) => row.cells[0]?.querySelector(TICK))
+            .filter((box) => box?.checked === true);
+    }
+
+    /**
      * Says whether a question of the page asks about the ticked rows.
      *
      * @param {string|null} text what the question says
@@ -135,5 +149,5 @@
     }
 
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the files of one content script entry share their rules through the global object
-    globalThis.sfmcUxToolsSetupDeleteRule = { tickedOf, isDeleteQuestion, refusedOf };
+    globalThis.sfmcUxToolsSetupDeleteRule = { tickedOf, heldTicksOf, isDeleteQuestion, refusedOf };
 })();

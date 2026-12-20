@@ -41,6 +41,11 @@
     const RUN_SHOW = 'sfmc-ux-tools:mc-run:show';
     const RUN_ASK = 'sfmc-ux-tools:mc-run:ask';
     const RUN_FOCUS = 'sfmc-ux-tools:mc-run:focus';
+    // the texts in the language of the user, from text.js; English without it
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
     // the clock over the page counts seconds
     const SECOND = 1000;
     const MINUTE = 60;
@@ -132,7 +137,9 @@
             redirect: 'error',
         });
         if (!response.ok) {
-            throw new Error(`Marketing Cloud answered with ${response.status}.`);
+            throw new Error(
+                t('Marketing Cloud answered with {status}.', { status: response.status }),
+            );
         }
         return response.json();
     }
@@ -206,6 +213,17 @@
     }
 
     /**
+     * The texts of a view, in the language of the user: a view may give them as a function, which
+     * is asked each time they are shown, because it registers before the language is known.
+     *
+     * @param {object} client the view
+     * @returns {object} its texts
+     */
+    function textsOf(client) {
+        return typeof client.texts === 'function' ? client.texts() : client.texts;
+    }
+
+    /**
      * Keeps what was read in one business unit in the run, as the view wants it.
      *
      * @param {object} run the run
@@ -253,7 +271,7 @@
         isWatching = false;
         if (!overlay) {
             overlay = make('dialog', 'run');
-            overlay.setAttribute('aria-label', 'Comparing all business units');
+            overlay.setAttribute('aria-label', t('Comparing all business units'));
             // only its button closes it
             overlay.addEventListener('cancel', (escape) => escape.preventDefault());
             // Chrome lets a page without a click since its load close a dialog on Escape anyway,
@@ -271,13 +289,14 @@
             document.body.append(overlay);
         }
         const head = make('h2');
-        head.append(icon(client.texts.about), ` ${client.texts.running}`);
+        const texts = textsOf(client);
+        head.append(icon(texts.about), ` ${texts.running}`);
         const line = make('p', 'run-progress');
         line.setAttribute('role', 'status');
         line.append(make('span', 'spinner'), progress);
         const time = make('p', 'run-time');
         const tick = () => {
-            time.textContent = `Time so far: ${elapsed(since)}`;
+            time.textContent = t('Time so far: {time}', { time: elapsed(since) });
         };
         tick();
         clearInterval(clock);
@@ -316,8 +335,17 @@
      */
     function progressOf(state) {
         return state.isFinishing
-            ? `All ${state.total} business units read. Back to ${state.start.name} (MID ${state.start.mid})…`
-            : `Business unit ${Math.min(state.done + 1, state.total)} of ${state.total}: ${state.name} (MID ${state.mid})`;
+            ? t('All {total} business units read. Back to {name} (MID {mid})…', {
+                  total: state.total,
+                  name: state.start.name,
+                  mid: state.start.mid,
+              })
+            : t('Business unit {at} of {total}: {name} (MID {mid})', {
+                  at: Math.min(state.done + 1, state.total),
+                  total: state.total,
+                  name: state.name,
+                  mid: state.mid,
+              });
     }
 
     /**
@@ -351,13 +379,15 @@
      */
     function showOverlay(run) {
         const state = stateOf(run);
-        const cancel = ui().make('button', 'run-cancel', 'Cancel');
+        const cancel = ui().make('button', 'run-cancel', t('Cancel'));
         cancel.type = 'button';
         cancel.addEventListener('click', () => stop(run));
         cover(clients.get(run.kind), {
             progress: progressOf(state),
             since: run.since,
-            told: 'This tab switches to each business unit you have access to, one after another, and back. Please wait and leave it open. Other Marketing Cloud tabs of this browser show this too, until it is done.',
+            told: t(
+                'This tab switches to each business unit you have access to, one after another, and back. Please wait and leave it open. Other Marketing Cloud tabs of this browser show this too, until it is done.',
+            ),
             button: cancel,
         });
         announce(state);
@@ -369,7 +399,16 @@
      * @param {object|undefined} run the state of the other tab's run, with its tab; nothing when
      * there is none
      */
-    function watch(run) {
+    async function watch(run) {
+        // nothing is drawn before the language of the user is known; what the background script
+        // told meanwhile is newer
+        if (run) {
+            const told = news;
+            await ready;
+            if (told !== news) {
+                return;
+            }
+        }
         // a tab with a run of its own shows that one
         if (hasOwnRun()) {
             return;
@@ -386,14 +425,16 @@
         if (!client) {
             return;
         }
-        const go = ui().make('button', 'run-cancel', 'Go to that tab');
+        const go = ui().make('button', 'run-cancel', t('Go to that tab'));
         go.type = 'button';
-        go.title = 'Brings the tab that compares the business units to the front';
+        go.title = t('Brings the tab that compares the business units to the front');
         go.addEventListener('click', () => askTabs({ type: RUN_FOCUS }));
         cover(client, {
-            progress: `${client.texts.otherTab} ${progressOf(run)}`,
+            progress: `${textsOf(client).otherTab} ${progressOf(run)}`,
             since: run.since,
-            told: 'Each business unit it reads is switched to in this tab too, which reloads it. Please wait: this message goes away by itself when it is done, or when that tab is closed.',
+            told: t(
+                'Each business unit it reads is switched to in this tab too, which reloads it. Please wait: this message goes away by itself when it is done, or when that tab is closed.',
+            ),
             button: go,
         });
         isWatching = true;
@@ -424,7 +465,10 @@
      * @returns {string} the sentence
      */
     function notHome(run) {
-        return `Marketing Cloud did not switch back to ${run.start.name} (MID ${run.start.mid}). Please switch back yourself, at the top right of Marketing Cloud.`;
+        return t(
+            'Marketing Cloud did not switch back to {name} (MID {mid}). Please switch back yourself, at the top right of Marketing Cloud.',
+            { name: run.start.name, mid: run.start.mid },
+        );
     }
 
     /**
@@ -436,7 +480,7 @@
     function tell(client, said) {
         const { make } = ui();
         announce(null);
-        const close = make('button', 'run-cancel', 'Close');
+        const close = make('button', 'run-cancel', t('Close'));
         close.type = 'button';
         close.addEventListener('click', () => overlay.close());
         cover(client, { progress: '', since: new Date().toISOString(), told: '', button: close });
@@ -522,11 +566,12 @@
             if (!client.save) {
                 isKept(client.keys.result);
             }
+            const { tooLarge } = textsOf(client);
             tell(
                 client,
                 isHome
-                    ? `${client.texts.tooLarge} The tab is back in the business unit you started in.`
-                    : `${client.texts.tooLarge} ${notHome(run)}`,
+                    ? `${tooLarge} ${t('The tab is back in the business unit you started in.')}`
+                    : `${tooLarge} ${notHome(run)}`,
             );
             return;
         }
@@ -567,6 +612,8 @@
         // a run kept before runs had a kind is of the kind whose key holds it
         run.kind = kind;
         run.extra ??= {};
+        // nothing is drawn before the language of the user is known
+        await ready;
         showOverlay(run);
         const here = await currentMid();
         if (isStopped) {
@@ -583,7 +630,7 @@
                 fail(run, ex.message, ex.parts);
             }
         } else {
-            fail(run, 'Marketing Cloud did not switch to this business unit.');
+            fail(run, t('Marketing Cloud did not switch to this business unit.'));
         }
         if (!isStopped) {
             next(run, here);
@@ -600,11 +647,11 @@
      */
     async function start(kind, list, container, say) {
         const client = clients.get(kind);
-        say('Reading the business unit you are in…');
+        say(t('Reading the business unit you are in…'));
         const here = await currentMid();
         const home = list.units.find((unit) => unit.mid === here);
         if (!home) {
-            say('SFMC UX Tools could not tell which business unit you are in.', true);
+            say(t('SFMC UX Tools could not tell which business unit you are in.'), true);
             return;
         }
         const run = {
@@ -653,10 +700,10 @@
      */
     async function prepare(container, kind, options) {
         const { onCancel, say } = options;
-        const { make, MADE_BY } = ui();
-        const { texts } = clients.get(kind);
+        const { make } = ui();
+        const texts = textsOf(clients.get(kind));
         container.replaceChildren();
-        say('Reading the business units you have access to…');
+        say(t('Reading the business units you have access to…'));
         let list;
         let pages;
         try {
@@ -669,35 +716,52 @@
             return;
         }
         say();
-        const head = make('h3', 'prepare-head', texts.head ?? 'Compare all business units');
+        const head = make('h3', 'prepare-head', texts.head ?? t('Compare all business units'));
         const told = make(
             'p',
             'prepare-told',
-            `${MADE_BY} reads ${texts.what} of each of the ${list.units.length} business units you have access to. To do so, it switches this tab to each of them, one after another, and back to the business unit you are in.`,
+            t(
+                'SFMC UX Tools reads {what} of each of the {count} business units you have access to. To do so, it switches this tab to each of them, one after another, and back to the business unit you are in.',
+                { what: texts.what, count: list.units.length },
+            ),
         );
         const unsaved = make(
             'p',
             'unsaved',
-            'Save open work first, in this tab and in every other Marketing Cloud tab: each switch reloads Marketing Cloud, and changes not saved by then are lost.',
+            t(
+                'Save open work first, in this tab and in every other Marketing Cloud tab: each switch reloads Marketing Cloud, and changes not saved by then are lost.',
+            ),
         );
+        const done = texts.done ?? t('compared');
         const access = make(
             'p',
             'access',
-            `Only business units your user has access to can be ${texts.done ?? 'compared'}: ${MADE_BY} cannot read ${texts.what} of the others${list.others > 0 ? `, ${list.others} in this account` : ''}.`,
+            list.others > 0
+                ? t(
+                      'Only business units your user has access to can be {done}: SFMC UX Tools cannot read {what} of the others, {others} in this account.',
+                      { done, what: texts.what, others: list.others },
+                  )
+                : t(
+                      'Only business units your user has access to can be {done}: SFMC UX Tools cannot read {what} of the others.',
+                      { done, what: texts.what },
+                  ),
         );
         const parts = [head, told, unsaved, access];
         if (pages.length > 0) {
             const warning = make(
                 'p',
                 'warning',
-                `${pages.length === 1 ? 'There is 1 other Marketing Cloud tab' : `There are ${pages.length} other Marketing Cloud tabs`} open in this browser. Switching the business unit reloads ${pages.length === 1 ? 'it' : 'them'} too, so unsaved work there, for example an email open in Content Builder, can be lost. Please check ${pages.length === 1 ? 'it' : 'them'} first.`,
+                t(
+                    '{count, plural, one {There is # other Marketing Cloud tab open in this browser. Switching the business unit reloads it too, so unsaved work there, for example an email open in Content Builder, can be lost. Please check it first.} other {There are # other Marketing Cloud tabs open in this browser. Switching the business unit reloads them too, so unsaved work there, for example an email open in Content Builder, can be lost. Please check them first.}}',
+                    { count: pages.length },
+                ),
             );
             const tabs = make('ul', 'tabs');
             for (const page of pages) {
                 const item = make('li');
-                const go = make('button', 'go', 'Go to tab');
+                const go = make('button', 'go', t('Go to tab'));
                 go.type = 'button';
-                go.title = 'Brings this tab to the front';
+                go.title = t('Brings this tab to the front');
                 go.addEventListener('click', async () => {
                     const answer = await askTabs({ type: TABS_SHOW, tabId: page.tabId });
                     if (!answer.isShown) {
@@ -708,24 +772,24 @@
                 item.append(make('span', 'tab-title', page.title || 'Marketing Cloud'), ' ', go);
                 tabs.append(item);
             }
-            const again = make('button', 'again', 'Check again');
+            const again = make('button', 'again', t('Check again'));
             again.type = 'button';
             again.addEventListener('click', () => prepare(container, kind, options));
             parts.push(warning, tabs, again);
         }
         const actions = make('div', 'actions');
-        const go = make('button', 'start', 'Start');
+        const go = make('button', 'start', t('Start'));
         go.type = 'button';
         go.disabled = list.units.length < 2;
         go.addEventListener('click', () => start(kind, list, container, say));
-        const cancel = make('button', 'back', 'Cancel');
+        const cancel = make('button', 'back', t('Cancel'));
         cancel.type = 'button';
         cancel.addEventListener('click', () => onCancel());
         actions.append(go, cancel);
         parts.push(actions);
         container.replaceChildren(...parts);
         if (list.units.length < 2) {
-            say('You have access to one business unit only: there is nothing to compare.');
+            say(t('You have access to one business unit only: there is nothing to compare.'));
         }
         go.focus();
     }
@@ -754,9 +818,11 @@
      * Registers a view that compares all business units. A run of its kind that this tab holds
      * goes on at once.
      *
-     * @param {string} kind its kind, kept in its runs
-     * @param {{texts: {running: string, about: string, otherTab: string, tooLarge: string, what: string, head?: string, done?: string}, keys: {run: string, result?: string}, read: function(): Promise.<object>, store?: function(object, string, object): void, save?: function(object=): boolean, go?: function(string): void, onFinished: function(object): void, onStartFailed: function(string): void}} client
-     * the view: the overlay's heading and its icon's text, the line other tabs show, what is said
+     * @param {string} kind its kind, kept in its runs; its texts are read when they are shown
+     * @param {{texts: object|function(): object, keys: {run: string, result?: string}, read: function(): Promise.<object>, store?: function(object, string, object): void, save?: function(object=): boolean, go?: function(string): void, onFinished: function(object): void, onStartFailed: function(string): void}} client
+     * the view: its texts (running, about, otherTab, tooLarge, what, and maybe head and done), or
+     * what gives them when they are shown: the overlay's heading and its icon's text, with the
+     * name of the extension, the line other tabs show, what is said
      * when the run is too large for the tab, what is read ("the business rules"), and, for a view
      * that does not compare, the heading of the start and the word for "compared"; where its run
      * and its comparison are kept in the tab's session storage; how to read the business unit the

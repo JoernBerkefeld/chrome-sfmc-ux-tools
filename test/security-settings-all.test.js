@@ -13,6 +13,11 @@ const scripts = [
     'security-settings-all.js',
     'all-bus-both.js',
 ].map((file) => read(file));
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = readFileSync(new URL('../dist/extension/text.js', import.meta.url), 'utf8');
+const german = JSON.parse(
+    readFileSync(new URL('../dist/extension/lang/de.json', import.meta.url), 'utf8'),
+);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
     for (let index = 0; index < 20; index++) {
@@ -82,12 +87,13 @@ afterEach(() => {
  * the extension gets a made-up reader: it says it is ready and answers each request with the
  * settings of the business unit the session is in, unless told otherwise.
  *
- * @param {{isAnswering?: boolean, isAddingInit?: boolean}} [options] whether the reader in the
- * extension's frame says it is ready and answers by itself, and whether Marketing Cloud's
- * Init.aspx frame comes and loads by itself
+ * @param {{isAnswering?: boolean, isAddingInit?: boolean, language?: string}} [options] whether the reader in the
+ * extension's frame says it is ready and answers by itself, whether Marketing Cloud's
+ * Init.aspx frame comes and loads by itself, and the language of the Marketing Cloud user, as its
+ * page writes it
  * @returns {object} the tab and helpers
  */
-function browser({ isAnswering = true, isAddingInit = true } = {}) {
+function browser({ isAnswering = true, isAddingInit = true, language = '' } = {}) {
     const state = {
         current: CHILD.mid,
         storage: {},
@@ -109,10 +115,13 @@ function browser({ isAnswering = true, isAddingInit = true } = {}) {
      * @returns {object} the page
      */
     function load() {
-        const { window } = new JSDOM('<!doctype html><body></body>', {
-            runScripts: 'outside-only',
-            url: `${ORIGIN}/cloud/`,
-        });
+        const { window } = new JSDOM(
+            `<!doctype html><html lang="${language}"><body></body></html>`,
+            {
+                runScripts: 'outside-only',
+                url: `${ORIGIN}/cloud/`,
+            },
+        );
         for (const [key, value] of Object.entries(state.storage)) {
             window.sessionStorage.setItem(key, value);
         }
@@ -132,6 +141,9 @@ function browser({ isAnswering = true, isAddingInit = true } = {}) {
             },
         };
         window.fetch = async (url) => {
+            if (url === 'chrome-extension://id/lang/de.json') {
+                return { json: async () => german };
+            }
             if (url.endsWith('/accounts/@current')) {
                 return reply({ accountId: Number(state.current) });
             }
@@ -212,6 +224,7 @@ function browser({ isAnswering = true, isAddingInit = true } = {}) {
             }
         };
         state.keep = keep;
+        window.eval(textScript);
         for (const script of scripts) {
             window.eval(script);
         }
@@ -1026,4 +1039,30 @@ test('one line says why where no business unit had its Account Settings read', a
         ['Account Settings'],
         ['Account Settings', failed.accountError, failed.accountError],
     ]);
+});
+
+test('in German, the comparison of the settings is drawn in German', async () => {
+    const tab = browser({ language: 'de-DE' });
+    tab.load();
+    await settle();
+    tab.state.answer({ type: COMPARE });
+    await settle();
+    tab.panel().querySelector('.sfmc-ux-tools-rules-start').click();
+    await tab.follow();
+    const selected = tab.panel().querySelector(':scope [aria-selected="true"]');
+    assert.equal(selected.textContent, 'Einstellungen aller Business Units (2)');
+    assert.match(tab.texts('compared')[0], /^Gelesen am .*: 2 Business Units\.$/u);
+    assert.deepEqual(tab.texts('warning'), [
+        `Nicht gelesen: ${BROKEN.name} (MID ${BROKEN.mid}). Made-up reason the page could not be read.`,
+    ]);
+    // what Marketing Cloud's pages say stays as it is; what the extension says is German
+    const rows = [...tab.panel().querySelectorAll(':scope tbody tr')].map((row) =>
+        [...row.children].map((cell) => cell.textContent),
+    );
+    assert.deepEqual(rows.at(-1), ['Example Allowlist', 'Made-up on', 'nicht angezeigt']);
+    assert.equal(tab.texts('count')[0], '2 von 3 Einstellungen');
+    assert.equal(
+        tab.panel().querySelector('.sfmc-ux-tools-rules-search').placeholder,
+        'Einstellungen und Werte durchsuchen',
+    );
 });

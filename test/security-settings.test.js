@@ -5,6 +5,9 @@ import { JSDOM, requestInterceptor } from 'jsdom';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const script = read('../src/security-settings.js');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 // a made-up Security Settings page: no value in it is a real one
 const FIXTURE = read('./fixtures/security-settings.html');
 // a made-up Login IP Allowlist page, with its rows and their count put in
@@ -171,12 +174,23 @@ afterEach(() => {
  *
  * @param {object} window the window
  * @param {string} [parent] origin of the page that frames it, which JSDOM does not give
+ * @param {string} [language] the language of the Marketing Cloud user, as its page stored it; none for a page that stored nothing
  */
-function run(window, parent) {
+function run(window, parent, language) {
     if (parent) {
         Object.defineProperty(window.location, 'ancestorOrigins', { value: [parent, MC] });
     }
     window.chrome = { runtime: { getURL: (path) => `chrome-extension://id/${path}` } };
+    if (language) {
+        window.chrome.storage = {
+            local: { get: async () => ({ sfmcUxToolsLanguage: { s7: language } }) },
+        };
+        window.fetch = async (url) => {
+            assert.equal(url, 'chrome-extension://id/lang/de.json');
+            return { json: async () => german };
+        };
+    }
+    window.eval(textScript);
     window.eval(script);
 }
 
@@ -187,10 +201,11 @@ function run(window, parent) {
  * @param {string} [html] its markup
  * @param {string} [parent] origin of the page that frames it, when that is not the Marketing
  * Cloud page itself
+ * @param {string} [language] the language of the Marketing Cloud user, as its page stored it
  * @returns {Promise.<{top: object, frame: object, sent: object[]}>} both windows, and what the
  * framed page posted to the Marketing Cloud page, with the origin it was posted to
  */
-async function framed(url, html = '<!doctype html><body></body>', parent) {
+async function framed(url, html = '<!doctype html><body></body>', parent, language) {
     const dom = new JSDOM(`<!doctype html><body><iframe src="${url}"></iframe></body>`, {
         url: `${MC}/cloud/`,
         runScripts: 'outside-only',
@@ -212,7 +227,9 @@ async function framed(url, html = '<!doctype html><body></body>', parent) {
         sent.push({ message: structuredClone(message), origin });
     };
     const frame = element.contentWindow;
-    run(frame, parent);
+    run(frame, parent, language);
+    // the button is added once the language of the user is known
+    await settle();
     return { top, frame, sent };
 }
 
@@ -791,4 +808,32 @@ test('the Login IP Allowlist page inside Setup gets the Compare button after its
         page,
     );
     assert.equal(outside.frame.document.querySelector(BUTTON), null);
+});
+
+test('in German, the Compare button and what the settings say are in German', async () => {
+    const { frame } = await framed(`${SETTINGS}?hostApp=mcsetup`, FIXTURE, SETUP, 'de-DE');
+    const button = frame.document.querySelector(BUTTON);
+    assert.equal(
+        button.querySelector(':scope td.ca_tb_txt nobr').textContent,
+        'Business Units vergleichen',
+    );
+    // the name of the extension is not translated
+    assert.equal(
+        button.title,
+        'SFMC UX Tools: vergleicht die Geschäftsregeln und Einstellungen aller Business Units, die Sie öffnen können',
+    );
+    // a header or footer is named and described in German
+    const { sections } = frame.sfmcUxToolsSecuritySettings.parseAccount(
+        new frame.DOMParser().parseFromString(ACCOUNT_FIXTURE, 'text/html'),
+    );
+    const rows = sections.find((section) => section.id === 'account-HeaderFooterSection').rows;
+    assert.deepEqual(structuredClone(rows.slice(0, 2)), [
+        {
+            key: 'HtmlHeader',
+            label: 'HTML-Kopfzeile',
+            value: 'Benutzerdefiniert, 37 Zeichen, Fingerabdruck b26250d4',
+        },
+        // the type as Marketing Cloud's page names it stays as it is
+        { key: 'HtmlFooter', label: 'HTML-Fußzeile', value: 'None' },
+    ]);
 });

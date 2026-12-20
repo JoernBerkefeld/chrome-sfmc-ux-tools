@@ -8,6 +8,11 @@ process.env.TZ = 'Europe/Berlin';
 
 const script = readFileSync(new URL('../src/audit-trail.js', import.meta.url), 'utf8');
 const csv = readFileSync(new URL('../src/csv.js', import.meta.url), 'utf8');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = readFileSync(new URL('../dist/extension/text.js', import.meta.url), 'utf8');
+const german = JSON.parse(
+    readFileSync(new URL('../dist/extension/lang/de.json', import.meta.url), 'utf8'),
+);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 // enough turns of the event loop for the panel to read every page the tests hand out
 const TURNS = 20;
@@ -56,13 +61,17 @@ const SIGN_IN = {
  *
  * @param {(route: string, query: URLSearchParams) => {status?: number, body?: unknown, isDown?: boolean, isHeld?: boolean}} answer what the API answers; isDown lets the request fail, isHeld keeps it waiting until release() is called
  * @param {object} [kept] what the extension's storage holds
- * @returns {object} the page, what was asked, what was stored, and helpers
+ * @param {string} [language] the language of the Marketing Cloud user, as its page writes it
+ * @returns {Promise.<object>} the page, what was asked, what was stored, and helpers
  */
-function page(answer, kept = {}) {
-    const { window } = new JSDOM(`<!doctype html><body>${MENU}</body>`, {
-        runScripts: 'outside-only',
-        url: 'https://mc.s7.exacttarget.com/cloud/',
-    });
+async function page(answer, kept = {}, language = '') {
+    const { window } = new JSDOM(
+        `<!doctype html><html lang="${language}"><body>${MENU}</body></html>`,
+        {
+            runScripts: 'outside-only',
+            url: 'https://mc.s7.exacttarget.com/cloud/',
+        },
+    );
     window.eval(`
         HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
         HTMLDialogElement.prototype.close = function () {
@@ -98,6 +107,9 @@ function page(answer, kept = {}) {
     const asked = [];
     const held = [];
     window.fetch = async (url, options) => {
+        if (url === 'chrome-extension://id/lang/de.json') {
+            return { json: async () => german };
+        }
         assert.ok(url.startsWith(FUEL), url);
         assert.equal(options.method, 'GET');
         const [path, query = ''] = url.split('?', 2);
@@ -132,8 +144,12 @@ function page(answer, kept = {}) {
             json: async () => body,
         };
     };
+    window.eval(textScript);
     window.eval(csv);
     window.eval(script);
+    // the entry is added once the language of the user is known
+    await tick();
+    await tick();
     const { document } = window;
     const entry = () => document.querySelector('[data-sfmc-ux-tools-audit] a');
     const panel = () => document.querySelector('dialog');
@@ -202,7 +218,7 @@ const tickAction = (tab, value, isTicked) => {
 };
 
 test('adds the entry below Setup in the user menu, once, with an icon that says what it is', async () => {
-    const tab = page(pages([]));
+    const tab = await page(pages([]));
     const items = [...tab.document.querySelectorAll('li')].map((item) => item.textContent.trim());
     assert.deepEqual(items, ['Settings', 'Setup', 'Audit Trail', 'Cloud Preferences']);
     const icon = tab.entry().querySelector('img');
@@ -216,7 +232,7 @@ test('adds the entry below Setup in the user menu, once, with an icon that says 
 });
 
 test('adds the entry again when the menu is drawn anew', async () => {
-    const tab = page(pages([]));
+    const tab = await page(pages([]));
     const menu = tab.document.querySelector('ul');
     menu.remove();
     tab.document.body.insertAdjacentHTML('beforeend', MENU);
@@ -225,7 +241,7 @@ test('adds the entry again when the menu is drawn anew', async () => {
 });
 
 test('reads the changes of the last 3 days, today included, newest first, from the start of the first day to the end of the last', async () => {
-    const tab = page(pages([CHANGE(1)]));
+    const tab = await page(pages([CHANGE(1)]));
     await tab.open();
     assert.ok(tab.panel().open);
     const [{ route, parameters }] = tab.asked;
@@ -265,7 +281,7 @@ test('reads every page of the range and leaves out an event that comes twice', a
     const events = [CHANGE(1), CHANGE(2), CHANGE(3), CHANGE(4), CHANGE(5)];
     const answer = pages(events, 2);
     // a new event came in between the pages, so the second page starts with one already read
-    const tab = page((route, query) =>
+    const tab = await page((route, query) =>
         query.get('$page') === '2'
             ? { body: { pageSize: 2, count: 5, items: [CHANGE(2), CHANGE(3)] } }
             : answer(route, query),
@@ -279,7 +295,7 @@ test('reads every page of the range and leaves out an event that comes twice', a
 });
 
 test('shows the events in pages of the API, with buttons to page', async () => {
-    const tab = page(pages([CHANGE(1), CHANGE(2), CHANGE(3)], 2));
+    const tab = await page(pages([CHANGE(1), CHANGE(2), CHANGE(3)], 2));
     await tab.open();
     assert.equal(tab.rows().length, 2);
     const [previous, next] = tab.panel().querySelectorAll('.sfmc-ux-tools-audit-page');
@@ -293,7 +309,7 @@ test('shows the events in pages of the API, with buttons to page', async () => {
 });
 
 test('the filters and the search narrow the list', async () => {
-    const tab = page(
+    const tab = await page(
         pages([
             CHANGE(1),
             CHANGE(2, { operation: { id: 3, name: 'Delete' } }),
@@ -324,7 +340,7 @@ test('the filters and the search narrow the list', async () => {
 });
 
 test('a click on an event shows all its fields, and Back returns to the list', async () => {
-    const tab = page(pages([CHANGE(1)]));
+    const tab = await page(pages([CHANGE(1)]));
     await tab.open();
     tab.rows()[0].click();
     const terms = [...tab.panel().querySelectorAll('dt')].map((term) => term.textContent);
@@ -336,7 +352,7 @@ test('a click on an event shows all its fields, and Back returns to the list', a
 });
 
 test('the tab Sign-ins reads the security events and shows their columns', async () => {
-    const tab = page((route, query) =>
+    const tab = await page((route, query) =>
         route === 'securityEvents' ? pages([SIGN_IN])(route, query) : pages([])(route, query),
     );
     await tab.open();
@@ -354,7 +370,7 @@ test('the tab Sign-ins reads the security events and shows their columns', async
 });
 
 test('without the role, it says which role is needed instead of showing an empty table', async () => {
-    const tab = page(() => ({
+    const tab = await page(() => ({
         status: 403,
         body: { message: 'Insufficient Privileges to complete this action.', errorcode: 20002 },
     }));
@@ -366,7 +382,7 @@ test('without the role, it says which role is needed instead of showing an empty
 });
 
 test('without events, it says why there may be none', async () => {
-    const tab = page(pages([]));
+    const tab = await page(pages([]));
     await tab.open();
     assert.match(tab.note().textContent, /No changes/);
     assert.match(tab.note().textContent, /Enable Audit Trail Data Collection/);
@@ -377,10 +393,10 @@ test('without events, it says why there may be none', async () => {
 });
 
 test('says so when Marketing Cloud does not answer, and shows the message of a refused request', async () => {
-    const down = page(() => ({ isDown: true }));
+    const down = await page(() => ({ isDown: true }));
     await down.open();
     assert.match(down.note().textContent, /still logged in/);
-    const refused = page(() => ({
+    const refused = await page(() => ({
         status: 400,
         body: { message: "Unable to parse date: 'x'.", errorcode: 10003 },
     }));
@@ -389,7 +405,7 @@ test('says so when Marketing Cloud does not answer, and shows the message of a r
 });
 
 test('the days reach back 60 days at most and end today, with a note on what Marketing Cloud keeps', async () => {
-    const tab = page(pages([CHANGE(1)]));
+    const tab = await page(pages([CHANGE(1)]));
     await tab.open();
     const [from, to] = tab.panel().querySelectorAll('input[type="date"]');
     // the clock of the tests stands on 31 March 2026
@@ -422,7 +438,7 @@ test('the days reach back 60 days at most and end today, with a note on what Mar
 });
 
 test('a first day after the last one is refused without a request', async () => {
-    const tab = page(pages([CHANGE(1)]));
+    const tab = await page(pages([CHANGE(1)]));
     await tab.open();
     const [from, to] = tab.panel().querySelectorAll('input[type="date"]');
     from.value = '2026-03-05';
@@ -441,7 +457,7 @@ test('a first day after the last one is refused without a request', async () => 
 
 test('pauses reading while the panel is closed and goes on, without starting over, once it is opened again', async () => {
     const answer = pages([CHANGE(1), CHANGE(2), CHANGE(3)], 1);
-    const tab = page((route, query) => ({ ...answer(route, query), isHeld: true }));
+    const tab = await page((route, query) => ({ ...answer(route, query), isHeld: true }));
     tab.entry().click();
     await tab.settle();
     tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
@@ -499,7 +515,7 @@ test('every rule of the stylesheet is limited to the panel', () => {
 
 test('a filter whose value the events of other days do not hold is dropped once they are read', async () => {
     let events = [CHANGE(1), CHANGE(2, { employee: { id: 8, employeeName: 'Kim Placeholder' } })];
-    const tab = page((route, query) => pages(events)(route, query));
+    const tab = await page((route, query) => pages(events)(route, query));
     await tab.open();
     const who = tab.panel().querySelector('select[aria-label="User"]');
     who.value = 'Kim Placeholder';
@@ -515,7 +531,7 @@ test('a filter whose value the events of other days do not hold is dropped once 
 });
 
 test('a filter changed with the keys keeps the focus on its list', async () => {
-    const tab = page(pages([CHANGE(1), CHANGE(2, { operation: { id: 3, name: 'Delete' } })]));
+    const tab = await page(pages([CHANGE(1), CHANGE(2, { operation: { id: 3, name: 'Delete' } })]));
     await tab.open();
     const box = actionBoxes(tab).find((item) => item.value === 'Create');
     box.focus();
@@ -526,7 +542,7 @@ test('a filter changed with the keys keeps the focus on its list', async () => {
 });
 
 test('Back returns the focus to the row of the event, and keeps the filters', async () => {
-    const tab = page(
+    const tab = await page(
         pages([CHANGE(1), CHANGE(2), CHANGE(3, { operation: { id: 3, name: 'Delete' } })], 2),
     );
     await tab.open();
@@ -548,7 +564,7 @@ test('Back returns the focus to the row of the event, and keeps the filters', as
 });
 
 test('a late answer for the tab left behind does not fill the other one', async () => {
-    const tab = page((route, query) =>
+    const tab = await page((route, query) =>
         route === 'auditEvents'
             ? { ...pages([CHANGE(1)])(route, query), isHeld: true }
             : pages([SIGN_IN])(route, query),
@@ -564,13 +580,13 @@ test('a late answer for the tab left behind does not fill the other one', async 
 });
 
 test('a session that ended is told as such', async () => {
-    const tab = page(() => ({ status: 401, body: { message: 'Not Authorized' } }));
+    const tab = await page(() => ({ status: 401, body: { message: 'Not Authorized' } }));
     await tab.open();
     assert.match(tab.note().textContent, /still logged in/);
 });
 
 test('without a count or a page size, reading stops at an empty page', async () => {
-    const tab = page((route, query) => ({
+    const tab = await page((route, query) => ({
         body: { items: query.get('$page') === '1' ? [CHANGE(1), CHANGE(2)] : [] },
     }));
     await tab.open();
@@ -579,7 +595,7 @@ test('without a count or a page size, reading stops at an empty page', async () 
 });
 
 test('a day with the change to summer time counts whole', async () => {
-    const tab = page(pages([CHANGE(1)]));
+    const tab = await page(pages([CHANGE(1)]));
     await tab.open();
     const [from, to] = tab.panel().querySelectorAll('input[type="date"]');
     from.value = '2026-03-29';
@@ -593,7 +609,7 @@ test('a day with the change to summer time counts whole', async () => {
 });
 
 test('Download CSV saves the events the filters let through, with the UTC time and safe fields', async () => {
-    const tab = page(
+    const tab = await page(
         pages([
             CHANGE(1),
             CHANGE(2, {
@@ -650,7 +666,7 @@ const tabOf = (tab, title) =>
 test('shows the first page at once and adds the rest while it is read', async () => {
     const answer = pages([CHANGE(1), CHANGE(2), CHANGE(3)], 2);
     // the second page waits until it is released
-    const tab = page((route, query) =>
+    const tab = await page((route, query) =>
         query.get('$page') === '2'
             ? { ...answer(route, query), isHeld: true }
             : answer(route, query),
@@ -672,7 +688,7 @@ test('shows the first page at once and adds the rest while it is read', async ()
 test('a filter offers what later pages bring, and keeps its choice while they are read', async () => {
     const kim = { id: 8, employeeName: 'Kim Placeholder', userName: 'kim.placeholder' };
     const answer = pages([CHANGE(1), CHANGE(2, { employee: kim })], 1);
-    const tab = page((route, query) =>
+    const tab = await page((route, query) =>
         query.get('$page') === '2'
             ? { ...answer(route, query), isHeld: true }
             : answer(route, query),
@@ -693,7 +709,7 @@ test('a filter offers what later pages bring, and keeps its choice while they ar
 
 test('the details of an event stay open while more events are read', async () => {
     const answer = pages([CHANGE(1), CHANGE(2)], 1);
-    const tab = page((route, query) =>
+    const tab = await page((route, query) =>
         query.get('$page') === '2'
             ? { ...answer(route, query), isHeld: true }
             : answer(route, query),
@@ -709,7 +725,7 @@ test('the details of an event stay open while more events are read', async () =>
 
 test('an error after the first pages keeps what was read and says where it stopped', async () => {
     const answer = pages([CHANGE(1), CHANGE(2)], 1);
-    const tab = page((route, query) =>
+    const tab = await page((route, query) =>
         query.get('$page') === '2' ? { isDown: true } : answer(route, query),
     );
     await tab.open();
@@ -720,7 +736,7 @@ test('an error after the first pages keeps what was read and says where it stopp
 
 test('switching tabs keeps what each tab read, and a tab goes on reading while it is hidden', async () => {
     const changes = pages([CHANGE(1), CHANGE(2), CHANGE(3)], 1);
-    const tab = page((route, query) =>
+    const tab = await page((route, query) =>
         route === 'auditEvents'
             ? { ...changes(route, query), isHeld: query.get('$page') === '2' }
             : pages([SIGN_IN])(route, query),
@@ -745,7 +761,7 @@ test('switching tabs keeps what each tab read, and a tab goes on reading while i
 
 test('Show for the same days reads only what came in after the newest event held', async () => {
     let events = [CHANGE(2, { createdDate: '2026-03-04T05:06:07Z' }), CHANGE(1)];
-    const tab = page((route, query) => pages(events)(route, query));
+    const tab = await page((route, query) => pages(events)(route, query));
     await tab.open();
     assert.equal(countOf(tab), '2 events');
     // a new event, and the newest held one again, as the API hands out that second too
@@ -763,7 +779,7 @@ test('Show for the same days reads only what came in after the newest event held
 
 test('Show for the same days offers the values of the new events in the filters', async () => {
     let events = [CHANGE(1)];
-    const tab = page((route, query) => pages(events)(route, query));
+    const tab = await page((route, query) => pages(events)(route, query));
     await tab.open();
     events = [CHANGE(2, { operation: { id: 3, name: 'Delete' } }), CHANGE(1)];
     tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
@@ -775,7 +791,7 @@ test('Show for the same days offers the values of the new events in the filters'
 });
 
 test('a tab whose days cannot be read shows nothing of the other tab', async () => {
-    const tab = page(pages([CHANGE(1)]));
+    const tab = await page(pages([CHANGE(1)]));
     await tab.open();
     tab.panel().querySelector('input[type="date"]').value = '';
     tabOf(tab, 'Sign-ins').click();
@@ -805,7 +821,7 @@ test('the details of a changed query name it and link to it in Automation Studio
         objectType: { id: 300, name: 'QueryDefinition' },
         object: { id: QUERY_ID, name: 'TargetName: Made_up_target' },
     });
-    const tab = page(
+    const tab = await page(
         withObjects([event], {
             [`fuel:automation/v1/queries/${QUERY_ID}`]: {
                 body: { queryDefinitionId: QUERY_ID, name: 'Made-up query', key: 'Made_up_query' },
@@ -841,7 +857,7 @@ test('an automation is linked by the address Automation Studio gives it', async 
         objectType: { id: 617, name: 'Automation' },
         object: { id: AUTOMATION_ID, name: 'Made-up automation' },
     });
-    const tab = page(
+    const tab = await page(
         withObjects([event], {
             [`fuel:automation/v1/automations/${AUTOMATION_ID}`]: {
                 body: { id: AUTOMATION_ID, name: 'Made-up automation', key: 'made-up-key' },
@@ -864,7 +880,7 @@ test('a data extension and an asset are linked like the other links of the exten
         CHANGE(1, { objectType: { id: 310, name: 'DataExtension' }, object: { id: extension } }),
         CHANGE(2, { objectType: { id: 800, name: 'Assets' }, object: { id: '20460' } }),
     ];
-    const tab = page(
+    const tab = await page(
         withObjects(events, {
             [`fuel:data/v1/customobjects/${extension}`]: {
                 body: { id: extension, name: 'Made-up DE', key: 'MADE-UP-DE' },
@@ -900,7 +916,7 @@ test('an object that is gone, or that the user may not read, says so', async () 
         CHANGE(1, { objectType: { id: 300, name: 'QueryDefinition' }, object: { id: QUERY_ID } }),
         CHANGE(2, { objectType: { id: 617, name: 'Automation' }, object: { id: AUTOMATION_ID } }),
     ];
-    const tab = page(
+    const tab = await page(
         withObjects(events, {
             [`fuel:automation/v1/automations/${AUTOMATION_ID}`]: { status: 403, body: {} },
         }),
@@ -929,7 +945,7 @@ test('other types, and ids of another shape, read nothing', async () => {
         CHANGE(2, { objectType: { id: 324, name: 'ImportActivity' }, object: { id: QUERY_ID } }),
         CHANGE(3, { objectType: { id: 300, name: 'QueryDefinition' }, object: { id: '300' } }),
     ];
-    const tab = page(withObjects(events, {}));
+    const tab = await page(withObjects(events, {}));
     await tab.open();
     for (const index of [0, 1, 2]) {
         tab.rows()[index].click();
@@ -951,7 +967,7 @@ test('an object read late does not fill the details of another event', async () 
             body: { name: 'Made-up automation', key: 'made-up' },
         },
     });
-    const tab = page((route, query) => ({
+    const tab = await page((route, query) => ({
         ...answer(route, query),
         isHeld: route.includes('queries'),
     }));
@@ -983,7 +999,7 @@ test('a start by an automation says so in the list, the user filter and the deta
         employee: { id: -1000, employeeName: 'Unavailable', userName: 'Unavailable' },
         operation: { id: 1, name: 'View' },
     });
-    const tab = page(pages([started, viewed, CHANGE(3), extracted]));
+    const tab = await page(pages([started, viewed, CHANGE(3), extracted]));
     await tab.open();
     assert.deepEqual(
         tab.rows().map((row) => tab.cells(row)[1]),
@@ -1003,12 +1019,12 @@ test('a start by an automation says so in the list, the user filter and the deta
 
 test('the unticked actions are kept for the next time and only hide events', async () => {
     const events = [CHANGE(1), CHANGE(2, { operation: { id: 3, name: 'Delete' } })];
-    const tab = page(pages(events));
+    const tab = await page(pages(events));
     await tab.open();
     tickAction(tab, 'Delete', false);
     assert.deepEqual([...tab.stored.at(-1).auditTrailUntickedActions], ['Delete']);
     // the next page load starts with Delete unticked; what was read is the same
-    const next = page(pages(events), { auditTrailUntickedActions: ['Delete', 42] });
+    const next = await page(pages(events), { auditTrailUntickedActions: ['Delete', 42] });
     await next.open();
     assert.deepEqual(
         actionBoxes(next).map((box) => [box.value, box.checked]),
@@ -1025,7 +1041,7 @@ test('the unticked actions are kept for the next time and only hide events', asy
 });
 
 test('the events are kept by business unit: a switch reads the other one, and switching back shows what was read', async () => {
-    const tab = page((route, query) =>
+    const tab = await page((route, query) =>
         pages([CHANGE(tab.unit.mid, { memberId: tab.unit.mid })])(route, query),
     );
     await tab.open();
@@ -1044,7 +1060,7 @@ test('the events are kept by business unit: a switch reads the other one, and sw
 
 test('a switch while reading stops the reading of the business unit before and drops it', async () => {
     const answer = pages([CHANGE(1), CHANGE(2)], 1);
-    const tab = page((route, query) => ({ ...answer(route, query), isHeld: true }));
+    const tab = await page((route, query) => ({ ...answer(route, query), isHeld: true }));
     tab.entry().click();
     await tab.settle();
     tab.release();
@@ -1072,7 +1088,7 @@ test('a switch while reading stops the reading of the business unit before and d
 
 test('a reading paused by closing the panel goes on only after reopening has checked the business unit', async () => {
     const answer = pages([CHANGE(1), CHANGE(2)], 1);
-    const tab = page((route, query) => ({ ...answer(route, query), isHeld: true }));
+    const tab = await page((route, query) => ({ ...answer(route, query), isHeld: true }));
     tab.entry().click();
     await tab.settle();
     // closed while page 1 is on its way: the reading pauses before it asks for page 2
@@ -1095,7 +1111,7 @@ test('a reading paused by closing the panel goes on only after reopening has che
 
 test('a panel closed again while it opens leaves the paused reading paused', async () => {
     const answer = pages([CHANGE(1), CHANGE(2)], 1);
-    const tab = page((route, query) => ({ ...answer(route, query), isHeld: true }));
+    const tab = await page((route, query) => ({ ...answer(route, query), isHeld: true }));
     tab.entry().click();
     await tab.settle();
     tab.panel().querySelector('.sfmc-ux-tools-audit-close').click();
@@ -1132,7 +1148,7 @@ test('on a parent business unit, the object of an event of a child is not read; 
             object: { id: extension },
         }),
     ];
-    const tab = page(withObjects(events, {}));
+    const tab = await page(withObjects(events, {}));
     await tab.open();
     tab.rows()[0].click();
     await tab.settle();
@@ -1162,7 +1178,7 @@ test('the business units are named, and the parent offers a filter of them with 
         CHANGE(2, { memberId: 1000 }),
         CHANGE(3, { memberId: 3003 }),
     ];
-    const tab = page(pages(events), names);
+    const tab = await page(pages(events), names);
     tab.unit.mid = 1000;
     await tab.open();
     assert.match(
@@ -1186,7 +1202,7 @@ test('the business units are named, and the parent offers a filter of them with 
     assert.ok(values.includes('Made-up child (2002)'));
     assert.ok(values.includes('Made-up parent (1000)'));
     // a child business unit lists only its own events: no such filter there
-    const child = page(pages([CHANGE(1)]), names);
+    const child = await page(pages([CHANGE(1)]), names);
     await child.open();
     assert.equal(child.panel().querySelector('select[aria-label="Business unit"]'), null);
     assert.match(
@@ -1196,7 +1212,7 @@ test('the business units are named, and the parent offers a filter of them with 
 });
 
 test('a tab clicked while the panel is opened is the one shown', async () => {
-    const tab = page((route, query) =>
+    const tab = await page((route, query) =>
         route === 'auditEvents' ? pages([CHANGE(1)])(route, query) : pages([SIGN_IN])(route, query),
     );
     tab.entry().click();
@@ -1211,7 +1227,7 @@ test('a tab clicked while the panel is opened is the one shown', async () => {
 
 test('a switch while Show reads the new events keeps the list read in full', async () => {
     let isHeld = false;
-    const tab = page((route, query) => ({ ...pages([CHANGE(1)])(route, query), isHeld }));
+    const tab = await page((route, query) => ({ ...pages([CHANGE(1)])(route, query), isHeld }));
     await tab.open();
     isHeld = true;
     tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
@@ -1233,7 +1249,7 @@ test('a switch while Show reads the new events keeps the list read in full', asy
 });
 
 test('the file of the parent says all business units, or the one the filter keeps', async () => {
-    const tab = page(pages([CHANGE(1, { memberId: 2002 }), CHANGE(2, { memberId: 1000 })]));
+    const tab = await page(pages([CHANGE(1, { memberId: 2002 }), CHANGE(2, { memberId: 1000 })]));
     tab.unit.mid = 1000;
     await tab.open();
     const names = [];
@@ -1261,7 +1277,7 @@ test('the file of the parent says all business units, or the one the filter keep
 });
 
 test('the note on the business units follows a switch that Show finds', async () => {
-    const tab = page(pages([CHANGE(1)]));
+    const tab = await page(pages([CHANGE(1)]));
     await tab.open();
     const scope = tab.panel().querySelector('.sfmc-ux-tools-audit-scope');
     assert.match(scope.textContent, /only the events of this business unit/);
@@ -1269,4 +1285,43 @@ test('the note on the business units follows a switch that Show finds', async ()
     tab.panel().querySelector('.sfmc-ux-tools-audit-show').click();
     await tab.settle();
     assert.match(scope.textContent, /This is the parent business unit/);
+});
+
+test('in German, the entry, the panel and its list are drawn in German', async () => {
+    const tab = await page(pages([CHANGE(1), CHANGE(2)]), {}, 'de-DE');
+    assert.equal(tab.entry().textContent.trim(), 'Audit Trail');
+    // the name of the extension is not translated
+    const icon = tab.entry().querySelector('img');
+    assert.match(icon.title, /^SFMC UX Tools: hat diesen Menüeintrag hinzugefügt/);
+    assert.equal(icon.alt, 'SFMC UX Tools');
+    await tab.open();
+    assert.deepEqual(
+        [...tab.panel().querySelectorAll('[data-kind]')].map((item) => item.textContent),
+        ['Änderungen', 'Anmeldungen'],
+    );
+    assert.deepEqual(tab.headers(), [
+        'Zeit',
+        'Benutzer',
+        'Aktion',
+        'Objekttyp',
+        'Objekt',
+        'Business Unit',
+    ]);
+    assert.equal(
+        tab.panel().querySelector('.sfmc-ux-tools-audit-count').textContent,
+        '2 Ereignisse',
+    );
+    assert.equal(
+        tab.panel().querySelector('.sfmc-ux-tools-audit-download').textContent,
+        'CSV herunterladen',
+    );
+    assert.equal(
+        tab.panel().querySelector('.sfmc-ux-tools-audit-search').placeholder,
+        'Alle Felder durchsuchen',
+    );
+    // each date field stands inside its label
+    const [from, to] = tab.panel().querySelectorAll('label');
+    assert.equal(from.firstChild.textContent, 'Von ');
+    assert.equal(to.firstChild.textContent, 'bis ');
+    assert.ok(from.querySelector('input'));
 });

@@ -16,6 +16,12 @@
 (() => {
     'use strict';
 
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
     const READ = 'sfmc-ux-tools:security:read';
     const VALUES = 'sfmc-ux-tools:security:values';
     const COMPARE = 'sfmc-ux-tools:security:compare';
@@ -23,20 +29,12 @@
     const LOADED = 'sfmc-ux-tools:security:loaded';
     const PAGE = '/Content/Administration/SecuritySettings.aspx';
     const MARK = 'data-sfmc-ux-tools-security-compare';
-    const LABEL = 'Compare business units';
-    const HINT =
-        'SFMC UX Tools: compares the business rules and settings of all business units you can open';
-    const NOT_READ = 'Security Settings could not be read in this business unit.';
-    const FAILED = 'Security Settings could not be read, because the request failed.';
     const HEADING = 'Section_heading';
     const LABELS = 'div[class*="form-element-label"]';
     // the elements that hold a value: lbl… spans, and the spans of the connection rows
     const VALUE_SPANS = 'span[id^="lbl"], span[id$="ConnectionTypeState"]';
     const VALUE_CELL = 'div.form-element.info-text';
     const ALLOWLIST_PAGE = '/Content/Administration/NetworkAccessListing.aspx?a=na';
-    const ALLOWLIST_NOT_READ = 'The Login IP Allowlist could not be read in this business unit.';
-    const ALLOWLIST_FAILED =
-        'The Login IP Allowlist could not be read, because the request failed.';
     // the grid of the Login IP Allowlist page, and the columns of an entry, by their data field
     const GRID = 'grid1';
     const FIELDS = {
@@ -47,8 +45,6 @@
     };
     // Setup > Company Settings > Account Settings: the settings of the business unit itself
     const ACCOUNT_PAGE = '/Content/Administration/AccountMaintain.aspx';
-    const ACCOUNT_NOT_READ = 'Account Settings could not be read in this business unit.';
-    const ACCOUNT_FAILED = 'Account Settings could not be read, because the request failed.';
     // its sections get this before their id, apart from those of the Security Settings page
     const ACCOUNT_PREFIX = 'account-';
     // the values compared, by the id of the element that holds each; the others (name, ID, SOAP
@@ -74,13 +70,12 @@
     const HEADER_FOOTER_SECTION = 'HeaderFooterSection';
     const HEADER_FOOTER = 'HeaderFooterInfo';
     const HEADERS_FOOTERS = [
-        { name: 'HtmlHeader', label: 'HTML Header', isHtml: true },
-        { name: 'HtmlFooter', label: 'HTML Footer', isHtml: true },
-        { name: 'TextHeader', label: 'Text Header' },
-        { name: 'TextFooter', label: 'Text Footer' },
+        { name: 'HtmlHeader', label: () => t('HTML Header'), isHtml: true },
+        { name: 'HtmlFooter', label: () => t('HTML Footer'), isHtml: true },
+        { name: 'TextHeader', label: () => t('Text Header') },
+        { name: 'TextFooter', label: () => t('Text Footer') },
     ];
-    const NONE = 'None';
-    const EMPTY = '(empty)';
+    const none = () => t('None');
     // a longer text is shown by its length and fingerprint, so that the comparison stays small
     const SHOWN_TEXT = 200;
     // the pages that get the button "Compare business units", and the toolbar item it goes after
@@ -458,18 +453,21 @@
             const text = typeof content === 'string' ? content.replaceAll('\r\n', '\n').trim() : '';
             let value;
             if (typeof type !== 'string' || !type.trim()) {
-                value = NONE;
+                value = none();
             } else if (type !== 'Custom') {
                 // any other type the page may know, as it names it
                 value = type;
             } else if (!text) {
-                value = 'Custom, empty';
+                value = t('Custom, empty');
             } else if (isHtml || text.length > SHOWN_TEXT) {
-                value = `Custom, ${text.length.toLocaleString('en-US')} characters, fingerprint ${fingerprint(text)}`;
+                value = t(
+                    'Custom, {count, plural, one {# character} other {# characters}}, fingerprint {fingerprint}',
+                    { count: text.length, fingerprint: fingerprint(text) },
+                );
             } else {
                 value = text;
             }
-            rows.push({ key: name, label, value });
+            rows.push({ key: name, label: label(), value });
         }
         return rows;
     }
@@ -498,7 +496,7 @@
                               row.querySelector(`[id="${CSS.escape(VERIFY_STATUS)}"]`)?.textContent,
                           )
                         : '';
-                const value = clean(held.textContent) || EMPTY;
+                const value = clean(held.textContent) || t('(empty)');
                 rows.push({
                     key: held.id,
                     label: name,
@@ -518,7 +516,7 @@
             rows.push({
                 key: list.id || name,
                 label: name,
-                value: items.length ? items.join('\n') : NONE,
+                value: items.length ? items.join('\n') : none(),
             });
         }
         return rows;
@@ -569,15 +567,24 @@
             });
             if (response.status !== 200) {
                 return {
-                    accountError: `Account Settings could not be read: Marketing Cloud answered with status ${response.status}.`,
+                    accountError: t(
+                        'Account Settings could not be read: Marketing Cloud answered with status {status}.',
+                        { status: response.status },
+                    ),
                 };
             }
             const { sections } = parseAccount(
                 new DOMParser().parseFromString(await response.text(), 'text/html'),
             );
-            return sections.length ? { sections } : { accountError: ACCOUNT_NOT_READ };
+            return sections.length
+                ? { sections }
+                : {
+                      accountError: t('Account Settings could not be read in this business unit.'),
+                  };
         } catch {
-            return { accountError: ACCOUNT_FAILED };
+            return {
+                accountError: t('Account Settings could not be read, because the request failed.'),
+            };
         }
     }
 
@@ -596,15 +603,28 @@
             });
             if (response.status !== 200) {
                 return {
-                    allowlistError: `The Login IP Allowlist could not be read: Marketing Cloud answered with status ${response.status}.`,
+                    allowlistError: t(
+                        'The Login IP Allowlist could not be read: Marketing Cloud answered with status {status}.',
+                        { status: response.status },
+                    ),
                 };
             }
             const allowlist = parseAllowlist(
                 new DOMParser().parseFromString(await response.text(), 'text/html'),
             );
-            return allowlist ? { allowlist } : { allowlistError: ALLOWLIST_NOT_READ };
+            return allowlist
+                ? { allowlist }
+                : {
+                      allowlistError: t(
+                          'The Login IP Allowlist could not be read in this business unit.',
+                      ),
+                  };
         } catch {
-            return { allowlistError: ALLOWLIST_FAILED };
+            return {
+                allowlistError: t(
+                    'The Login IP Allowlist could not be read, because the request failed.',
+                ),
+            };
         }
     }
 
@@ -620,15 +640,20 @@
             const response = await fetch(PAGE, { credentials: 'same-origin', cache: 'no-store' });
             if (response.status !== 200) {
                 return {
-                    error: `Security Settings could not be read: Marketing Cloud answered with status ${response.status}.`,
+                    error: t(
+                        'Security Settings could not be read: Marketing Cloud answered with status {status}.',
+                        { status: response.status },
+                    ),
                 };
             }
             data = parse(new DOMParser().parseFromString(await response.text(), 'text/html'));
         } catch {
-            return { error: FAILED };
+            return {
+                error: t('Security Settings could not be read, because the request failed.'),
+            };
         }
         if (!data.sections.length) {
-            return { error: NOT_READ };
+            return { error: t('Security Settings could not be read in this business unit.') };
         }
         // read in every business unit: the page does not say whether this one is the enterprise
         // itself, whose own list is the enterprise list. The comparison decides what it shows
@@ -659,6 +684,8 @@
             ) {
                 return;
             }
+            // what could not be read is said in the language of the user
+            await ready;
             const answer = await readSettings();
             window.top.postMessage({ type: VALUES, id: data.id, ...answer }, mcOrigin);
         });
@@ -681,7 +708,9 @@
      * @param {string} mcOrigin origin of the Marketing Cloud page of the same stack
      * @param {string} [after] the text of the item it goes after
      */
-    function addCompare(mcOrigin, after) {
+    async function addCompare(mcOrigin, after) {
+        // nothing is drawn before the language of the user is known
+        await ready;
         const items = [...document.querySelectorAll('#toolbar1 td.ToolbarItem')].filter(
             (item) => !isHidden(item),
         );
@@ -694,7 +723,9 @@
         const item = document.createElement('td');
         item.className = edit.className;
         item.setAttribute(MARK, '');
-        item.title = HINT;
+        item.title = t(
+            'SFMC UX Tools: compares the business rules and settings of all business units you can open',
+        );
         item.style.cursor = 'pointer';
         item.innerHTML =
             '<table><tbody><tr><td class="ca_tb_img"><img alt=""></td><td class="ca_tb_txt"><nobr></nobr></td></tr></tbody></table>';
@@ -702,7 +733,7 @@
         icon.src = chrome.runtime.getURL('icons/icon.svg');
         icon.width = 16;
         icon.height = 16;
-        item.querySelector('nobr').textContent = LABEL;
+        item.querySelector('nobr').textContent = t('Compare business units');
         item.addEventListener('click', () => {
             window.top.postMessage({ type: COMPARE }, mcOrigin);
         });

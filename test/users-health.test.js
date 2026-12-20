@@ -75,6 +75,8 @@ const RECORDS = [
     record('quiet', 100, 'Enabled', 'Not Enrolled'),
     record('stale', 200, 'Enabled', 'Enrolled'),
     record('gone', 900, 'Disabled', 'Not Enrolled'),
+    // a name with an accent, encoded twice as the list's data holds it (verified 2026-12-17)
+    record('J&amp;#246;rn', 50, 'Enabled', 'Enrolled'),
 ];
 
 /**
@@ -199,7 +201,7 @@ test('in another language the list is read with the texts Marketing Cloud hands 
     const rows = [...window.document.querySelectorAll('tr[id^="grid1_row_"]')];
     assert.deepEqual(
         rows.map((row) => row.classList.contains('sfmc-ux-tools-user--disabled')),
-        [false, false, false, true],
+        [false, false, false, true, false],
     );
     assert.notEqual(textOf(window, 1, 'MFAState').className, '');
     assert.equal(textOf(window, 0, 'MFAState').className, '');
@@ -247,6 +249,20 @@ test('once painted, the list comes to rest', async () => {
     }).observe(window.document.body, { attributes: true, childList: true, subtree: true });
     await settle();
     assert.deepEqual(changes, []);
+});
+
+test('a name the list holds encoded twice shows its letters, and nothing else changes', async () => {
+    const window = await page();
+    const row = window.document.querySelector('#grid1_row_4');
+    const texts = [...row.querySelectorAll('td')].map((cell) => cell.textContent);
+    assert.ok(texts.includes('Jörn'));
+    assert.ok(texts.includes('Jörn@example.com'));
+    assert.ok(texts.every((text) => !text.includes('&#246;')));
+    // the other rows are left as they are
+    assert.equal(
+        window.document.querySelector('#grid1_row_0 td:nth-child(2)').textContent,
+        'fresh',
+    );
 });
 
 test('the script runs in the page of the users list, after the rules', () => {

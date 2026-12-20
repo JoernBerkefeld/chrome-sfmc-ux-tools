@@ -83,6 +83,7 @@
 
 ### Fixed
 
+- **Names with accents read right in Setup's list of users:** a name like Jörn showed as "J&#246;rn". Marketing Cloud stores such names twice encoded; the extension now shows the letters.
 - **Dates and times follow your Marketing Cloud user.**
     - **Wrong times are corrected:**
         - **Contact Builder:** the list of data extensions and the properties of one are an hour off for dates in the other half of the year (summer time or winter time).

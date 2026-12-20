@@ -3,12 +3,13 @@
  *
  * For users whose status is Enabled, the value of "Last Login" gets a green, orange or red bubble
  * (same rule as the last auth call of an installed package), and "Not Enrolled" in "MFA" gets a
- * red bubble with a yellow alert sign. The rows of disabled users are greyed out.
+ * red bubble with a yellow alert sign. The rows of disabled users are greyed out. Names with
+ * accents, which the list's data holds encoded twice and so shows as "J&#246;rn", read "Jörn".
  *
  * The list is a classic grid (window.grid1) whose values are read from its own data, because the
  * shown date follows each user's date format. Row grid1_row_<n> shows grid1.Data[n]. Paging,
  * sorting and searching load the page anew, so the script runs again each time. It runs in the
- * page's world to read that data; it only adds classes and titles.
+ * page's world to read that data; it adds classes and titles, and decodes the twice encoded texts.
  */
 (() => {
     'use strict';
@@ -182,6 +183,48 @@
     }
 
     /**
+     * Reads the HTML entities of a text, as the browser shows them; nothing in it runs.
+     *
+     * @param {string} text the text
+     * @returns {string} the text as shown
+     */
+    function decoded(text) {
+        return new DOMParser().parseFromString(text, 'text/html').documentElement.textContent;
+    }
+
+    /**
+     * Shows the values of a row that its data holds encoded twice as they are meant: the list
+     * decodes them once, so it shows "J&#246;rn" for "Jörn". Only text that equals a value of the
+     * row's data decoded once is changed.
+     *
+     * @param {HTMLTableRowElement} row the row
+     * @param {Array} record its values from the grid's data
+     */
+    function decodeTwice(row, record) {
+        const meant = new Map();
+        for (const value of record) {
+            if (typeof value !== 'string' || !value.includes('&')) {
+                continue;
+            }
+            const once = decoded(value);
+            const twice = decoded(once);
+            if (twice !== once) {
+                meant.set(once, twice);
+            }
+        }
+        if (meant.size === 0) {
+            return;
+        }
+        const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const wanted = meant.get(node.nodeValue);
+            if (wanted !== undefined) {
+                node.nodeValue = wanted;
+            }
+        }
+    }
+
+    /**
      * Tells whether a value is a valid date, also one made in another window.
      *
      * @param {unknown} value the value
@@ -200,6 +243,7 @@
      */
     function paintRow(row, record, at, now) {
         const cells = row.children;
+        decodeTwice(row, record);
         const isEnabled = record[at.status.data] === textOf(WORDS.enabled);
         const isDisabled = record[at.status.data] === textOf(WORDS.disabled);
         row.classList.toggle(DISABLED, isDisabled);

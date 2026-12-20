@@ -53,6 +53,8 @@
     const UNIT_MID = /MID:\s*(\d+)/u;
     // where anyone can tell what a rule does, or how the extension's note on it could read better
     const NEW_ISSUE = 'https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues/new';
+    // where the texts of the extension are kept: in English, and translated per language
+    const SOURCE = 'https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/blob/main/src/';
     const SHARE_NOTHING =
         'Please leave out anything that identifies an account, such as IDs, names or values that are not yours to share.';
     const KEEP_TITLE =
@@ -589,9 +591,52 @@
     }
 
     /**
+     * The body of an issue that improves a text of the extension: the text in English and, when
+     * the user saw it translated, as seen; then the request for a better English text and,
+     * optionally, a better translation; and the files the two are kept in.
+     *
+     * @param {string} rule the rule's name
+     * @param {string} shown the text as the panel shows it
+     * @param {'note'|'description'} kind which of the extension's texts it is
+     * @returns {string[]} the paragraphs
+     */
+    function improving(rule, shown, kind) {
+        const texts = globalThis.sfmcUxToolsText;
+        const folder = texts?.shipped ?? '';
+        const english = texts?.englishOf(shown) ?? shown;
+        const what = kind === 'note' ? `The note of ${MADE_BY}` : `The description of ${MADE_BY}`;
+        const source = kind === 'note' ? 'business-rules-map.js' : 'business-rules-descriptions.js';
+        const paragraphs = [
+            KEEP_TITLE,
+            'Business rule: `' + rule + '`',
+            `${what} reads, in English:`,
+            `> ${english}`,
+        ];
+        if (folder) {
+            const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(folder) ?? folder;
+            paragraphs.push(
+                `What you saw, in ${name}:`,
+                `> ${shown}`,
+                'How it should read in English:',
+                `Optionally, how it should read in ${name}:`,
+                SOURCE_ASKED,
+                `The English text is kept in ${SOURCE}${source}, the ${name} one in ${SOURCE}lang/${folder}/${kind === 'note' ? 'settings' : 'rules'}.json.`,
+            );
+        } else {
+            paragraphs.push(
+                'How it should read in English:',
+                SOURCE_ASKED,
+                `The English text is kept in ${SOURCE}${source}.`,
+            );
+        }
+        paragraphs.push(SHARE_NOTHING);
+        return paragraphs;
+    }
+
+    /**
      * A link that opens a new issue on GitHub about a rule, in a new tab: to tell what a rule
-     * without a note does, or to improve the note of one that has it. It names the rule and, for
-     * a note, quotes it; none of the account's values go into it.
+     * without a text of the extension does, or to improve the extension's note or description of
+     * it. It names the rule and quotes that text; none of the account's values go into it.
      *
      * @param {object} item the line
      * @returns {HTMLAnchorElement} the link
@@ -600,25 +645,19 @@
         const note = item.about?.note;
         const named = 'Business rule: `' + item.name + '`';
         const address = new URL(NEW_ISSUE);
+        // the text of the extension to improve: its note, else its own description
+        const own = note ?? (item.isOwn ? item.description : undefined);
         // the two kinds start differently, so that they are told apart in the list of issues
         address.searchParams.set(
             'title',
-            note
+            own
                 ? `[Business rule: improve description] ${item.name}`
                 : `[Business rule: new description] ${item.name}`,
         );
         address.searchParams.set(
             'body',
-            (note
-                ? [
-                      KEEP_TITLE,
-                      named,
-                      `The note of ${MADE_BY} reads:`,
-                      `> ${note}`,
-                      'How it should read instead:',
-                      SOURCE_ASKED,
-                      SHARE_NOTHING,
-                  ]
+            (own
+                ? improving(item.name, own, note ? 'note' : 'description')
                 : [
                       KEEP_TITLE,
                       named,

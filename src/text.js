@@ -61,6 +61,8 @@ import { format, formatToParts, languageOf } from './text-reader.js';
     const isOwnPage = location.protocol === 'chrome-extension:';
     let language = 'en';
     let table = {};
+    // the folder of src/lang the table comes from, for example "de"; empty for English
+    let shipped = '';
 
     /**
      * Finds the table of a language: of the full tag, else of the language alone.
@@ -112,7 +114,7 @@ import { format, formatToParts, languageOf } from './text-reader.js';
     /**
      * Reads the language of the user and its table.
      *
-     * @returns {Promise.<{language: string, table: Object.<string, string>}|undefined>} both; nothing when no language is known
+     * @returns {Promise.<{language: string, table: Object.<string, string>, shipped: string}|undefined>} the language, its table and the table's folder; nothing when no language is known
      */
     async function load() {
         let tag = isShell ? await pageLanguage() : '';
@@ -129,7 +131,7 @@ import { format, formatToParts, languageOf } from './text-reader.js';
             const response = await fetch(chrome.runtime.getURL(`lang/${name}.json`));
             found = await response.json();
         }
-        return { language: languageOf(tag), table: found };
+        return { language: languageOf(tag), table: found, shipped: name ?? '' };
     }
 
     /**
@@ -188,7 +190,7 @@ import { format, formatToParts, languageOf } from './text-reader.js';
             // the extension was updated under this page, or its table cannot be read: English
         }
         if (found) {
-            ({ language, table } = found);
+            ({ language, table, shipped } = found);
         }
         return language;
     }
@@ -230,6 +232,22 @@ import { format, formatToParts, languageOf } from './text-reader.js';
         get language() {
             return language;
         },
+        /**
+         * The folder of src/lang the texts come from.
+         *
+         * @returns {string} for example "de"; empty when the texts are English
+         */
+        get shipped() {
+            return shipped;
+        },
+        /**
+         * The English text that a text without arguments was translated from.
+         *
+         * @param {string} shown the text as t gave it
+         * @returns {string} its English original; the text itself when it is English
+         */
+        englishOf: (shown) =>
+            Object.keys(table).find((english) => table[english] === shown) ?? shown,
     };
 
     if (stack) {

@@ -664,6 +664,42 @@ test('in German, the extension’s own description and the hover are German', as
     );
 });
 
+/**
+ * The query of a rule's link to a new issue.
+ *
+ * @param {object} tab the page
+ * @returns {URLSearchParams} its title and body
+ */
+const issueOf = (tab) =>
+    new URL(tab.row('DUPSUBCHECK').querySelector('a.sfmc-ux-tools-rules-share').href).searchParams;
+
+test('the issue to improve the extension’s description quotes it in English and as the user saw it, and names both files', async () => {
+    const english = await page(() => rules(DESCRIBED), { withDescriptions: true });
+    await english.open();
+    const plain = issueOf(english);
+    assert.equal(plain.get('title'), '[Business rule: improve description] DUPSUBCHECK');
+    assert.match(
+        plain.get('body'),
+        /The description of SFMC UX Tools reads, in English:\n\n> Makes sure a subscriber/,
+    );
+    assert.match(plain.get('body'), /src\/business-rules-descriptions\.js\./);
+    assert.doesNotMatch(plain.get('body'), /What you saw|Optionally|src\/lang\//);
+    const german = await page(() => rules(DESCRIBED), {
+        withDescriptions: true,
+        language: 'de-DE',
+    });
+    await german.open();
+    const body = issueOf(german).get('body');
+    assert.match(body, /reads, in English:\n\n> Makes sure a subscriber/);
+    assert.match(body, /What you saw, in German:\n\n> Sorgt dafür, dass ein Abonnent/);
+    assert.match(body, /How it should read in English:/);
+    assert.match(body, /Optionally, how it should read in German:/);
+    assert.match(
+        body,
+        /src\/business-rules-descriptions\.js, the German one in \S+src\/lang\/de\/rules\.json\./,
+    );
+});
+
 test('a rule the extension does not describe keeps Marketing Cloud’s description, without a hover', async () => {
     const tab = await page(() => rules(DESCRIBED), { withDescriptions: true });
     await tab.open();

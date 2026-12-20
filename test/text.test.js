@@ -436,6 +436,19 @@ test('texts: the Marketing Cloud page waits for the language it writes, however 
     assert.deepEqual(plain(calls.set), [{ [STORED]: { s7: 'de-DE' }, [LAST_SEEN]: 'de-DE' }]);
 });
 
+test('texts: a Marketing Cloud page that never writes a language still settles, on the stored one', async () => {
+    const { window, calls } = open(SHELL, { stored: { s7: 'de-DE' } });
+    // the page's safety limit is shortened so that the test need not wait for it
+    const { setTimeout: later } = window;
+    window.setTimeout = (run, milliseconds, ...rest) =>
+        later(run, milliseconds > 10_000 ? 50 : milliseconds, ...rest);
+    window.eval(script);
+    assert.equal(await window.sfmcUxToolsText.ready, 'de-DE');
+    assert.equal(window.sfmcUxToolsText.t('Save'), 'Speichern');
+    await wait();
+    assert.deepEqual(calls.set, []);
+});
+
 test('texts: only the Marketing Cloud page itself stores a language', async () => {
     const html = '<!doctype html><html lang="de-DE"><body></body></html>';
     for (const url of [FRAME, APP, 'https://example.com/']) {

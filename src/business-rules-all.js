@@ -251,7 +251,7 @@
                 );
                 description.append(added);
                 if (item.description) {
-                    description.append(folded(descriptionOf(item)));
+                    description.append(folded(item));
                 }
             } else {
                 description.append(descriptionOf(item));

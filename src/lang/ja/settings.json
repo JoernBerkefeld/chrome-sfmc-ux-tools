@@ -49,6 +49,7 @@
     "How to read this rule is not known: these are the values as Marketing Cloud sends them.": "このルールの読み方は不明です。Marketing Cloudから送信されたままの値を表示しています。",
     "Differs from the default that Marketing Cloud sends for this rule.": "このルールについてMarketing Cloudが送信するデフォルトと異なります。",
     "What Salesforce says": "Salesforceの記載",
+    "What the rule does": "このルールの働き",
     "Improve this description": "この説明を改善",
     "Opens a new issue for SFMC UX Tools on GitHub in a new tab, with the rule’s name filled in": "ルール名が入力された状態で、GitHubにSFMC UX Toolsの新しいIssueを新しいタブで開きます",
     "SFMC UX Tools: added this note to Marketing Cloud’s description. Source: {source}.": "SFMC UX Tools：Marketing Cloudの説明にこのメモを追加しました。出典：{source}。",

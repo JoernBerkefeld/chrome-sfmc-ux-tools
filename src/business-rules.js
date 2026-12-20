@@ -571,12 +571,20 @@
      * Marketing Cloud's own description of a rule, folded away when the extension has a note of
      * its own, so that the two do not say the same twice.
      *
-     * @param {string|Node} description the description, from descriptionOf
+     * @param {object} item the line
      * @returns {HTMLDetailsElement} the folded description
      */
-    function folded(description) {
+    function folded(item) {
         const details = make('details', 'salesforce');
-        details.append(make('summary', undefined, t('What Salesforce says')), description);
+        details.append(
+            make(
+                'summary',
+                undefined,
+                // the extension's own words are not Salesforce's: Salesforce's are on their hover
+                t(item.isOwn && item.original ? 'What the rule does' : 'What Salesforce says'),
+            ),
+            descriptionOf(item),
+        );
         return details;
     }
 
@@ -652,7 +660,7 @@
             );
             cell.append(added);
             if (item.description) {
-                cell.append(folded(descriptionOf(item)));
+                cell.append(folded(item));
             }
         } else {
             cell.append(descriptionOf(item));

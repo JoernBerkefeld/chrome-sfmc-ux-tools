@@ -49,6 +49,7 @@
     "How to read this rule is not known: these are the values as Marketing Cloud sends them.": "On ne sait pas comment lire cette règle : voici les valeurs telles que Marketing Cloud les envoie.",
     "Differs from the default that Marketing Cloud sends for this rule.": "Diffère de la valeur par défaut que Marketing Cloud envoie pour cette règle.",
     "What Salesforce says": "Ce qu’en dit Salesforce",
+    "What the rule does": "Ce que fait la règle",
     "Improve this description": "Améliorer cette description",
     "Opens a new issue for SFMC UX Tools on GitHub in a new tab, with the rule’s name filled in": "Ouvre dans un nouvel onglet un nouveau ticket pour SFMC UX Tools sur GitHub, avec le nom de la règle déjà rempli",
     "SFMC UX Tools: added this note to Marketing Cloud’s description. Source: {source}.": "SFMC UX Tools : a ajouté cette note à la description de Marketing Cloud. Source : {source}.",

@@ -21,9 +21,9 @@
  * on the document: they ask, and this script also announces them once it knows them.
  *
  * `ready` never hangs: it is already settled on other hosts than Marketing Cloud's (but for the
- * extension's own pages), and settles
- * with English when the extension's API fails (an extension that was updated under an open page)
- * or when the answer takes longer than CAP.
+ * extension's own pages), and settles with English when the extension's API fails (an extension
+ * that was updated under an open page) or when the answer takes longer than CAP. The Marketing
+ * Cloud page itself waits for the language it writes, at most PAGE_CAP, then uses the stored one.
  *
  * The build bundles this file with text-reader.js and writes the list of languages into it.
  */
@@ -47,6 +47,9 @@ import { format, formatToParts, languageOf } from './text-reader.js';
     const ANNOUNCE_EVENT = 'sfmc-ux-tools:text:announce';
     // how long a frame waits for its language before it draws in English, in milliseconds
     const CAP = 1000;
+    // how long the Marketing Cloud page waits at most for the language it writes (it takes about
+    // three seconds), so that a page that never writes one still gets the extension's features
+    const PAGE_CAP = 15_000;
     const LANGUAGES = __SFMC_UX_TOOLS_LANGUAGES__;
     const [, app, stack] =
         /^([\w-]+)\.([a-z\d-]+)\.(?:marketingcloudapps|exacttarget)\.com$/i.exec(
@@ -78,9 +81,10 @@ import { format, formatToParts, languageOf } from './text-reader.js';
      * Waits until Marketing Cloud has written the user's language on its page. It does so with
      * its scripts, seconds after the page has loaded, and before it draws its menus, which is
      * where the extension adds its own. What was stored is the language of the last visit, which
-     * is outdated right after the user changed it, so it is no stand-in.
+     * is outdated right after the user changed it, so it is used only when Marketing Cloud has
+     * written nothing within PAGE_CAP.
      *
-     * @returns {Promise.<string>} the language, for example "de-DE"
+     * @returns {Promise.<string>} the language, for example "de-DE"; empty after PAGE_CAP
      */
     function pageLanguage() {
         const root = document.documentElement;
@@ -94,8 +98,13 @@ import { format, formatToParts, languageOf } from './text-reader.js';
                 }
 
                 watch.disconnect();
+                clearTimeout(giveUp);
                 resolve(root.lang);
             });
+            const giveUp = setTimeout(() => {
+                watch.disconnect();
+                resolve('');
+            }, PAGE_CAP);
             watch.observe(root, { attributes: true, attributeFilter: ['lang'] });
         });
     }
@@ -159,7 +168,7 @@ import { format, formatToParts, languageOf } from './text-reader.js';
 
     /**
      * Finds out the language and its table. It never throws, and only the Marketing Cloud page
-     * itself waits longer than CAP.
+     * itself waits longer than CAP, at most PAGE_CAP.
      *
      * @returns {Promise.<string>} the language the texts are written in from then on
      */

@@ -4,6 +4,12 @@
 
 ### Added
 
+- **SFMC UX Tools speaks your language:** everything the extension writes now shows in the language of your Marketing Cloud user.
+    - **Languages:** English, German, Spanish, French, Italian, Japanese and Portuguese, the languages Marketing Cloud itself is translated into.
+    - **No setting needed:** it follows the Culture Code of your Marketing Cloud user.
+    - **Covers everything:** labels, buttons, notes, questions, mouse-overs, the options page and the mouse-over of the extension's icon.
+    - **Other languages show English,** as Marketing Cloud does.
+    - **Made with AI,** not by native speakers; corrections are welcome as GitHub issues.
 - **Automation Studio: see and change who gets an email about a run,** for many automations at once.
     - **See who gets an email:** a small symbol in front of each automation. It is two bells. The left bell is red with an exclamation mark when somebody gets an email about errors and skipped runs. The right bell is green with a tick when somebody gets one about completed runs. A grey bell means nobody does.
     - **Point at the symbol** to read the addresses and notes.

@@ -276,6 +276,7 @@
                 "csv.js",
                 "audit-trail.js",
                 "business-rules-map.js",
+                "business-rules-descriptions.js",
                 "business-rules.js",
                 "all-bus-run.js",
                 "business-rules-all.js",

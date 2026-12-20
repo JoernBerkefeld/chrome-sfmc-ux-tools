@@ -8,6 +8,7 @@ const read = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 
 const scripts = [
     'csv.js',
     'business-rules-map.js',
+    'business-rules-descriptions.js',
     'business-rules.js',
     'all-bus-run.js',
     'business-rules-all.js',
@@ -414,6 +415,19 @@ test('the comparison reads each business unit with access, goes back, and shows 
         .find((line) => line.firstChild.textContent === 'MultiUserConnect')
         .querySelector('details');
     assert.equal(folded.querySelector('summary').textContent, 'What Salesforce says');
+    // the extension's own description, with Marketing Cloud's on hover; the search finds both
+    const own = folded.querySelector('.sfmc-ux-tools-rules-own-description');
+    assert.equal(own.textContent, 'Allows the account more than 5 users.');
+    assert.equal(
+        own.title,
+        'Marketing Cloud’s own description: Made-up description of MultiUserConnect.',
+    );
+    const search = tab.panel().querySelector(':scope input[type="search"]');
+    for (const words of ['more than 5 users', 'description of MultiUserConnect']) {
+        search.value = words;
+        search.dispatchEvent(new tab.state.page.Event('input'));
+        assert.deepEqual(names(), ['MultiUserConnect']);
+    }
     // the table scrolls in its own box, which keeps its scroll bars in view
     assert.ok(tab.panel().querySelector(':scope .sfmc-ux-tools-rules-scroll > table'));
 });

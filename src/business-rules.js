@@ -5,8 +5,9 @@
  * on, how many users or business units it may have. Only Salesforce Support can change them, and
  * Marketing Cloud shows them nowhere. This adds an entry "Business Rules & Settings" to the user
  * menu, below "Setup" and the extension's "Audit Trail", which opens a panel that lists them with
- * their state in plain words, their default, when they were changed and Marketing Cloud's own
- * description, with a search and a filter. Its other tabs compare the business rules and the
+ * their state in plain words, their default, when they were changed and what they do: in the
+ * extension's own words from business-rules-descriptions.js, with Marketing Cloud's description on
+ * hover, or Marketing Cloud's where the extension has none; with a search and a filter. Its other tabs compare the business rules and the
  * Security Settings of all business units (business-rules-all.js, security-settings-all.js), read
  * in one run (all-bus-both.js). The list comes from Marketing Cloud's own server, through the page's
  * session, by a call that Marketing Cloud's apps make themselves but that is not documented, so
@@ -98,6 +99,8 @@
     let rows = new Map();
     // what business-rules-map.js knows, by the rule's name in lower case
     let known;
+    // the extension's own descriptions, by the rule's name in lower case
+    let ours;
 
     /**
      * Creates an element.
@@ -147,6 +150,41 @@
             known = new Map(Object.entries(map).map(([key, value]) => [key.toLowerCase(), value]));
         }
         return known.get(name.toLowerCase());
+    }
+
+    /**
+     * What a rule does: the extension's own words from business-rules-descriptions.js, found by
+     * the rule's name, in the language of the user; Marketing Cloud's description where it has
+     * none.
+     *
+     * @param {string} name the rule's name
+     * @param {string} original Marketing Cloud's description, as plain text
+     * @returns {{description: string, original: string, isOwn: boolean}} the description shown,
+     * Marketing Cloud's, and whether the one shown is the extension's
+     */
+    function described(name, original) {
+        if (!ours) {
+            const table = globalThis.sfmcUxToolsBusinessRuleDescriptions ?? {};
+            ours = new Map(Object.entries(table).map(([key, value]) => [key.toLowerCase(), value]));
+        }
+        const own = ours.get(name.toLowerCase())?.();
+        return { description: own ?? original, original, isOwn: own !== undefined };
+    }
+
+    /**
+     * The description of a line, to be shown: the extension's own, with Marketing Cloud's on hover,
+     * or Marketing Cloud's as it is.
+     *
+     * @param {{description: string, original: string, isOwn: boolean}} item the line
+     * @returns {string|HTMLSpanElement} the description
+     */
+    function descriptionOf(item) {
+        if (!item.isOwn || !item.original) {
+            return item.description;
+        }
+        const text = make('span', 'own-description', item.description);
+        text.title = t('Marketing Cloud’s own description: {text}', { text: item.original });
+        return text;
     }
 
     /**
@@ -265,7 +303,7 @@
             isOff: rule.data === 0,
             hasValue: Boolean(quality) || (Number.isFinite(rule.data) && rule.data > 1),
             changed: date(rule.modifiedDate),
-            description: plain(rule.description),
+            ...described(name, plain(rule.description)),
         };
     }
 
@@ -374,9 +412,13 @@
             (item) =>
                 chosen.isShown(item) &&
                 (!words ||
-                    [item.name, item.description, item.about?.note ?? '', item.state].some(
-                        (value) => value.toLowerCase().includes(words),
-                    )),
+                    [
+                        item.name,
+                        item.description,
+                        item.original,
+                        item.about?.note ?? '',
+                        item.state,
+                    ].some((value) => value.toLowerCase().includes(words))),
         );
     }
 
@@ -411,7 +453,7 @@
                     value: (item) => item.state,
                 },
                 { title: t('Default'), value: (item) => item.byDefault },
-                { title: t('Salesforce description'), value: (item) => item.description },
+                { title: t('Salesforce description'), value: (item) => item.original },
                 {
                     title: t('What it means (SFMC UX Tools)'),
                     value: (item) => item.about?.note ?? NO_NOTE,
@@ -529,7 +571,7 @@
      * Marketing Cloud's own description of a rule, folded away when the extension has a note of
      * its own, so that the two do not say the same twice.
      *
-     * @param {string} description Marketing Cloud's description
+     * @param {string|Node} description the description, from descriptionOf
      * @returns {HTMLDetailsElement} the folded description
      */
     function folded(description) {
@@ -610,10 +652,10 @@
             );
             cell.append(added);
             if (item.description) {
-                cell.append(folded(item.description));
+                cell.append(folded(descriptionOf(item)));
             }
         } else {
-            cell.append(item.description);
+            cell.append(descriptionOf(item));
             const ask = make('div', 'share-first');
             ask.append(
                 icon(
@@ -1009,6 +1051,8 @@
         entry,
         reading,
         plain,
+        described,
+        descriptionOf,
         ask,
         currentUnit,
         open,

@@ -4981,6 +4981,7 @@ test('the manifest runs the script on the Marketing Cloud page only, in its top 
         'csv.js',
         'audit-trail.js',
         'business-rules-map.js',
+        'business-rules-descriptions.js',
         'business-rules.js',
         // the run that compares all business units, then the views that use it
         'all-bus-run.js',

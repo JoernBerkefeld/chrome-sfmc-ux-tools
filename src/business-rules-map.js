@@ -24,71 +24,103 @@
 (() => {
     'use strict';
 
-    const DESCRIBED = 'Marketing Cloud’s own description of the rule';
-    const FOUND_IN_QUALITY =
-        'Marketing Cloud’s own description of the rule asks for a number; on a live account, that number was in quality while data was 1';
+    // the texts in the language of the user, from text.js. They are looked up when they are read,
+    // not here: this script runs before the language is known
+    const { t } = globalThis.sfmcUxToolsText ?? { t: (english) => english };
+    const described = () => t('Marketing Cloud’s own description of the rule');
+    const foundInQuality = () =>
+        t(
+            'Marketing Cloud’s own description of the rule asks for a number; on a live account, that number was in quality while data was 1',
+        );
+    const seenLive = () => t('values seen on a live account');
+
+    /**
+     * Makes an entry whose texts are looked up each time they are read.
+     *
+     * @param {string|undefined} reads how to read the values of the rule
+     * @param {Object.<string, function(): unknown>} texts what gives each field that holds text
+     * @returns {object} the entry
+     */
+    function entry(reads, texts) {
+        const made = reads ? { reads } : {};
+        for (const [field, get] of Object.entries(texts)) {
+            Object.defineProperty(made, field, { enumerable: true, get });
+        }
+        return made;
+    }
 
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
     globalThis.sfmcUxToolsBusinessRuleMap = {
-        BUSINESS_UNIT_LIMIT: {
-            reads: 'limit',
-            unit: 'business units',
-            note: 'The number of business units allowed is in quality, not in data. A quality of 0 means the parent account alone, without business units.',
-            source: DESCRIBED,
-        },
-        AvailableProfileAttributes: {
-            reads: 'count',
-            unit: 'profile attributes',
-            note: 'Works together with the rule PROFILE_ACCESS. Profile attributes are sold in blocks of ten.',
-            source: DESCRIBED,
-        },
-        ASYNCAPI_PERMISSION_CHECK: {
-            reads: 'choice',
-            values: {
-                0: 'Off',
-                1: 'Log everything',
-                2: 'Log failures',
-                3: 'Log failures and enforce',
-                4: 'Enforce only',
-            },
-            source: DESCRIBED,
-        },
-        ForwardToAFriend: {
-            reads: 'choice',
-            values: { 0: 'Off', 1: 'On', 2: 'On, enhanced (Subs04 only)' },
-            source: DESCRIBED,
-        },
-        WrapHttpGetUrls: {
-            reads: 'limit',
-            unit: 'HTTPGet calls per email',
-            source: FOUND_IN_QUALITY,
-        },
-        TRIGGERED_SEND_SUBSCRIBER_ERROR_THRESHOLD: {
-            reads: 'limit',
-            unit: 'subscriber errors in a row before a triggered send stops',
-            source: FOUND_IN_QUALITY,
-        },
-        SFTPMaxUsers: {
-            reads: 'limit',
-            unit: 'FTP users',
-            source: FOUND_IN_QUALITY,
-        },
-        DISABLE_APPROVALS_FEATURES: {
-            reads: 'switch',
-            note: 'The name says “disable”, but Marketing Cloud’s description says the rule enables the approval features. It is not confirmed which of the two On means.',
-            source: 'the name and the description of the rule, which contradict each other',
-        },
-        MultiUserConnect: {
-            note: 'Marketing Cloud’s description only says that the rule allows more than 5 users. data can hold larger numbers, likely the number of users allowed; that is not confirmed.',
-            source: 'values seen on a live account',
-        },
-        Surveys: {
-            note: 'Marketing Cloud’s description reads like a switch, but data can hold numbers above 1, whose meaning is not known.',
-            source: 'values seen on a live account',
-        },
-        LIBRARY_UPLOAD_METHOD: {
-            note: 'data picks where uploaded images and documents are stored; what each number means is not documented.',
-            source: DESCRIBED,
-        },
+        BUSINESS_UNIT_LIMIT: entry('limit', {
+            unit: () => t('business units'),
+            note: () =>
+                t(
+                    'The number of business units allowed is in quality, not in data. A quality of 0 means the parent account alone, without business units.',
+                ),
+            source: described,
+        }),
+        AvailableProfileAttributes: entry('count', {
+            unit: () => t('profile attributes'),
+            note: () =>
+                t(
+                    'Works together with the rule PROFILE_ACCESS. Profile attributes are sold in blocks of ten.',
+                ),
+            source: described,
+        }),
+        ASYNCAPI_PERMISSION_CHECK: entry('choice', {
+            values: () => ({
+                0: t('Off'),
+                1: t('Log everything'),
+                2: t('Log failures'),
+                3: t('Log failures and enforce'),
+                4: t('Enforce only'),
+            }),
+            source: described,
+        }),
+        ForwardToAFriend: entry('choice', {
+            values: () => ({ 0: t('Off'), 1: t('On'), 2: t('On, enhanced (Subs04 only)') }),
+            source: described,
+        }),
+        WrapHttpGetUrls: entry('limit', {
+            unit: () => t('HTTPGet calls per email'),
+            source: foundInQuality,
+        }),
+        TRIGGERED_SEND_SUBSCRIBER_ERROR_THRESHOLD: entry('limit', {
+            unit: () => t('subscriber errors in a row before a triggered send stops'),
+            source: foundInQuality,
+        }),
+        SFTPMaxUsers: entry('limit', {
+            unit: () => t('FTP users'),
+            source: foundInQuality,
+        }),
+        DISABLE_APPROVALS_FEATURES: entry('switch', {
+            note: () =>
+                t(
+                    'The name says “disable”, but Marketing Cloud’s description says the rule enables the approval features. It is not confirmed which of the two On means.',
+                ),
+            source: () =>
+                t('the name and the description of the rule, which contradict each other'),
+        }),
+        MultiUserConnect: entry(undefined, {
+            note: () =>
+                t(
+                    'Marketing Cloud’s description only says that the rule allows more than 5 users. data can hold larger numbers, likely the number of users allowed; that is not confirmed.',
+                ),
+            source: seenLive,
+        }),
+        Surveys: entry(undefined, {
+            note: () =>
+                t(
+                    'Marketing Cloud’s description reads like a switch, but data can hold numbers above 1, whose meaning is not known.',
+                ),
+            source: seenLive,
+        }),
+        LIBRARY_UPLOAD_METHOD: entry(undefined, {
+            note: () =>
+                t(
+                    'data picks where uploaded images and documents are stored; what each number means is not documented.',
+                ),
+            source: described,
+        }),
     };
 })();

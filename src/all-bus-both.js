@@ -21,8 +21,11 @@
     // the kind of the run (all-bus-run.js), and where the run is kept, in the tab's session storage
     const KIND = 'both';
     const RUN = 'sfmcUxToolsCompareRun';
-    const BACK = 'The tab is back in the business unit you started in.';
-    const NO_SECURITY = 'SFMC UX Tools cannot read the Security Settings on this page.';
+    // the texts in the language of the user, from text.js; English without it
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
     // what one run reads: each part, where its comparison is kept, its tab, and how it is read
     const PARTS = [
         {
@@ -38,7 +41,9 @@
             read: () => {
                 const view = globalThis.sfmcUxToolsSecuritySettingsAll;
                 if (!view) {
-                    throw new Error(NO_SECURITY);
+                    throw new Error(
+                        t('SFMC UX Tools cannot read the Security Settings on this page.'),
+                    );
                 }
                 return view.read();
             },
@@ -169,7 +174,11 @@
             const isSaved = Boolean(result) && isKept(part.key, partOf(result, part.id));
             // a run too large as a whole is told by the engine; a part too large, on its tab
             part.view()?.renew(
-                isSaved || !result ? undefined : result.isHome ? BACK : engine.notHome(result),
+                isSaved || !result
+                    ? undefined
+                    : result.isHome
+                      ? t('The tab is back in the business unit you started in.')
+                      : engine.notHome(result),
             );
             isAnyKept ||= isSaved;
         }
@@ -306,7 +315,9 @@
                 (unit) =>
                     `${unit.name} (${new Date(result.updated[unit.mid]).toLocaleTimeString()})`,
             );
-        return said.length ? `Read again since, after a change: ${said.join(', ')}.` : '';
+        return said.length
+            ? t('Read again since, after a change: {units}.', { units: said.join(', ') })
+            : '';
     }
 
     // what the views use of this script
@@ -315,15 +326,20 @@
 
     // the run (all-bus-run.js); a run that this tab holds goes on here
     engine.register(KIND, {
-        texts: {
-            running: 'Comparing the business rules and settings of all business units',
-            about: 'compares the business rules and settings of all business units.',
-            otherTab:
+        // looked up when they are shown: this script runs before the language is known
+        texts: () => ({
+            running: t('Comparing the business rules and settings of all business units'),
+            about: t(
+                'SFMC UX Tools: compares the business rules and settings of all business units.',
+            ),
+            otherTab: t(
                 'Another tab is reading the business rules and settings of all business units.',
-            tooLarge:
+            ),
+            tooLarge: t(
                 'The business rules and the settings of all business units are more than this browser tab can keep, so there is no comparison.',
-            what: 'the business rules and the settings',
-        },
+            ),
+            what: t('the business rules and the settings'),
+        }),
         keys: { run: RUN },
         read,
         store,
@@ -339,6 +355,10 @@
         },
     });
 
-    // a link to the panel is followed only from here on, when all its tabs have their scripts
-    globalThis.sfmcUxToolsDeepLink?.panels.register('business-rules', shared.open);
+    // a link to the panel is followed only from here on, when all its tabs have their scripts,
+    // and once the language of the user is known: nothing is drawn before
+    globalThis.sfmcUxToolsDeepLink?.panels.register('business-rules', async (view) => {
+        await ready;
+        shared.open(view);
+    });
 })();

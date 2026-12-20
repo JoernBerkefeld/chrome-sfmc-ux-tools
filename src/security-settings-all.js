@@ -38,32 +38,23 @@
     const shared = globalThis.sfmcUxToolsBusinessRules;
     const engine = globalThis.sfmcUxToolsAllBus;
     const { NAME, make, legend } = shared;
+    // the texts in the language of the user, from text.js; English without it
+    const { t } = globalThis.sfmcUxToolsText ?? { t: (english) => english };
     // where the comparison is kept, in the tab's session storage (written by all-bus-both.js)
     const RESULT = 'sfmcUxToolsSecurityCompared';
     // what a business unit whose page has no such row shows for it
-    const NOT_SHOWN = 'not shown';
-    const TOO_LARGE =
-        'The settings of all business units are more than this browser tab can keep, so there is no comparison.';
-    const KEPT =
-        'Kept only in this browser tab, until you close it. SFMC UX Tools stores it nowhere else.';
-    const NOT_INHERITED =
-        'The same value in two business units does not show that one inherits it from the other.';
-    const NOT_READ = 'Security Settings could not be read in this business unit.';
+    const notShown = () => t('not shown');
     // the Login IP Allowlist, one more section after the settings; its entries count only where
     // the setting "IP Allowlisting List Source" says the business unit has its own list, and in
     // the top parent, whose list is the enterprise list
-    const ALLOWLIST = 'Login IP Allowlist';
+    const allowlist = () => t('Login IP Allowlist');
     const SOURCE_KEY = 'lblMemberIpWhitelistSource';
     const OWN_LIST = /business unit/i;
-    const ENTERPRISE_LIST = 'Uses the enterprise list';
+    const enterpriseList = () => t('Uses the enterprise list');
     // where an entry of the Login IP Allowlist applies, as Marketing Cloud's page names it, short
     const SOURCES = { any: 'API+GUI', 'user interface': 'GUI', 'api calls': 'API' };
-    const NO_ENTRIES = 'No entries';
-    // what is shown grey: a value the business unit has no own row or list for
-    const GREY = new Set([NOT_SHOWN, ENTERPRISE_LIST]);
     // the sections read from the Account Settings page (security-settings.js)
     const ACCOUNT_PREFIX = 'account-';
-    const ACCOUNT_SETTINGS = 'Account Settings';
 
     // the search and the choice "Show only differences" of the comparison
     let text = '';
@@ -177,7 +168,9 @@
                 } else if (Array.isArray(data.data?.sections) && data.data.sections.length > 0) {
                     resolve(data.data);
                 } else {
-                    reject(new Error(NOT_READ));
+                    reject(
+                        new Error(t('Security Settings could not be read in this business unit.')),
+                    );
                 }
             }
 
@@ -197,6 +190,17 @@
     }
 
     /**
+     * Says that a Login IP Allowlist was not read as a whole.
+     *
+     * @param {number} read how many entries were read
+     * @param {number} total how many the page says there are
+     * @returns {string} the sentence
+     */
+    function onlySome(read, total) {
+        return t('Only {read} of {total} entries could be read.', { read, total });
+    }
+
+    /**
      * What the comparison shows for the Login IP Allowlist of one business unit: its entries, one
      * per line and sorted by start address, when it uses a list of its own or is the top parent,
      * whose list is the enterprise list; else that it uses the enterprise list, because its own
@@ -211,23 +215,23 @@
             ?.flatMap((section) => section.rows)
             .find((row) => row.key === SOURCE_KEY);
         if (!isEnterprise && source && !OWN_LIST.test(source.value)) {
-            return ENTERPRISE_LIST;
+            return enterpriseList();
         }
         if (held?.allowlistError) {
             return String(held.allowlistError);
         }
         const list = held?.allowlist;
         if (!Array.isArray(list?.entries)) {
-            return NOT_SHOWN;
+            return notShown();
         }
         const lines = entryLines(list.entries).map(([range, note]) =>
             note ? `${range} ${note}` : range,
         );
         if (list.total > list.entries.length) {
-            lines.push(`Only ${list.entries.length} of ${list.total} entries could be read.`);
+            lines.push(onlySome(list.entries.length, list.total));
         }
         // an empty line between entries: an entry and its description belong together
-        return lines.length ? lines.join('\n\n') : NO_ENTRIES;
+        return lines.length ? lines.join('\n\n') : t('No entries');
     }
 
     /**
@@ -272,7 +276,7 @@
         }
         const { total, entries } = held.allowlist;
         if (total > entries.length) {
-            value.append('\n\n', `Only ${entries.length} of ${total} entries could be read.`);
+            value.append('\n\n', onlySome(entries.length, total));
         }
     }
 
@@ -305,7 +309,7 @@
         const allowlistIn = (section) =>
             lineOf(
                 section,
-                ALLOWLIST,
+                allowlist(),
                 held.map((item, index) =>
                     allowlistOf(item, result.units[index].mid === result.enterprise),
                 ),
@@ -325,7 +329,7 @@
                     // a business unit whose Account Settings could not be read says why
                     return sectionId.startsWith(ACCOUNT_PREFIX) && item?.accountError
                         ? item.accountError
-                        : NOT_SHOWN;
+                        : notShown();
                 });
                 lines.push(lineOf(section.title, label, cells));
                 // the list right under the setting that says which list a business unit uses
@@ -342,16 +346,16 @@
         }
         // where no business unit shows that setting, the list comes after all settings
         if (!isPlaced) {
-            lines.push(allowlistIn(ALLOWLIST));
+            lines.push(allowlistIn(allowlist()));
         }
         // where no business unit's Account Settings could be read, one line says why
         const isAccountRead = sections.keys().some((id) => id.startsWith(ACCOUNT_PREFIX));
         if (!isAccountRead && held.some((item) => item?.accountError)) {
             lines.push(
                 lineOf(
-                    ACCOUNT_SETTINGS,
-                    ACCOUNT_SETTINGS,
-                    held.map((item) => item?.accountError ?? NOT_SHOWN),
+                    t('Account Settings'),
+                    t('Account Settings'),
+                    held.map((item) => item?.accountError ?? notShown()),
                 ),
             );
         }
@@ -408,8 +412,8 @@
             // the enterprise ID goes into the name, for Salesforce Support
             `security-settings-all-bus-${result.enterprise ? `${result.enterprise}-` : ''}${new Date().toISOString().slice(0, 10)}.csv`,
             [
-                { title: 'Section', value: (item) => item.section },
-                { title: 'Setting', value: (item) => item.label },
+                { title: t('Section'), value: (item) => item.section },
+                { title: t('Setting'), value: (item) => item.label },
                 ...result.units.map((unit, index) => ({
                     title: `${unit.mid}\n${unit.name}`,
                     // the entries of the Login IP Allowlist on one line
@@ -433,17 +437,24 @@
         const shown = shownOf(lines);
         count.textContent =
             shown.length === lines.length
-                ? `${lines.length} settings`
-                : `${shown.length} of ${lines.length} settings`;
+                ? t('{count, plural, one {# setting} other {# settings}}', {
+                      count: lines.length,
+                  })
+                : t('{shown} of {count, plural, one {# setting} other {# settings}}', {
+                      shown: shown.length,
+                      count: lines.length,
+                  });
+        // what is shown grey: a value the business unit has no own row or list for
+        const grey = new Set([notShown(), enterpriseList()]);
         const titles = make('tr');
-        titles.append(make('th', 'name-head', 'Setting'));
+        titles.append(make('th', 'name-head', t('Setting')));
         // the business unit the tab is back in, after a run that ended at home: its name in bold
         const here = result.isHome ? result.start?.mid : undefined;
         for (const unit of result.units) {
             const title = make('th', 'unit', unit.name);
             if (unit.mid === here) {
                 title.classList.add(`${NAME}-here`);
-                title.title = 'The business unit you are in';
+                title.title = t('The business unit you are in');
             }
             title.append(make('br'), make('span', 'mid', `MID ${unit.mid}`));
             titles.append(title);
@@ -467,19 +478,19 @@
             }
             const row = make('tr');
             row.append(make('td', 'name', item.label));
-            const isEntries = item.label === ALLOWLIST;
+            const isEntries = item.label === allowlist();
             for (const [index, cell] of item.cells.entries()) {
                 const value = make('td', undefined, cell);
                 const held = result.results[result.units[index].mid];
                 if (
                     isEntries &&
-                    cell !== ENTERPRISE_LIST &&
+                    cell !== enterpriseList() &&
                     !held?.allowlistError &&
                     held?.allowlist?.entries?.length
                 ) {
                     fillEntries(value, held);
                 }
-                if (GREY.has(cell)) {
+                if (grey.has(cell)) {
                     value.classList.add(`${NAME}-not-sent`);
                 }
                 if (cell.includes('\n')) {
@@ -489,8 +500,12 @@
                     value.classList.add(`${NAME}-differs`);
                     value.title =
                         item.most === undefined
-                            ? 'The business units differ here, and no value is held by most of them'
-                            : `Differs from what most business units have: ${item.most}`;
+                            ? t(
+                                  'The business units differ here, and no value is held by most of them',
+                              )
+                            : t('Differs from what most business units have: {value}', {
+                                  value: item.most,
+                              });
                 }
                 row.append(value);
             }
@@ -506,9 +521,9 @@
      * @returns {HTMLButtonElement} the button
      */
     function readAgain() {
-        const again = make('button', 'compare', 'Read again');
+        const again = make('button', 'compare', t('Read again'));
         again.type = 'button';
-        again.title = 'Reads the business rules and the settings of all business units anew';
+        again.title = t('Reads the business rules and the settings of all business units anew');
         again.addEventListener('click', () => prepare());
         return again;
     }
@@ -530,9 +545,20 @@
         }
         const lines = compared(result);
         const at = new Date(result.at);
-        const when = Number.isNaN(at.getTime()) ? '' : ` on ${at.toLocaleString()}`;
+        const unitCount = result.units.length;
         const parts = [
-            make('p', 'compared', `Read${when}: ${result.units.length} business units.`),
+            make(
+                'p',
+                'compared',
+                Number.isNaN(at.getTime())
+                    ? t('Read: {count, plural, one {# business unit} other {# business units}}.', {
+                          count: unitCount,
+                      })
+                    : t(
+                          'Read on {when}: {count, plural, one {# business unit} other {# business units}}.',
+                          { when: at.toLocaleString(), count: unitCount },
+                      ),
+            ),
         ];
         const again = globalThis.sfmcUxToolsAllBusBoth?.updatedLine(result);
         if (again) {
@@ -540,51 +566,72 @@
         }
         const failures = result.failed ?? [];
         for (const failed of failures) {
-            const said = `Not read: ${failed.name} (MID ${failed.mid}). ${failed.reason}`;
+            const said = t('Not read: {name} (MID {mid}). {reason}', {
+                name: failed.name,
+                mid: failed.mid,
+                reason: failed.reason,
+            });
             parts.push(make('p', 'warning', said));
         }
         if (!result.isHome) {
             parts.push(make('p', 'warning', engine.notHome(result)));
         }
-        parts.push(make('p', 'about', NOT_INHERITED), make('p', 'kept', KEPT));
+        parts.push(
+            make(
+                'p',
+                'about',
+                t(
+                    'The same value in two business units does not show that one inherits it from the other.',
+                ),
+            ),
+            make(
+                'p',
+                'kept',
+                t(
+                    'Kept only in this browser tab, until you close it. SFMC UX Tools stores it nowhere else.',
+                ),
+            ),
+        );
         const bar = make('div', 'bar');
         const search = make('input', 'search');
         search.type = 'search';
-        search.placeholder = 'Search settings and values';
-        search.setAttribute('aria-label', 'Search the comparison');
+        search.placeholder = t('Search settings and values');
+        search.setAttribute('aria-label', t('Search the comparison'));
         search.value = text;
         const only = make('label', 'only');
         const box = make('input');
         box.type = 'checkbox';
         box.checked = isOnlyDiffering;
-        only.title = 'Shows only the settings whose value is not the same in every business unit';
-        only.append(box, ' Show only differences');
-        const download = make('button', 'download', 'Download CSV');
+        only.title = t(
+            'Shows only the settings whose value is not the same in every business unit',
+        );
+        only.append(box, ` ${t('Show only differences')}`);
+        const download = make('button', 'download', t('Download CSV'));
         download.type = 'button';
-        download.title = 'Saves the comparison on show as a CSV file';
+        download.title = t('Saves the comparison on show as a CSV file');
         bar.append(search, only, download, readAgain());
-        const count = make('p', 'count');
+        const shownCount = make('p', 'count');
         const table = make('table', 'list');
         table.classList.add(`${NAME}-compare-table`);
         const scroll = make('div', 'scroll');
         scroll.append(table);
-        let shown = showTable(result, lines, table, count);
+        let shown = showTable(result, lines, table, shownCount);
         search.addEventListener('input', () => {
             text = search.value;
-            shown = showTable(result, lines, table, count);
+            shown = showTable(result, lines, table, shownCount);
         });
         box.addEventListener('change', () => {
             isOnlyDiffering = box.checked;
-            shown = showTable(result, lines, table, count);
+            shown = showTable(result, lines, table, shownCount);
         });
         download.addEventListener('click', () => save(result, shown));
         parts.push(
             bar,
             legend([
-                ['differs', '45 minutes', 'differs from the other business units'],
-                ['not-sent', NOT_SHOWN, 'the business unit’s page does not show the setting'],
+                ['differs', t('45 minutes'), t('differs from the other business units')],
+                ['not-sent', notShown(), t('the business unit’s page does not show the setting')],
             ]),
-            count,
+            shownCount,
             scroll,
         );
         body.replaceChildren(...parts);
@@ -618,7 +665,10 @@
     function renew(where) {
         text = '';
         isOnlyDiffering = true;
-        tooLarge = where === undefined ? undefined : `${TOO_LARGE} ${where}`;
+        tooLarge =
+            where === undefined
+                ? undefined
+                : `${t('The settings of all business units are more than this browser tab can keep, so there is no comparison.')} ${where}`;
     }
 
     // what business-rules.js, all-bus-both.js and the tests use of this script

@@ -13,7 +13,13 @@
 (() => {
     'use strict';
 
-    const TITLE = 'Audit Trail';
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, parts, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        parts: (english) => [english],
+        ready: Promise.resolve(),
+    };
     // the links to this panel, kept by deep-link-shell.js, and its name in them
     const links = globalThis.sfmcUxToolsDeepLink?.panels;
     const LINK = 'audit-trail';
@@ -29,15 +35,14 @@
     const DAYS_SHOWN = 3;
     // what Marketing Cloud keeps at most, with Advanced Audit Trail; nothing older can be read
     const DAYS_KEPT = 60;
-    // said next to the days
-    const KEPT_NOTE =
-        'Marketing Cloud keeps the events of the last 30 days, or of the last 60 with Advanced Audit Trail.';
     const MARK = 'data-sfmc-ux-tools-audit';
     const NAME = 'sfmc-ux-tools-audit';
     // the entry "Setup" of the user menu, which the new entry follows
     const SETUP = '.mc-user-info-menu-apps a[href$="#app/Setup"]';
-    const ROLE_MISSING =
-        'Your user may not read the Audit Trail. It needs the role Marketing Cloud Security Administrator, or the permission Audit Logging > Administer Audit Logging and API Access (Setup > Users > your user > Manage Roles). After the role was added, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.';
+    const roleMissing = () =>
+        t(
+            'Your user may not read the Audit Trail. It needs the role Marketing Cloud Security Administrator, or the permission Audit Logging > Administer Audit Logging and API Access (Setup > Users > your user > Manage Roles). After the role was added, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.',
+        );
     // where the page passes calls on to the other REST APIs, for the object of one change
     const FUEL = '/cloud/fuelapi/';
     const GUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
@@ -93,11 +98,9 @@
             },
         ],
     ]);
-    const STARTED_BY_AUTOMATION = 'Started by automation';
+    const startedByAutomation = () => t('Started by automation');
     // the user ids a start by an automation carries in place of a user
     const AUTOMATION_IDS = new Set([-1000, 0]);
-    const NOT_SWITCHED_ON =
-        'Marketing Cloud records events only once Enable Audit Trail Data Collection is ticked (Setup > Security > Security Settings), and keeps them 30 days, 60 with Advanced Audit Trail.';
 
     /**
      * Who did it, as one line.
@@ -107,7 +110,7 @@
      */
     function user(event) {
         if (isStartedByAutomation(event)) {
-            return STARTED_BY_AUTOMATION;
+            return startedByAutomation();
         }
         const { employeeName, userName } = event?.employee ?? {};
         return [employeeName, userName && employeeName !== userName ? `(${userName})` : '']
@@ -185,37 +188,51 @@
         return name ? `${name} (${id})` : String(id ?? '');
     }
 
+    // a column is known by its title, in English: what is chosen in its filter is kept by it. Its
+    // label is what the user reads, in the language of the user
     const TIME = {
         title: 'Time',
+        label: () => t('Time'),
         value: time,
-        file: { title: 'Time (UTC)', value: (event) => String(event?.createdDate ?? '') },
+        file: {
+            label: () => t('Time (UTC)'),
+            value: (event) => String(event?.createdDate ?? ''),
+        },
     };
+    const USER = { title: 'User', label: () => t('User'), value: user, isFilter: true };
 
     // the two lists of the Audit Trail, with what their table shows; isFilter makes a column one
     // to choose from above the table
     const KINDS = [
         {
             id: 'changes',
-            title: 'Changes',
+            label: () => t('Changes'),
             path: 'auditEvents',
-            none: 'No changes were recorded in this period.',
+            none: () => t('No changes were recorded in this period.'),
             columns: [
                 TIME,
-                { title: 'User', value: user, isFilter: true },
+                USER,
                 {
                     title: 'Action',
+                    label: () => t('Action'),
                     value: (event) => named(event.operation),
                     isFilter: true,
                     isChecks: true,
                 },
                 {
                     title: 'Object type',
+                    label: () => t('Object type'),
                     value: (event) => named(event.objectType),
                     isFilter: true,
                 },
-                { title: 'Object', value: (event) => named(event.object) },
+                {
+                    title: 'Object',
+                    label: () => t('Object'),
+                    value: (event) => named(event.object),
+                },
                 {
                     title: 'Business unit',
+                    label: () => t('Business unit'),
                     value: (event) =>
                         unitName(event, event.memberId) || String(event.memberId ?? ''),
                     // only the parent business unit lists the events of others
@@ -224,26 +241,48 @@
                     // in the file, the name and the id each in a column of its own
                     file: [
                         {
-                            title: 'Business unit',
+                            label: () => t('Business unit'),
                             value: (event) => unitName(event, event.memberId),
                         },
-                        { title: 'MID', value: (event) => String(event.memberId ?? '') },
+                        { label: () => 'MID', value: (event) => String(event.memberId ?? '') },
                     ],
                 },
             ],
         },
         {
             id: 'sign-ins',
-            title: 'Sign-ins',
+            label: () => t('Sign-ins'),
             path: 'securityEvents',
-            none: 'No sign-ins were recorded in this period. Marketing Cloud records sign-ins for the account as a whole, so a business unit below the top one may list none.',
+            none: () =>
+                t(
+                    'No sign-ins were recorded in this period. Marketing Cloud records sign-ins for the account as a whole, so a business unit below the top one may list none.',
+                ),
             columns: [
                 TIME,
-                { title: 'User', value: user, isFilter: true },
-                { title: 'Event', value: (event) => named(event.eventType), isFilter: true },
-                { title: 'Result', value: (event) => named(event.loginStatus), isFilter: true },
-                { title: 'Source', value: (event) => named(event.eventSource), isFilter: true },
-                { title: 'IP address', value: (event) => String(event.ipAddress ?? '') },
+                USER,
+                {
+                    title: 'Event',
+                    label: () => t('Event'),
+                    value: (event) => named(event.eventType),
+                    isFilter: true,
+                },
+                {
+                    title: 'Result',
+                    label: () => t('Result'),
+                    value: (event) => named(event.loginStatus),
+                    isFilter: true,
+                },
+                {
+                    title: 'Source',
+                    label: () => t('Source'),
+                    value: (event) => named(event.eventSource),
+                    isFilter: true,
+                },
+                {
+                    title: 'IP address',
+                    label: () => t('IP address'),
+                    value: (event) => String(event.ipAddress ?? ''),
+                },
             ],
         },
     ];
@@ -316,14 +355,14 @@
      * Creates the icon of the extension, which says what the extension added at that place when
      * the mouse rests on it.
      *
-     * @param {string} says what the extension added there, in one sentence
+     * @param {string} says the name of the extension and what it added there, in one sentence
      * @returns {HTMLImageElement} the icon
      */
     function icon(says) {
         const image = make('img', 'icon');
         image.src = ICON;
         image.alt = MADE_BY;
-        image.title = `${MADE_BY}: ${says}`;
+        image.title = says;
         image.width = 16;
         image.height = 16;
         return image;
@@ -338,7 +377,7 @@
      * @param {string} [other.forbidden] what to say when the user may not read it
      * @returns {Promise.<object>} the answer; an error with its status when it is none
      */
-    async function ask(path, { base = API, forbidden = ROLE_MISSING } = {}) {
+    async function ask(path, { base = API, forbidden = roleMissing() } = {}) {
         let response;
         try {
             response = await fetch(base + path, {
@@ -349,7 +388,7 @@
                 redirect: 'error',
             });
         } catch {
-            throw new Error('Marketing Cloud did not answer. Are you still logged in?');
+            throw new Error(t('Marketing Cloud did not answer. Are you still logged in?'));
         }
         let answer;
         try {
@@ -363,8 +402,9 @@
                 response.status === 403
                     ? forbidden
                     : response.status === 401
-                      ? 'Marketing Cloud did not answer. Are you still logged in?'
-                      : answer?.message || `Marketing Cloud answered with ${response.status}.`,
+                      ? t('Marketing Cloud did not answer. Are you still logged in?')
+                      : answer?.message ||
+                        t('Marketing Cloud answered with {status}.', { status: response.status }),
             );
             error.status = response.status;
             throw error;
@@ -515,18 +555,32 @@
      */
     function status() {
         const read = store.events.length;
-        const of = store.total === undefined ? '' : ` of ${store.total}`;
+        const { total } = store;
         if (store.failed) {
-            say(
-                read > 0
-                    ? `Stopped after reading ${read}${of} events: ${store.failed}`
-                    : store.failed,
-                true,
-            );
+            const stopped =
+                total === undefined
+                    ? t('Stopped after reading {read} events: {reason}', {
+                          read,
+                          reason: store.failed,
+                      })
+                    : t('Stopped after reading {read} of {total} events: {reason}', {
+                          read,
+                          total,
+                          reason: store.failed,
+                      });
+            say(read > 0 ? stopped : store.failed, true);
         } else if (!store.isDone) {
-            say(read > 0 || store.total !== undefined ? `Read ${read}${of} events…` : 'Reading…');
+            if (total !== undefined) {
+                say(t('Read {read} of {total} events…', { read, total }));
+            } else if (read > 0) {
+                say(t('Read {read} events…', { read }));
+            } else {
+                say(t('Reading…'));
+            }
         } else if (read === 0) {
-            say(`${kind.none} ${NOT_SWITCHED_ON}`);
+            say(
+                `${kind.none()} ${t('Marketing Cloud records events only once Enable Audit Trail Data Collection is ticked (Setup > Security > Security Settings), and keeps them 30 days, 60 with Advanced Audit Trail.')}`,
+            );
         } else {
             say();
         }
@@ -578,11 +632,11 @@
         const start = moment(from.value, false);
         const end = moment(to.value, true);
         if (!start || !end) {
-            say('Choose the first and the last day.', true);
+            say(t('Choose the first and the last day.'), true);
             return;
         }
         if (start > end) {
-            say('The first day must not come after the last one.', true);
+            say(t('The first day must not come after the last one.'), true);
             return;
         }
         const span = chosenSpan();
@@ -664,7 +718,7 @@
             held.isRefreshing = false;
         };
         if (store === held) {
-            say('Reading new events…');
+            say(t('Reading new events…'));
             if (view === 'list') {
                 showDownload();
             }
@@ -775,8 +829,9 @@
                 values.push(kept);
             }
         }
+        const all = t('All: {column}', { column: column.label() });
         select.replaceChildren(
-            new Option(`All: ${column.title}`, ''),
+            new Option(all, ''),
             ...values.map((value) => new Option(value, value)),
         );
         select.value = chosen.get(column.title) ?? '';
@@ -791,7 +846,7 @@
      * @param {object} column its column
      */
     function fillChecks(box, column) {
-        const legend = make('legend', undefined, column.title);
+        const legend = make('legend', undefined, column.label());
         const values = valuesOf(column.title);
         box.replaceChildren(
             legend,
@@ -843,10 +898,10 @@
             count: make('p', 'count'),
             table: make('table', 'list'),
             pager: make('div', 'pager'),
-            previous: make('button', 'page', 'Previous'),
+            previous: make('button', 'page', t('Previous')),
             where: make('span', 'where'),
-            next: make('button', 'page', 'Next'),
-            download: make('button', 'download', 'Download CSV'),
+            next: make('button', 'page', t('Next')),
+            download: make('button', 'download', t('Download CSV')),
             shown: [],
         };
         for (const column of kind.columns) {
@@ -861,7 +916,7 @@
                 continue;
             }
             const select = make('select', 'filter');
-            select.setAttribute('aria-label', column.title);
+            select.setAttribute('aria-label', column.label());
             fillFilter(select, column);
             // only the table changes, so that the list keeps the focus while it is changed by keys
             select.addEventListener('change', () => {
@@ -874,8 +929,8 @@
         }
         const search = make('input', 'search');
         search.type = 'search';
-        search.placeholder = 'Search all fields';
-        search.setAttribute('aria-label', 'Search the events');
+        search.placeholder = t('Search all fields');
+        search.setAttribute('aria-label', t('Search the events'));
         search.value = text;
         search.addEventListener('input', () => {
             text = search.value;
@@ -927,9 +982,11 @@
     function showDownload() {
         const isReading = !store.isDone;
         list.download.disabled = isReading;
-        list.download.title = isReading
-            ? 'Available once all events are read'
-            : 'Saves the events that the filters let through as a CSV file';
+        list.download.title = t(
+            isReading
+                ? 'Available once all events are read'
+                : 'Saves the events that the filters let through as a CSV file',
+        );
     }
 
     /**
@@ -940,7 +997,9 @@
         const shown = filtered();
         globalThis.sfmcUxToolsCsv.save(
             `audit-trail-${kind.id}-${unitOfFile(shown)}${store.span}.csv`,
-            kind.columns.flatMap((column) => column.file ?? column),
+            kind.columns
+                .flatMap((column) => column.file ?? column)
+                .map((column) => ({ title: column.label(), value: column.value })),
             shown,
         );
     }
@@ -977,17 +1036,22 @@
      */
     function showCount() {
         const { shown } = list;
-        const read = store.events.length;
-        const soFar = store.isDone ? '' : ' so far';
-        list.count.textContent =
-            shown.length === read
-                ? `${read} events${soFar}`
-                : `${shown.length} of ${read} events${soFar}`;
+        const count = store.events.length;
+        if (shown.length === count) {
+            list.count.textContent = t(store.isDone ? '{count} events' : '{count} events so far', {
+                count,
+            });
+        } else {
+            list.count.textContent = t(
+                store.isDone ? '{shown} of {count} events' : '{shown} of {count} events so far',
+                { shown: shown.length, count },
+            );
+        }
         const pages = Math.max(1, Math.ceil(shown.length / rowsPerPage()));
         list.pager.hidden = pages === 1;
         list.previous.disabled = page === 0;
         list.next.disabled = page >= pages - 1;
-        list.where.textContent = `Page ${page + 1} of ${pages}`;
+        list.where.textContent = t('Page {page} of {pages}', { page: page + 1, pages });
     }
 
     /**
@@ -1038,7 +1102,7 @@
         const head = make('thead');
         const row = make('tr');
         for (const column of kind.columns) {
-            row.append(make('th', undefined, column.title));
+            row.append(make('th', undefined, column.label()));
         }
         head.append(row);
         const rows = make('tbody');
@@ -1046,7 +1110,7 @@
         for (const event of onPage) {
             const line = make('tr');
             line.tabIndex = 0;
-            line.title = 'Show all details of this event';
+            line.title = t('Show all details of this event');
             for (const column of kind.columns) {
                 line.append(make('td', undefined, column.value(event)));
             }
@@ -1090,7 +1154,7 @@
     function showDetails(event) {
         view = 'details';
         detailed = event;
-        const back = make('button', 'back', '← Back to the list');
+        const back = make('button', 'back', t('← Back to the list'));
         back.type = 'button';
         back.addEventListener('click', () => {
             showList();
@@ -1099,7 +1163,7 @@
         });
         const list = make('dl', 'details');
         list.append(
-            make('dt', undefined, 'time in your browser'),
+            make('dt', undefined, t('time in your browser')),
             make('dd', undefined, time(event)),
         );
         const isAutomated = isStartedByAutomation(event);
@@ -1107,7 +1171,7 @@
             // the user Marketing Cloud leaves "Unavailable" is said
             let said = value;
             if (isAutomated && (path === 'employee.employeeName' || path === 'employee.userName')) {
-                said = `${value} (${STARTED_BY_AUTOMATION.toLowerCase()})`;
+                said = t('{name} (started by automation)', { name: value });
             } else if (path === 'memberId' || path === 'enterpriseId') {
                 said = unitNamed(event, value);
             }
@@ -1162,7 +1226,7 @@
             try {
                 const answer = await ask(type.read(id), {
                     base: FUEL,
-                    forbidden: `Your user may not read this in ${type.app}.`,
+                    forbidden: t('Your user may not read this in {app}.', { app: type.app }),
                 });
                 return {
                     name: String(answer.name ?? ''),
@@ -1198,20 +1262,32 @@
         // can only be read in the business unit itself
         if (mid && unit !== mid) {
             const part = make('div', 'object');
-            const where = `This belongs to another business unit, ${unitNamed(event, unit)}, so it cannot be read here.`;
+            const where = unitNamed(event, unit);
             if (type.app === 'Automation Studio') {
-                part.textContent = `${where} Switch to that business unit to open it in ${type.app}.`;
+                part.textContent = t(
+                    'This belongs to another business unit, {unit}, so it cannot be read here. Switch to that business unit to open it in {app}.',
+                    { unit: where, app: type.app },
+                );
             } else {
                 // the extension's own links into these apps ask to switch the business unit
-                const link = make('a', 'open', `Switch to it and open in ${type.app}`);
+                const link = make(
+                    'a',
+                    'open',
+                    t('Switch to it and open in {app}', { app: type.app }),
+                );
                 link.href = new URL(type.href(id, unit), location.origin).href;
                 link.target = '_blank';
                 link.rel = 'noopener';
-                part.append(`${where} `, link);
+                part.append(
+                    ...parts(
+                        'This belongs to another business unit, {unit}, so it cannot be read here. {link}',
+                        { unit: where, link },
+                    ),
+                );
             }
             return part;
         }
-        const part = make('div', 'object', 'Reading the object…');
+        const part = make('div', 'object', t('Reading the object…'));
         const fill = (...content) => {
             // the details of another event, or none, are on show meanwhile
             if (detailed === event && part.isConnected) {
@@ -1227,17 +1303,17 @@
                 return;
             }
             if (!found) {
-                fill('Not found in this business unit; it may have been deleted.');
+                fill(t('Not found in this business unit; it may have been deleted.'));
                 return;
             }
             const named = make('dl', 'details');
             named.append(
-                make('dt', undefined, 'Name'),
+                make('dt', undefined, t('Name')),
                 make('dd', undefined, found.name),
-                make('dt', undefined, 'Key'),
+                make('dt', undefined, t('Key')),
                 make('dd', undefined, found.key),
             );
-            const link = make('a', 'open', `Open in ${type.app}`);
+            const link = make('a', 'open', t('Open in {app}', { app: type.app }));
             link.href = new URL(type.href(id, unit), location.origin).href;
             link.target = '_blank';
             link.rel = 'noopener';
@@ -1281,20 +1357,24 @@
      */
     function build() {
         dialog = make('dialog', 'panel');
-        dialog.setAttribute('aria-label', TITLE);
+        dialog.setAttribute('aria-label', t('Audit Trail'));
         const head = make('header', 'head');
         const close = make('button', 'close', '×');
         close.type = 'button';
-        close.title = 'Close';
-        close.setAttribute('aria-label', 'Close');
+        close.title = t('Close');
+        close.setAttribute('aria-label', t('Close'));
         close.addEventListener('click', () => dialog.close());
         const madeBy = make('span', 'made-by');
         madeBy.append(
-            icon('added this panel, which lists the Audit Trail of Marketing Cloud.'),
+            icon(
+                t(
+                    'SFMC UX Tools: added this panel, which lists the Audit Trail of Marketing Cloud.',
+                ),
+            ),
             MADE_BY,
         );
         head.append(
-            make('h2', undefined, TITLE),
+            make('h2', undefined, t('Audit Trail')),
             madeBy,
             ...(links ? [links.button()] : []),
             close,
@@ -1302,7 +1382,7 @@
         tabs = make('div', 'tabs');
         tabs.setAttribute('role', 'tablist');
         for (const item of KINDS) {
-            const tab = make('button', 'tab', item.title);
+            const tab = make('button', 'tab', item.label());
             tab.type = 'button';
             tab.dataset.kind = item.id;
             tab.setAttribute('role', 'tab');
@@ -1324,13 +1404,25 @@
         limitDays();
         to.value = to.max;
         from.value = daysBack(DAYS_SHOWN);
-        const fromLabel = make('label', undefined, 'From ');
-        fromLabel.append(from);
-        const toLabel = make('label', undefined, 'to ');
-        toLabel.append(to);
-        const show = make('button', 'show', 'Show');
+        // each field inside its label, where the language of the user has it
+        const fromLabel = make('label');
+        fromLabel.append(...parts('From {day}', { day: from }));
+        const toLabel = make('label');
+        toLabel.append(...parts('to {day}', { day: to }));
+        const show = make('button', 'show', t('Show'));
         show.type = 'submit';
-        range.append(fromLabel, toLabel, show, make('span', 'kept', KEPT_NOTE));
+        range.append(
+            fromLabel,
+            toLabel,
+            show,
+            make(
+                'span',
+                'kept',
+                t(
+                    'Marketing Cloud keeps the events of the last 30 days, or of the last 60 with Advanced Audit Trail.',
+                ),
+            ),
+        );
         range.addEventListener('submit', (submitted) => {
             submitted.preventDefault();
             read();
@@ -1392,9 +1484,11 @@
      * Says which business units the list holds, for the business unit the page is in.
      */
     function showScope() {
-        scope.textContent = isParent
-            ? 'This is the parent business unit: Marketing Cloud lists the events of all business units of the account here. To read those of one business unit faster, switch to it: there it lists only its own.'
-            : 'Marketing Cloud lists only the events of this business unit here; the parent business unit lists those of all.';
+        scope.textContent = t(
+            isParent
+                ? 'This is the parent business unit: Marketing Cloud lists the events of all business units of the account here. To read those of one business unit faster, switch to it: there it lists only its own.'
+                : 'Marketing Cloud lists only the events of this business unit here; the parent business unit lists those of all.',
+        );
     }
 
     /**
@@ -1460,12 +1554,14 @@
         const link = make('a');
         // the page finds its apps by the address after "#"; this entry must not be taken for one
         link.href = '#';
-        link.title = TITLE;
+        link.title = t('Audit Trail');
         link.append(
-            TITLE,
+            t('Audit Trail'),
             ' ',
             icon(
-                'added this menu entry, which opens the extension’s panel of the Audit Trail: the changes and sign-ins Marketing Cloud recorded.',
+                t(
+                    'SFMC UX Tools: added this menu entry, which opens the extension’s panel of the Audit Trail: the changes and sign-ins Marketing Cloud recorded.',
+                ),
             ),
         );
         link.addEventListener('click', (clicked) => {
@@ -1491,9 +1587,23 @@
     };
     readUnticked();
 
-    // the menu is drawn after the page has loaded, and drawn again when the business unit changes
-    const menu = new MutationObserver(addEntry);
-    addEntry();
-    links?.register(LINK, open);
-    menu.observe(document.documentElement, { childList: true, subtree: true });
+    /**
+     * Adds the entry to the menu, once the language of the user is known: nothing is drawn before.
+     * The menu is drawn after the page has loaded, and drawn again when the business unit changes.
+     */
+    async function start() {
+        await ready;
+        addEntry();
+        new MutationObserver(addEntry).observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+        });
+    }
+
+    // a link to the panel opens it once the language of the user is known: nothing is drawn before
+    links?.register(LINK, async (id) => {
+        await ready;
+        return open(id);
+    });
+    start();
 })();

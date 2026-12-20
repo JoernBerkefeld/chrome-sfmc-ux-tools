@@ -8,6 +8,11 @@ const map = read('business-rules-map.js');
 const script = read('business-rules.js');
 const auditTrail = read('audit-trail.js');
 const csv = read('csv.js');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = readFileSync(new URL('../dist/extension/text.js', import.meta.url), 'utf8');
+const german = JSON.parse(
+    readFileSync(new URL('../dist/extension/lang/de.json', import.meta.url), 'utf8'),
+);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const URL_RULES = '/cloud/fuelapi/internal/v1/access/businessrules';
 // the user menu of the Marketing Cloud page, as far as the script looks at it
@@ -67,14 +72,17 @@ const RULES = [
  * Runs the scripts in a page with the user menu.
  *
  * @param {() => {status?: number, body?: unknown, isDown?: boolean, isHeld?: boolean}} answer what Marketing Cloud answers
- * @param {{withAuditTrail?: boolean}} [options] whether the Audit Trail entry runs too, before this one
- * @returns {object} the page, what was asked, and helpers
+ * @param {{withAuditTrail?: boolean, language?: string}} [options] whether the Audit Trail entry runs too, before this one, and the language of the Marketing Cloud user, as its page writes it
+ * @returns {Promise.<object>} the page, what was asked, and helpers
  */
-function page(answer, { withAuditTrail = false } = {}) {
-    const { window } = new JSDOM(`<!doctype html><body>${MENU}</body>`, {
-        runScripts: 'outside-only',
-        url: 'https://mc.s7.exacttarget.com/cloud/',
-    });
+async function page(answer, { withAuditTrail = false, language = '' } = {}) {
+    const { window } = new JSDOM(
+        `<!doctype html><html lang="${language}"><body>${MENU}</body></html>`,
+        {
+            runScripts: 'outside-only',
+            url: 'https://mc.s7.exacttarget.com/cloud/',
+        },
+    );
     window.eval(`
         HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
         HTMLDialogElement.prototype.close = function () {
@@ -97,6 +105,9 @@ function page(answer, { withAuditTrail = false } = {}) {
     const asked = [];
     const held = [];
     window.fetch = async (url, options) => {
+        if (url === 'chrome-extension://id/lang/de.json') {
+            return { json: async () => german };
+        }
         asked.push({ url, options });
         const reply = answer();
         if (reply.isHeld) {
@@ -119,12 +130,16 @@ function page(answer, { withAuditTrail = false } = {}) {
             },
         };
     };
+    window.eval(textScript);
     if (withAuditTrail) {
         window.eval(auditTrail);
     }
     window.eval(csv);
     window.eval(map);
     window.eval(script);
+    // the entry is added once the language of the user is known
+    await tick();
+    await tick();
     const { document } = window;
     const entry = () => document.querySelector('[data-sfmc-ux-tools-rules] a');
     const panel = () => document.querySelector('dialog.sfmc-ux-tools-rules-panel');
@@ -154,7 +169,7 @@ const cells = (row) => [...row.querySelectorAll(':scope > td')];
 const rules = (list = RULES) => ({ body: answerOf(list) });
 
 test('adds the entry below Setup in the user menu, once, with an icon that says what it is', async () => {
-    const tab = page(rules);
+    const tab = await page(rules);
     const items = [...tab.document.querySelectorAll('li')].map((item) => item.textContent.trim());
     assert.deepEqual(items, [
         'Settings',
@@ -173,7 +188,7 @@ test('adds the entry below Setup in the user menu, once, with an icon that says 
 });
 
 test('comes after the Audit Trail entry, also when the menu is drawn anew', async () => {
-    const tab = page(rules, { withAuditTrail: true });
+    const tab = await page(rules, { withAuditTrail: true });
     const order = () =>
         [...tab.document.querySelectorAll('li')].map((item) => item.textContent.trim());
     assert.deepEqual(order(), [
@@ -196,7 +211,7 @@ test('comes after the Audit Trail entry, also when the menu is drawn anew', asyn
 });
 
 test('reads the rules once per opening, with GET only, and lists them by name', async () => {
-    const tab = page(rules);
+    const tab = await page(rules);
     await tab.open();
     assert.equal(tab.asked.length, 1);
     assert.equal(tab.asked[0].url, URL_RULES);
@@ -219,7 +234,7 @@ test('reads the rules once per opening, with GET only, and lists them by name', 
 });
 
 test('reads each rule in plain words, and marks what is not decoded and what was changed', async () => {
-    const tab = page(rules);
+    const tab = await page(rules);
     await tab.open();
     const texts = (name) => tab.cells(tab.row(name)).map((cell) => cell.textContent);
     // the state is marked by its colour only: changed, raw (not decoded), or both
@@ -286,7 +301,7 @@ test('reads each rule in plain words, and marks what is not decoded and what was
 });
 
 test('shows the text of a description without its markup', async () => {
-    const tab = page(rules);
+    const tab = await page(rules);
     await tab.open();
     const cell = tab.cells(tab.row('ExampleSwitch'))[4];
     assert.equal(cell.firstChild.textContent, 'Enables a made-up feature.');
@@ -294,7 +309,7 @@ test('shows the text of a description without its markup', async () => {
 });
 
 test('every rule has a link that opens a new issue in a new tab: to tell what it does, or to improve its note', async () => {
-    const tab = page(rules);
+    const tab = await page(rules);
     await tab.open();
     const links = tab.rows().map((row) => row.querySelectorAll('a.sfmc-ux-tools-rules-share'));
     assert.ok(links.every((list) => list.length === 1));
@@ -345,7 +360,7 @@ test('every rule has a link that opens a new issue in a new tab: to tell what it
 });
 
 test('Download CSV saves the rules the filter lets through: state per business unit, default, description and note', async () => {
-    const tab = page(rules);
+    const tab = await page(rules);
     // the page's header names the business unit the user is in, with its MID
     const header = tab.document.createElement('div');
     header.innerHTML =
@@ -407,7 +422,7 @@ test('Download CSV saves the rules the filter lets through: state per business u
 });
 
 test('without the scripts of the comparisons there are no tabs, and a link to one shows this business unit', async () => {
-    const tab = page(rules);
+    const tab = await page(rules);
     tab.window.sfmcUxToolsBusinessRules.open('all');
     await tick();
     await tick();
@@ -416,7 +431,7 @@ test('without the scripts of the comparisons there are no tabs, and a link to on
 });
 
 test('the filter and the search narrow the list', async () => {
-    const tab = page(rules);
+    const tab = await page(rules);
     await tab.open();
     const select = tab.panel().querySelector('select');
     const names = () => tab.rows().map((row) => tab.cells(row)[0].textContent);
@@ -455,7 +470,7 @@ test('the filter and the search narrow the list', async () => {
 });
 
 test('a click on a rule shows all its values and how it is read, and Back returns to its row', async () => {
-    const tab = page(rules);
+    const tab = await page(rules);
     await tab.open();
     tab.row('BUSINESS_UNIT_LIMIT').click();
     const terms = [...tab.panel().querySelectorAll('dt')].map((term) => term.textContent);
@@ -479,7 +494,7 @@ test('says why nothing shows when the rules cannot be read', async () => {
         [{ body: [] }, /no business rules/],
     ];
     for (const [reply, message] of cases) {
-        const tab = page(() => reply);
+        const tab = await page(() => reply);
         await tab.open();
         assert.match(tab.note().textContent, message);
         assert.ok(tab.note().classList.contains('sfmc-ux-tools-rules-error'));
@@ -488,7 +503,7 @@ test('says why nothing shows when the rules cannot be read', async () => {
 });
 
 test('a late answer for a closed panel is dropped', async () => {
-    const tab = page(() => ({ ...rules(), isHeld: true }));
+    const tab = await page(() => ({ ...rules(), isHeld: true }));
     await tab.open();
     tab.panel().querySelector('.sfmc-ux-tools-rules-close').click();
     tab.release();
@@ -548,8 +563,8 @@ test('every rule of the stylesheet is limited to the panel', () => {
     }
 });
 
-test('the page tells the background script that it shows Marketing Cloud, and no one else', () => {
-    const tab = page(() => ({ body: answerOf(RULES) }));
+test('the page tells the background script that it shows Marketing Cloud, and no one else', async () => {
+    const tab = await page(() => ({ body: answerOf(RULES) }));
     tab.document.title = 'Made-up Title';
     const ping = { type: 'sfmc-ux-tools:mc-tabs:ping' };
     const answers = [];
@@ -564,4 +579,33 @@ test('the page tells the background script that it shows Marketing Cloud, and no
     ask(ping, { id: 'extension-id', tab: { id: 3 } });
     ask({ type: 'other' }, { id: 'extension-id' });
     assert.equal(answers.length, 1);
+});
+
+test('in German, the entry, the panel and its rules are drawn in German', async () => {
+    const tab = await page(rules, { language: 'de-DE' });
+    assert.equal(tab.entry().textContent.trim(), 'Geschäftsregeln & Einstellungen');
+    // the name of the extension is not translated
+    const icon = tab.entry().querySelector('img');
+    assert.match(icon.title, /^SFMC UX Tools: hat diesen Menüeintrag hinzugefügt/);
+    assert.equal(icon.alt, 'SFMC UX Tools');
+    await tab.open();
+    const texts = (name) => tab.cells(tab.row(name)).map((cell) => cell.textContent);
+    assert.deepEqual(texts('ExampleSwitch').slice(1, 3), ['Ein', 'Ein']);
+    assert.equal(texts('ExampleOff')[1], 'Aus');
+    assert.equal(texts('BUSINESS_UNIT_LIMIT')[1], 'Ein, 7 Business Units');
+    assert.equal(texts('ASYNCAPI_PERMISSION_CHECK')[1], 'Fehler protokollieren und durchsetzen');
+    assert.deepEqual(
+        [...tab.panel().querySelectorAll(':scope thead th')].map((cell) => cell.textContent),
+        ['Regel', 'Zustand', 'Standard', 'Zuletzt geändert', 'Beschreibung'],
+    );
+    assert.equal(tab.count(), `${RULES.length} Regeln`);
+    const added = tab.row('MultiUserConnect').querySelector('.sfmc-ux-tools-rules-note-added');
+    assert.equal(
+        added.querySelector('img').title,
+        'SFMC UX Tools: hat diesen Hinweis zu Marketing Clouds Beschreibung hinzugefügt. Quelle: in einem echten Konto gesehene Werte.',
+    );
+    assert.equal(
+        tab.row('MultiUserConnect').querySelector('summary').textContent,
+        'Was Salesforce dazu sagt',
+    );
 });

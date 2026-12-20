@@ -15,10 +15,31 @@ const scripts = [
     'all-bus-both.js',
 ].map((file) => read(file));
 const backgroundScript = read('background.js');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = readFileSync(new URL('../dist/extension/text.js', import.meta.url), 'utf8');
+const german = JSON.parse(
+    readFileSync(new URL('../dist/extension/lang/de.json', import.meta.url), 'utf8'),
+);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
     for (let index = 0; index < 20; index++) {
         await tick();
+    }
+};
+/**
+ * Waits, one microtask at a time, until the page drew something: sooner than any answer of the
+ * made-up Marketing Cloud.
+ *
+ * @param {() => unknown} find what finds it
+ * @returns {Promise.<unknown>} it
+ */
+const drawn = async (find) => {
+    for (let turn = 0; turn < 50; turn++) {
+        const found = find();
+        if (found) {
+            return found;
+        }
+        await Promise.resolve();
     }
 };
 const EXTENSION = 'extension-id';
@@ -107,6 +128,7 @@ function browser({
     hold,
     securityError,
     brokenRules = new Set(),
+    language = '',
 } = {}) {
     const units = [...UNITS, ...more];
     const state = {
@@ -129,10 +151,13 @@ function browser({
      * @returns {object} the page
      */
     function load(storage = state.storage) {
-        const { window } = new JSDOM(`<!doctype html><body>${MENU}</body>`, {
-            runScripts: 'outside-only',
-            url: `${ORIGIN}/cloud/`,
-        });
+        const { window } = new JSDOM(
+            `<!doctype html><html lang="${language}"><body>${MENU}</body></html>`,
+            {
+                runScripts: 'outside-only',
+                url: `${ORIGIN}/cloud/`,
+            },
+        );
         for (const [key, value] of Object.entries(storage)) {
             window.sessionStorage.setItem(key, value);
         }
@@ -177,6 +202,9 @@ function browser({
             },
         };
         window.fetch = async (url) => {
+            if (url === 'chrome-extension://id/lang/de.json') {
+                return { json: async () => german };
+            }
             if (url.endsWith('/accounts/@current')) {
                 return reply({ accountId: Number(state.current) });
             }
@@ -220,6 +248,7 @@ function browser({
                 state.storage[key] = window.sessionStorage.getItem(key);
             }
         };
+        window.eval(textScript);
         for (const script of scripts) {
             window.eval(script);
         }
@@ -271,6 +300,8 @@ function browser({
          */
         async prepare() {
             load();
+            // the entry is added once the language of the user is known
+            await settle();
             const entry = state.page.document.querySelector('[data-sfmc-ux-tools-rules]');
             entry.querySelector(':scope a').click();
             await settle();
@@ -588,8 +619,10 @@ test('Cancel stops the run and goes back to where it started, also when the next
     away.state.current = PARENT.mid;
     away.state.followed = 1;
     away.load();
-    // clicked while the page still waits for Marketing Cloud's answers
-    const shown = away.state.page.document.querySelector('dialog.sfmc-ux-tools-rules-run');
+    // clicked while the page still waits for Marketing Cloud's answers, once the overlay is drawn
+    const shown = await drawn(() =>
+        away.state.page.document.querySelector('dialog.sfmc-ux-tools-rules-run'),
+    );
     shown.querySelector('.sfmc-ux-tools-rules-run-cancel').click();
     await settle();
     assert.equal(away.state.page.sessionStorage.getItem(RUN), null);
@@ -1150,6 +1183,8 @@ test('the Cancel of an empty comparison tab goes back to the business rules and 
 test('all three tabs always show; an empty one shows the start of a run and starts nothing', async () => {
     const tab = browser();
     tab.load();
+    // the entry is added once the language of the user is known
+    await settle();
     const { page } = tab.state;
     page.document.querySelector('[data-sfmc-ux-tools-rules]').firstElementChild.click();
     await settle();
@@ -1188,6 +1223,8 @@ test('all three tabs always show; an empty one shows the start of a run and star
 test('the start of a run that is ready late does not replace the tab chosen meanwhile', async () => {
     const tab = browser();
     tab.load();
+    // the entry is added once the language of the user is known
+    await settle();
     const { page } = tab.state;
     page.document.querySelector('[data-sfmc-ux-tools-rules]').firstElementChild.click();
     await settle();
@@ -1252,4 +1289,43 @@ test('both comparisons stay while the tab is open: closing the panel drops neith
     assert.equal(tab.state.securityReads, reads + 2);
     assert.ok(tab.state.page.sessionStorage.getItem(RESULT));
     assert.ok(tab.state.page.sessionStorage.getItem(SECURITY));
+});
+
+test('in German, the start, the overlay and the comparison are drawn in German', async () => {
+    const tab = browser({ tabs: [{ tabId: 5, title: 'Content Builder' }], language: 'de-DE' });
+    await tab.prepare();
+    assert.match(tab.texts('warning')[0], /^In diesem Browser ist 1 weiterer Marketing Cloud-Tab/u);
+    assert.equal(
+        tab.texts('access')[0],
+        'Nur Business Units, auf die Ihr Benutzer Zugriff hat, können verglichen werden: SFMC UX Tools kann die Geschäftsregeln und die Einstellungen der anderen nicht lesen, in diesem Konto sind das 1.',
+    );
+    assert.deepEqual(tab.texts('go'), ['Zum Tab wechseln']);
+    assert.deepEqual(tab.texts('start'), ['Starten']);
+    await tab.start();
+    // the overlay, with the name of the extension on its icon
+    const overlay = tab.state.page.document.querySelector('dialog.sfmc-ux-tools-rules-run');
+    assert.match(
+        overlay.querySelector('h2').textContent,
+        /Geschäftsregeln und Einstellungen aller Business Units werden verglichen$/u,
+    );
+    assert.match(overlay.querySelector(':scope h2 img').title, /^SFMC UX Tools: vergleicht /u);
+    assert.match(
+        tab.texts('run-progress')[0],
+        /^Business Unit 2 von 2: Made-up Parent \(MID 100000001\)$/u,
+    );
+    assert.match(tab.texts('run-time')[0], /^Bisherige Dauer: /u);
+    await tab.follow();
+    assert.deepEqual(tab.texts('view'), [
+        'Diese Business Unit',
+        'Geschäftsregeln aller Business Units (2)',
+        'Einstellungen aller Business Units (2)',
+    ]);
+    assert.match(tab.texts('kept')[0], /^Wird nur in diesem Browser-Tab behalten/u);
+    assert.equal(tab.texts('only')[0].trim(), 'Nur Unterschiede anzeigen');
+    assert.match(tab.panel().querySelector(':scope tbody').textContent, /nicht gesendet/u);
+    const marked = tab.panel().querySelector(':scope tbody .sfmc-ux-tools-rules-differs');
+    assert.equal(
+        marked.title,
+        'Die Business Units unterscheiden sich hier, und kein Wert gilt für die Mehrheit',
+    );
 });

@@ -9,6 +9,8 @@ import { JSDOM } from 'jsdom';
 const read = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 const engineScript = read('all-bus-run.js');
 const backgroundScript = read('background.js');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = readFileSync(new URL('../dist/extension/text.js', import.meta.url), 'utf8');
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
     for (let index = 0; index < 20; index++) {
@@ -119,6 +121,7 @@ function load({ storage = {}, other } = {}) {
             return element;
         },
     };
+    window.eval(textScript);
     window.eval(engineScript);
     window.sfmcUxToolsAllBus.go = (address) => {
         gone.push(address);

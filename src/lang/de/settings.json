@@ -80,7 +80,7 @@
     "The business unit you are in": "Die Business Unit, in der Sie sich befinden",
     "The business units differ here, and no value is held by most of them": "Die Business Units unterscheiden sich hier, und kein Wert gilt für die Mehrheit",
     "Differs from what most business units have: {value}": "Weicht vom Wert der meisten Business Units ab: {value}",
-    "Read again": "Erneut lesen",
+    "Read again": "Neu lesen",
     "Reads the business rules and the Security Settings of all business units anew": "Liest die Geschäftsregeln und die Sicherheitseinstellungen aller Business Units neu",
     "Read: {count, plural, one {# business unit} other {# business units}}.": "Gelesen: {count, plural, one {# Business Unit} other {# Business Units}}.",
     "Read on {when}: {count, plural, one {# business unit} other {# business units}}.": "Gelesen am {when}: {count, plural, one {# Business Unit} other {# Business Units}}.",

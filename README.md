@@ -49,6 +49,15 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 
 Everything below works on its own after installing; there is nothing to set up. A few things can be switched under [Options](#options).
 
+### In your language
+
+- **Everything the extension writes is in the language of your Marketing Cloud user:** English, German, Spanish, French, Italian, Japanese or Portuguese. This covers labels, buttons, notes, questions, mouse-overs, the options page and the mouse-over of the extension's icon.
+- **No setting needed.** The extension follows the language set in your Marketing Cloud user (Culture Code). Change it there, and the extension changes with it.
+- **Other languages show English,** the same as Marketing Cloud itself, which shows its interface in English for every other language.
+- **The options page** uses the language of the Marketing Cloud tab you opened last.
+- **The name "SFMC UX Tools" stays as it is** in every language.
+- **The translations were made with AI,** not by native speakers. If a text sounds wrong, please [open an issue](https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues) with the language, the text and a better wording.
+
 ### Where it works
 
 Every section below starts with the platforms it works on: [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement) for Marketing Cloud Engagement, [![Next](images/badge-next.svg)](#marketing-cloud-next) for Marketing Cloud Next.
@@ -656,8 +665,6 @@ Marketing Cloud lists who has a role and who is in a business unit, but to chang
 - **Only what can be deleted is sent:** when you click **Delete** in the toolbar, the business units with users are unticked, so Marketing Cloud's red error about them does not come up. **Cancel** ticks them again. Works in every language of Marketing Cloud.
 - **A red Delete button instead of OK** in both questions. When every business unit you ticked still has users, the button is hidden and only **Cancel** is left.
 - **"Business unit cannot be deleted because it has one or more users":** this error now names the business unit, says how many users it has, and links to **Manage Users**. Remove them there, then delete it again.
-- The numbers of users and the links when you delete show in every language of Marketing Cloud; the added texts themselves are in English.
-- The new names of the two buttons show only when Marketing Cloud is set to English.
 
 ### Transactional messages: SMS, push and OTT
 

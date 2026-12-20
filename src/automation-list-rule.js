@@ -20,10 +20,34 @@
 (() => {
     'use strict';
 
-    // the two types, called as Automation Studio calls them
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t } = globalThis.sfmcUxToolsText ?? { t: (english) => english };
+    // the two types, called as Automation Studio calls them; in the language of the user once
+    // they are asked for
     const TYPES = [
-        { type: 'Error', label: 'Runtime Error or Skipped Run' },
-        { type: 'Complete', label: 'Run Completion' },
+        {
+            type: 'Error',
+            /**
+             * What Automation Studio calls the type.
+             *
+             * @returns {string} its name in the language of the user
+             */
+            get label() {
+                return t('Runtime Error or Skipped Run');
+            },
+        },
+        {
+            type: 'Complete',
+            /**
+             * What Automation Studio calls the type.
+             *
+             * @returns {string} its name in the language of the user
+             */
+            get label() {
+                return t('Run Completion');
+            },
+        },
     ];
     const KNOWN = new Set(TYPES.map(({ type }) => type));
     // the only channel that was seen
@@ -33,15 +57,13 @@
     // what mail programs put around an address
     const AROUND = /^[<"'(]+|[>"')]+$/g;
     const ADDRESS = /^[^\s@,;<>"()]+@[^\s@,;<>"().]+(?:\.[^\s@,;<>"().]+)+$/;
-    const NOBODY = 'nobody';
 
-    const UNREADABLE = 'Its notifications could not be read.';
-    const STRANGE = 'Its notifications have a form that SFMC UX Tools does not know.';
-    const GONE = 'It is not in the list of automations of this business unit any more.';
-    const SYSTEM =
-        'Marketing Cloud created it for a feature of its own, such as Einstein or Data 360.';
-    const NO_KINDS =
-        'Its activities could not be read, so it cannot be ruled out that Marketing Cloud created it for a feature of its own.';
+    /**
+     * Says that the notifications of an automation are not what is known here.
+     *
+     * @returns {string} that
+     */
+    const strange = () => t('Its notifications have a form that SFMC UX Tools does not know.');
 
     // how the answer for one automation names a schedule that is on, and one that is paused
     const ACTIVE = 'active';
@@ -63,12 +85,6 @@
         'ready',
         'stopped',
     ]);
-    const NO_DETAIL = 'Its details could not be read.';
-    const NO_SCHEDULE = 'It has no schedule.';
-    const ENDED = 'Its schedule has ended or was never set.';
-    const EMPTY = 'It has no activities yet.';
-    const RUNS_NOW = 'It is running now.';
-    const PAUSE_FIRST = 'Its schedule or trigger is active: pause it first.';
 
     const isRecord = (value) =>
         typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -113,13 +129,13 @@
      */
     function read(answer) {
         if (!isRecord(answer) || typeof answer.programId !== 'string') {
-            return { problem: UNREADABLE };
+            return { problem: t('Its notifications could not be read.') };
         }
         if (answer.workers === undefined && Object.keys(answer).length === 1) {
             return { workers: [] };
         }
         if (!Array.isArray(answer.workers)) {
-            return { problem: STRANGE };
+            return { problem: strange() };
         }
         const workers = [];
         let problem;
@@ -130,8 +146,11 @@
             if (!KNOWN.has(notificationType)) {
                 problem =
                     typeof notificationType === 'string' && notificationType
-                        ? `It has a notification of the type “${notificationType}”, which SFMC UX Tools does not know.`
-                        : STRANGE;
+                        ? t(
+                              'It has a notification of the type “{type}”, which SFMC UX Tools does not know.',
+                              { type: notificationType },
+                          )
+                        : strange();
                 continue;
             }
             const isText = typeof definition === 'string' && definition.trim() !== '';
@@ -142,7 +161,7 @@
                 (typeof body !== 'string' && body !== undefined && body !== null) ||
                 (channelType !== undefined && channelType !== CHANNEL)
             ) {
-                problem = STRANGE;
+                problem = strange();
             }
             if (isText) {
                 workers.push({
@@ -164,7 +183,7 @@
      */
     function refusal(entry, isSystem) {
         if (!entry) {
-            return GONE;
+            return t('It is not in the list of automations of this business unit any more.');
         }
         // the list leaves the steps out where an automation has none
         const { processes = [] } = entry;
@@ -176,9 +195,15 @@
                     step.workerCounts.every((kind) => Number.isSafeInteger(kind?.objectTypeId)),
             );
         if (!areKindsKnown) {
-            return NO_KINDS;
+            return t(
+                'Its activities could not be read, so it cannot be ruled out that Marketing Cloud created it for a feature of its own.',
+            );
         }
-        return isSystem(entry) ? SYSTEM : undefined;
+        return isSystem(entry)
+            ? t(
+                  'Marketing Cloud created it for a feature of its own, such as Einstein or Data 360.',
+              )
+            : undefined;
     }
 
     /**
@@ -252,14 +277,21 @@
             // an address to remove only has to be one that is there
             const wrong = choices[type].add.filter((address) => !isAddress(address));
             if (wrong.length) {
-                return `${label}: ${wrong.map((address) => `“${address}”`).join(', ')} ${wrong.length === 1 ? 'is not an email address' : 'are not email addresses'}.`;
+                return t(
+                    '{label}: {addresses} {count, plural, one {is not an email address} other {are not email addresses}}.',
+                    {
+                        label,
+                        addresses: wrong.map((address) => `“${address}”`).join(', '),
+                        count: wrong.length,
+                    },
+                );
             }
         }
         const isChosen = TYPES.some(({ type }) => {
             const { add, remove, note } = choices[type];
             return add.length > 0 || remove.length > 0 || note !== undefined;
         });
-        return isChosen ? undefined : 'Nothing to change was chosen yet.';
+        return isChosen ? undefined : t('Nothing to change was chosen yet.');
     }
 
     /**
@@ -330,9 +362,14 @@
         return (
             [...byNote]
                 .map(([note, addresses]) =>
-                    note ? `${addresses.join(', ')} (note: “${note}”)` : addresses.join(', '),
+                    note
+                        ? t('{addresses} (note: “{note}”)', {
+                              addresses: addresses.join(', '),
+                              note,
+                          })
+                        : addresses.join(', '),
                 )
-                .join('; ') || NOBODY
+                .join('; ') || t('nobody')
         );
     }
 
@@ -384,7 +421,7 @@
         const workers = state?.workers;
         const lines = workers
             ? TYPES.map(({ type, label }) => `${label}: ${written(workers, type)}`)
-            : [state ? state.problem : 'Reading …'];
+            : [state ? state.problem : t('Reading …')];
         if (workers && state.problem) {
             lines.push(state.problem);
         }
@@ -394,7 +431,9 @@
                 isOn: Boolean(workers?.some((worker) => worker.type === type)),
             })),
             isKnown: Boolean(workers),
-            hover: ['SFMC UX Tools: who gets an email about this automation', ...lines].join('\n'),
+            hover: [t('SFMC UX Tools: who gets an email about this automation'), ...lines].join(
+                '\n',
+            ),
         };
     }
 
@@ -441,7 +480,7 @@
      */
     function scheduleRefusal(detail, mode) {
         if (!isDetail(detail)) {
-            return NO_DETAIL;
+            return t('Its details could not be read.');
         }
         const { automationType, scheduleObject, status } = detail;
         const hasSchedule =
@@ -450,12 +489,14 @@
             typeof scheduleObject.id === 'string' &&
             scheduleObject.id !== '';
         if (!hasSchedule) {
-            return NO_SCHEDULE;
+            return t('It has no schedule.');
         }
         if (![ACTIVE, PAUSED].includes(scheduleState(detail))) {
-            return ENDED;
+            return t('Its schedule has ended or was never set.');
         }
-        return mode === 'activate' && plainStatus(status) === BUILDING ? EMPTY : undefined;
+        return mode === 'activate' && plainStatus(status) === BUILDING
+            ? t('It has no activities yet.')
+            : undefined;
     }
 
     /**
@@ -466,18 +507,20 @@
      */
     function deleteRefusal(detail) {
         if (!isDetail(detail)) {
-            return NO_DETAIL;
+            return t('Its details could not be read.');
         }
         const status = plainStatus(detail.status);
         if (status === RUNNING) {
-            return RUNS_NOW;
+            return t('It is running now.');
         }
         if (scheduleState(detail) === ACTIVE || WAITING.has(status)) {
-            return PAUSE_FIRST;
+            return t('Its schedule or trigger is active: pause it first.');
         }
         return IDLE.has(status)
             ? undefined
-            : `Its status “${detail.status}” is not known here, so it is left alone.`;
+            : t('Its status “{status}” is not known here, so it is left alone.', {
+                  status: detail.status,
+              });
     }
 
     /**

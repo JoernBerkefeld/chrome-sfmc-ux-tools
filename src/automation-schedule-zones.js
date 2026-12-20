@@ -16,6 +16,9 @@
 (() => {
     'use strict';
 
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t } = globalThis.sfmcUxToolsText ?? { t: (english) => english };
     const ZONES = new Map([
         ['Afghanistan Standard Time', 'Asia/Kabul'],
         ['Alaskan Standard Time', 'America/Anchorage'],
@@ -369,10 +372,8 @@
      * @returns {string} the mouse-over
      */
     const hoverOf = (original) =>
-        `SFMC UX Tools: wrote this date the way your Marketing Cloud user is set up. Marketing Cloud wrote: ${original}`;
-    // the mouse-over of a date that was checked and is right as Marketing Cloud wrote it
-    const CHECKED =
-        'SFMC UX Tools: checked this date. It is in the time zone and the way of writing of your Marketing Cloud user.';
+        // what Marketing Cloud wrote stands behind the sentence, in every language
+        `${t('SFMC UX Tools: wrote this date the way your Marketing Cloud user is set up. Marketing Cloud wrote:')} ${original}`;
 
     // the ways of counting hours that go to 24, as the browser names them
     const CYCLES_OF_24 = new Set(['h23', 'h24']);
@@ -396,7 +397,16 @@
         rewrite,
         readWritten,
         hoverOf,
-        CHECKED,
+        /**
+         * The mouse-over of a date that was checked and is right as Marketing Cloud wrote it.
+         *
+         * @returns {string} the mouse-over
+         */
+        get CHECKED() {
+            return t(
+                'SFMC UX Tools: checked this date. It is in the time zone and the way of writing of your Marketing Cloud user.',
+            );
+        },
         names: ZONES.keys().toArray(),
         zoneOf,
         wall,

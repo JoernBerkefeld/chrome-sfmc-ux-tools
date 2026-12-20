@@ -9,6 +9,9 @@ const ruleScript = read('../src/automation-schedule-rule.js');
 const loadScript = read('../src/automation-schedule-load.js');
 const calendarScript = read('../src/automation-calendar.js');
 const listScript = read('../src/automation-schedule.js');
+// the texts, as the build ships them: the first script of the manifest entries
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const manifest = JSON.parse(read('../src/manifest.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const SHELL = 'https://mc.s7.exacttarget.com';
@@ -40,12 +43,39 @@ const schedule = (startDate, rule, timeZone = BERLIN, scheduleStatus = 'active')
 });
 
 /**
+ * Runs the texts of the extension on a page, before its other scripts.
+ *
+ * @param {Window} window the page
+ * @param {string} [language] the language of the Marketing Cloud user, as its page stored it; none for a page that stored nothing, which gets the English texts
+ */
+function withTexts(window, language) {
+    if (language) {
+        window.chrome ??= {};
+        window.chrome.runtime ??= {};
+        window.chrome.runtime.getURL ??= (path) => `chrome-extension://id/${path}`;
+        window.chrome.storage = {
+            local: {
+                get: () => Promise.resolve({ sfmcUxToolsLanguage: { s7: language } }),
+                set: () => Promise.resolve(),
+            },
+        };
+        const own = window.fetch;
+        window.fetch = (address, ...rest) =>
+            address === 'chrome-extension://id/lang/de.json'
+                ? Promise.resolve({ json: () => Promise.resolve(german) })
+                : own(address, ...rest);
+    }
+    window.eval(textScript);
+}
+
+/**
  * The rule module, and a way to write its runs as text.
  *
  * @returns {{runs: (schedule: object, from: string, to: string) => string[]|undefined}} the runs of a schedule between two moments in UTC, each as its first 16 characters in UTC
  */
 function rules() {
     const { window } = new JSDOM('', { runScripts: 'outside-only' });
+    withTexts(window);
     window.eval(zonesScript);
     window.eval(ruleScript);
     const zones = window.sfmcUxToolsAutomationZones;
@@ -423,9 +453,15 @@ test('the loader gives nothing when the list cannot be read', async () => {
  * @param {object} [account] what the account holds
  * @param {string} [now] the moment it is, in UTC: before every run of the account
  * @param {(window: object) => void} [before] what is done to the page before the calendar's scripts run
+ * @param {string} [language] the language of the Marketing Cloud user, see withTexts()
  * @returns {Promise.<object>} the page, what was asked, what was sent to Automation Studio, and helpers
  */
-async function shell(account = ACCOUNT, now = '2026-11-30T12:00:00Z', before = () => {}) {
+async function shell(
+    account = ACCOUNT,
+    now = '2026-11-30T12:00:00Z',
+    before = () => {},
+    language = undefined,
+) {
     const { window } = new JSDOM(
         `<!doctype html><body><iframe src="${APP}/AutomationStudioFuel3/"></iframe></body>`,
         { runScripts: 'outside-only', url: `${SHELL}/cloud/` },
@@ -453,6 +489,7 @@ async function shell(account = ACCOUNT, now = '2026-11-30T12:00:00Z', before = (
         sent.push({ ...data, origin });
     };
     before(window);
+    withTexts(window, language);
     for (const script of [zonesScript, ruleScript, loadScript, calendarScript]) {
         window.eval(script);
     }
@@ -559,6 +596,26 @@ test('what is not drawn is named below the calendar', async () => {
         'Schedule or time zone not understood, not drawn (1): yearly',
         'Could not be read (1): broken',
         'Before now, the calendar shows the runs as they happened, with their real length. After now, it shows the plan; a planned run is as long as the automation took on average so far.',
+    ]);
+});
+
+test('in German, the calendar, its buttons and the lines below are in German', async () => {
+    const { document, say, texts } = await shell(ACCOUNT, undefined, undefined, 'de-DE');
+    await say(APP);
+    assert.equal(
+        document.querySelector('.sfmc-ux-tools-calendar-panel h2').textContent,
+        'Automatisierungskalender',
+    );
+    assert.deepEqual(texts('view').slice(0, 3), ['Tag', 'Woche', 'Monat']);
+    assert.ok(texts('step').includes('Heute'));
+    assert.ok(texts('step').includes('Neu lesen'));
+    assert.deepEqual(texts('line'), [
+        `2 von 6 Automatisierungen haben einen aktiven Zeitplan, der dargestellt wird. Die Zeiten stehen in ${USER.timeZone.name}.`,
+        '⚠ Werden öfter als einmal pro Stunde ausgeführt (1): quarter. Sie können die Automatisierungsausführungen des Accounts schnell aufbrauchen.',
+        'Pausiert, nichts geplant (1): paused',
+        'Zeitplan oder Zeitzone nicht verstanden, nicht dargestellt (1): yearly',
+        'Konnten nicht gelesen werden (1): broken',
+        'Vor dem jetzigen Zeitpunkt zeigt der Kalender die Ausführungen, wie sie stattgefunden haben, mit ihrer tatsächlichen Dauer. Danach zeigt er den Plan; eine geplante Ausführung ist so lang, wie die Automatisierung bisher im Durchschnitt gedauert hat.',
     ]);
 });
 
@@ -762,6 +819,7 @@ async function studio(parent) {
         sent.push({ ...data, origin });
     };
     window.fetch = async () => ({ ok: false, json: async () => ({}) });
+    withTexts(window);
     window.eval(zonesScript);
     window.eval(ruleScript);
     window.eval(listScript);

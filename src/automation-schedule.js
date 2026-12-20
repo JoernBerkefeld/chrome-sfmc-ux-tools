@@ -19,6 +19,12 @@
 
     const zones = globalThis.sfmcUxToolsAutomationZones;
     const rules = globalThis.sfmcUxToolsAutomationRule;
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
     const API = '/AutomationStudioFuel3/fuelapi/legacy/v1/beta/';
     const USER = 'organization/user/@me';
     const AUTOMATION = 'bulk/automations/automation/definition/';
@@ -29,7 +35,6 @@
     const ICON = `${LINE}-icon`;
     // the automation a line belongs to, so that a row that is filled again gets its own
     const OF = 'data-sfmc-ux-tools-automation';
-    const BROWSER_ZONE = "your browser's time zone";
     // the Marketing Cloud page of the same stack, if this is Automation Studio inside it
     const stack = /^mc\.([a-z\d]+)\.marketingcloudapps\.com$/.exec(location.hostname)?.[1];
     const SHELL = stack && `https://mc.${stack}.exacttarget.com`;
@@ -40,8 +45,6 @@
     const NEW_AUTOMATION = '#createAutomationBtn';
     const LAST_RUN = '.repeater-list .lastActionCell .dateRow';
     const CALENDAR = 'sfmc-ux-tools-automation-calendar-button';
-    const CALENDAR_TITLE =
-        'SFMC UX Tools: shows the planned runs of all automations of this business unit in a calendar with a day, a week and a month view.';
     // an automation's id as the list's links have it
     const ID = /^[\w=-]+$/;
     // what was asked, by address: every automation and the user are read once while the page is open
@@ -89,7 +92,7 @@
             ? { zone, zoneLabel: user.timeZone.name ?? user.timeZone.key, locale }
             : {
                   zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
-                  zoneLabel: BROWSER_ZONE,
+                  zoneLabel: t("your browser's time zone"),
                   locale,
               };
     }
@@ -190,10 +193,12 @@
         open.type = 'button';
         // Automation Studio's own look of a second button in that corner
         open.className = `btn btn-lg btn-default pull-right ${CALENDAR}`;
-        open.title = CALENDAR_TITLE;
+        open.title = t(
+            'SFMC UX Tools: shows the planned runs of all automations of this business unit in a calendar with a day, a week and a month view.',
+        );
         const icon = document.createElement('span');
         icon.className = ICON;
-        open.append(icon, 'Calendar');
+        open.append(icon, t('Calendar'));
         open.addEventListener('click', () => {
             window.parent.postMessage({ type: OPEN }, SHELL);
         });
@@ -224,13 +229,21 @@
             asked.set(USER, user);
         }
     });
-    // the list is filled, sorted, searched and paged without a new page
-    new MutationObserver(() => {
+
+    /**
+     * Starts to add to the page, once the language of the user is known: nothing is drawn before.
+     */
+    async function start() {
+        await ready;
+        // the list is filled, sorted, searched and paged without a new page
+        new MutationObserver(() => {
+            addLines();
+            writeDates();
+            addCalendarButton();
+        }).observe(document.documentElement, { childList: true, subtree: true });
         addLines();
         writeDates();
         addCalendarButton();
-    }).observe(document.documentElement, { childList: true, subtree: true });
-    addLines();
-    writeDates();
-    addCalendarButton();
+    }
+    start();
 })();

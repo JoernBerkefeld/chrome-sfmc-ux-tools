@@ -195,7 +195,7 @@ test('texts: the build ships one merged table per language and the two scripts, 
         assert.doesNotMatch(built(file), /^\s*import\s/m, file);
     }
     const languages = JSON.stringify(Object.keys(tables));
-    assert.ok(built('text.js').includes(languages));
+    assert.ok(built('text.js').replaceAll(/\s/g, '').includes(languages));
     // a frame reads its table from the package
     const open = manifest.web_accessible_resources.find((entry) =>
         entry.resources.includes('lang/*.json'),

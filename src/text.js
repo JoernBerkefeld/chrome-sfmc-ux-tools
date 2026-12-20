@@ -11,10 +11,17 @@
  * of the user). On that page this script reads it there and stores it per stack; in the frames of
  * the apps it reads what was stored. Nothing is asked of the background worker.
  *
+ * The language that was stored last is also kept as the one last seen: the pages of the extension
+ * itself (its options, which are also the popup of its icon) have no Marketing Cloud page around
+ * them and are written in that language. And the Marketing Cloud page tells the background worker
+ * that its language is stored, which then says the hover of the extension's icon in it, for that
+ * tab.
+ *
  * The scripts of the page's world (text-page.js) get language and table from here, through events
  * on the document: they ask, and this script also announces them once it knows them.
  *
- * `ready` never hangs: it is already settled on other hosts than Marketing Cloud's, and settles
+ * `ready` never hangs: it is already settled on other hosts than Marketing Cloud's (but for the
+ * extension's own pages), and settles
  * with English when the extension's API fails (an extension that was updated under an open page)
  * or when the answer takes longer than CAP.
  *
@@ -32,6 +39,10 @@ import { format, formatToParts, languageOf } from './text-reader.js';
     }
     // where the languages are stored, by stack: { s7: 'de-DE' }
     const STORED = 'sfmcUxToolsLanguage';
+    // where the language that was stored last is kept, whichever stack it was seen on: 'de-DE'
+    const LAST_SEEN = 'sfmcUxToolsLanguageLastSeen';
+    // tells the background worker that the language of this tab's stack is stored
+    const SEEN_MESSAGE = 'sfmc-ux-tools:text:language-seen';
     const ASK_EVENT = 'sfmc-ux-tools:text:ask';
     const ANNOUNCE_EVENT = 'sfmc-ux-tools:text:announce';
     // how long a frame waits for its language before it draws in English, in milliseconds
@@ -43,6 +54,8 @@ import { format, formatToParts, languageOf } from './text-reader.js';
         ) ?? [];
     // the Marketing Cloud page itself, which says the language of the user
     const isShell = app?.toLowerCase() === 'mc' && top === globalThis;
+    // a page of the extension itself: its options, which are also the popup of its icon
+    const isOwnPage = location.protocol === 'chrome-extension:';
     let language = 'en';
     let table = {};
 
@@ -69,8 +82,8 @@ import { format, formatToParts, languageOf } from './text-reader.js';
     async function load() {
         let tag = isShell ? document.documentElement.lang : '';
         if (!tag) {
-            const stored = (await chrome.storage.local.get(STORED))[STORED];
-            tag = stored?.[stack];
+            const stored = await chrome.storage.local.get([STORED, LAST_SEEN]);
+            tag = isOwnPage ? stored[LAST_SEEN] : stored[STORED]?.[stack];
         }
         if (typeof tag !== 'string' || !tag) {
             return;
@@ -85,7 +98,9 @@ import { format, formatToParts, languageOf } from './text-reader.js';
     }
 
     /**
-     * Stores the language Marketing Cloud writes on its page, for the frames of the same stack.
+     * Stores the language Marketing Cloud writes on its page, for the frames of the same stack
+     * and, as the one last seen, for the extension's own pages. Then tells the background worker,
+     * for the hover of the extension's icon in this tab.
      */
     async function store() {
         const tag = document.documentElement.lang;
@@ -93,10 +108,15 @@ import { format, formatToParts, languageOf } from './text-reader.js';
             return;
         }
         try {
-            const stored = (await chrome.storage.local.get(STORED))[STORED] ?? {};
-            if (stored[stack] !== tag) {
-                await chrome.storage.local.set({ [STORED]: { ...stored, [stack]: tag } });
+            const kept = await chrome.storage.local.get([STORED, LAST_SEEN]);
+            const stored = kept[STORED] ?? {};
+            if (stored[stack] !== tag || kept[LAST_SEEN] !== tag) {
+                await chrome.storage.local.set({
+                    [STORED]: { ...stored, [stack]: tag },
+                    [LAST_SEEN]: tag,
+                });
             }
+            await chrome.runtime.sendMessage({ type: SEEN_MESSAGE });
         } catch {
             // the extension was updated under this page: the frames keep what was stored
         }
@@ -134,7 +154,7 @@ import { format, formatToParts, languageOf } from './text-reader.js';
         return language;
     }
 
-    const ready = stack ? settle() : Promise.resolve(language);
+    const ready = stack || isOwnPage ? settle() : Promise.resolve(language);
 
     /**
      * Announces language and table as soon as they are known.

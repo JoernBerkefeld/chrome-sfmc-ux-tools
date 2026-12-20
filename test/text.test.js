@@ -9,6 +9,8 @@ import { mergeLanguages, readLanguages } from '../scripts/languages.js';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const manifest = JSON.parse(read('../src/manifest.json'));
 const STORED = 'sfmcUxToolsLanguage';
+const LAST_SEEN = 'sfmcUxToolsLanguageLastSeen';
+const OPTIONS = 'chrome-extension://id/options.html';
 const FRAME = 'https://members.s7.exacttarget.com/Content/Administration/Roles/RoleListing.aspx';
 const APP = 'https://automation-studio.s7.marketingcloudapps.com/AutomationStudioFuel3/';
 const SHELL = 'https://mc.s7.exacttarget.com/cloud/';
@@ -73,19 +75,29 @@ const plain = (value) => structuredClone(value);
  * @param {string} url its address
  * @param {object} [options] what the page finds
  * @param {Object.<string, string>|null} [options.stored] the stored languages by stack
+ * @param {string} [options.lastSeen] the stored language that was seen last
  * @param {string} [options.html] the page
  * @param {(key: string) => Promise.<object>} [options.get] another way to read what is stored
- * @returns {{window: Window, document: Document, calls: {get: number, set: object[], fetch: string[]}}} the page, and what was asked of the extension
+ * @returns {{window: Window, document: Document, calls: {get: number, set: object[], fetch: string[], sent: object[]}}} the page, and what was asked of the extension
  */
 function open(
     url,
-    { stored = null, html = '<!doctype html><html><body></body></html>', get } = {},
+    { stored = null, lastSeen, html = '<!doctype html><html><body></body></html>', get } = {},
 ) {
     const { window } = new JSDOM(html, { url, runScripts: 'outside-only' });
-    const calls = { get: 0, set: [], fetch: [] };
-    let store = stored ? { [STORED]: stored } : {};
+    const calls = { get: 0, set: [], fetch: [], sent: [] };
+    let store = {
+        ...(stored && { [STORED]: stored }),
+        ...(lastSeen && { [LAST_SEEN]: lastSeen }),
+    };
     window.chrome = {
-        runtime: { getURL: (path) => `chrome-extension://id/${path}` },
+        runtime: {
+            getURL: (path) => `chrome-extension://id/${path}`,
+            sendMessage: (message) => {
+                calls.sent.push(message);
+                return Promise.resolve();
+            },
+        },
         storage: {
             local: {
                 get: (key) => {
@@ -348,7 +360,11 @@ test('texts: the Marketing Cloud page stores its language for the stack and uses
     assert.equal(await window.sfmcUxToolsText.ready, 'de-DE');
     assert.equal(window.sfmcUxToolsText.t('Save'), 'Speichern');
     await wait();
-    assert.deepEqual(plain(calls.set), [{ [STORED]: { s50: 'fr-FR', s7: 'de-DE' } }]);
+    assert.deepEqual(plain(calls.set), [
+        { [STORED]: { s50: 'fr-FR', s7: 'de-DE' }, [LAST_SEEN]: 'de-DE' },
+    ]);
+    // the background worker is told, for the hover of the extension's icon in this tab
+    assert.deepEqual(plain(calls.sent), [{ type: 'sfmc-ux-tools:text:language-seen' }]);
     // the same language again is not written again
     document.documentElement.lang = 'de-DE';
     await wait();
@@ -357,7 +373,47 @@ test('texts: the Marketing Cloud page stores its language for the stack and uses
     document.documentElement.lang = 'es-ES';
     await wait();
     await wait();
-    assert.deepEqual(plain(calls.set.at(-1)), { [STORED]: { s50: 'fr-FR', s7: 'es-ES' } });
+    assert.deepEqual(plain(calls.set.at(-1)), {
+        [STORED]: { s50: 'fr-FR', s7: 'es-ES' },
+        [LAST_SEEN]: 'es-ES',
+    });
+    // the background worker is told each time, also when nothing had to be written
+    assert.equal(calls.sent.length, 3);
+});
+
+test('texts: a language that is stored for the stack already becomes the one last seen', async () => {
+    const html = '<!doctype html><html lang="de-DE"><body></body></html>';
+    // another stack was seen last
+    const other = open(SHELL, { stored: { s7: 'de-DE' }, lastSeen: 'fr-FR', html });
+    other.window.eval(script);
+    await other.window.sfmcUxToolsText.ready;
+    await wait();
+    assert.deepEqual(plain(other.calls.set), [{ [STORED]: { s7: 'de-DE' }, [LAST_SEEN]: 'de-DE' }]);
+    // nothing is written when both are there, but the background worker is told with every page
+    const same = open(SHELL, { stored: { s7: 'de-DE' }, lastSeen: 'de-DE', html });
+    same.window.eval(script);
+    await same.window.sfmcUxToolsText.ready;
+    await wait();
+    assert.deepEqual(same.calls.set, []);
+    assert.equal(same.calls.sent.length, 1);
+});
+
+test('texts: a page of the extension itself uses the language last seen, else English', async () => {
+    const seen = open(OPTIONS, { stored: { s7: 'fr-FR' }, lastSeen: 'de-DE' });
+    seen.window.eval(script);
+    assert.equal(await seen.window.sfmcUxToolsText.ready, 'de-DE');
+    assert.equal(seen.window.sfmcUxToolsText.t('Save'), 'Speichern');
+    assert.deepEqual(seen.calls.set, []);
+    assert.deepEqual(seen.calls.sent, []);
+    // the language of the page itself, which is written in English, is not taken
+    const never = open(OPTIONS, {
+        stored: { s7: 'fr-FR' },
+        html: '<!doctype html><html lang="fr"><body></body></html>',
+    });
+    never.window.eval(script);
+    assert.equal(await never.window.sfmcUxToolsText.ready, 'en');
+    assert.equal(never.window.sfmcUxToolsText.t('Save'), 'Save');
+    assert.deepEqual(never.calls.fetch, []);
 });
 
 test('texts: a language that Marketing Cloud writes on its page later is stored then', async () => {
@@ -369,7 +425,7 @@ test('texts: a language that Marketing Cloud writes on its page later is stored 
     document.documentElement.setAttribute('lang', 'de-DE');
     await wait();
     await wait();
-    assert.deepEqual(plain(calls.set), [{ [STORED]: { s7: 'de-DE' } }]);
+    assert.deepEqual(plain(calls.set), [{ [STORED]: { s7: 'de-DE' }, [LAST_SEEN]: 'de-DE' }]);
 });
 
 test('texts: only the Marketing Cloud page itself stores a language', async () => {

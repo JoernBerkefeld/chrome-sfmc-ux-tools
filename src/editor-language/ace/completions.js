@@ -8,6 +8,7 @@
 import { report } from '../editors.js';
 import { completionsAt, isTypingName } from '../core/completions.js';
 import { requestTypescript } from '../typescript.js';
+import { t } from '../texts.js';
 import { openPopup } from './popup.js';
 import { textOf } from './shared.js';
 
@@ -281,7 +282,7 @@ export function registerAceCompletions(editor, isOurs) {
     requestTypescript();
     editor.commands.addCommand({
         name: COMMAND,
-        description: 'SFMC UX Tools: suggest completions',
+        description: t('SFMC UX Tools: suggest completions'),
         bindKey: 'Ctrl-Space',
         // false lets the key go on to whatever else handles it
         exec: () => didShow(),

@@ -6,14 +6,14 @@
 import { AMPSCRIPT, IS_NEXT, isInMode, languageAt, nearbyElement, report } from './shared.js';
 import { completionsAt, isTypingName } from './core/completions.js';
 import { coveringDialog, createIcon } from './tooltip.js';
+import { t } from './texts.js';
 
 const TRIGGER_DELAY = 100;
 const TRIGGER_CHARACTER = /[\w@.$]$/;
 // marks the list as the extension's; Marketing Cloud Next shows lists of its own
 const LIST_CLASS = 'sfmc-hints';
-// the extension's icon in the corner of that list, and what it says under the mouse
+// the extension's icon in the corner of that list, which says under the mouse what was added
 const ICON_CLASS = 'sfmc-hints-icon';
-const ICON_SAYS = 'SFMC UX Tools: added this list of suggestions for AMPscript and Handlebars.';
 // Marketing Cloud Next's own suggestions; its `isOpen` tells whether they are on show
 const PAGE_PICKER = 'es_block_builder-content-resource-picker';
 const timers = new WeakMap();
@@ -55,7 +55,13 @@ function render(element, label, detail) {
             // place in the list, counted from the first
             list.append(
                 list.querySelector(`:scope > .${ICON_CLASS}`) ??
-                    createIcon(element.ownerDocument, ICON_CLASS, ICON_SAYS),
+                    createIcon(
+                        element.ownerDocument,
+                        ICON_CLASS,
+                        t(
+                            'SFMC UX Tools: added this list of suggestions for AMPscript and Handlebars.',
+                        ),
+                    ),
             );
         }
         element.textContent = label;

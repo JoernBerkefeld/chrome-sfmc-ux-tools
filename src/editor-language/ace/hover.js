@@ -17,6 +17,7 @@ import { positionAt } from '../core/text.js';
 import { HIDE_DELAY, SHOW_DELAY, renderBox } from '../hover.js';
 import { fixesFor } from '../quickfix.js';
 import { createTooltip } from '../tooltip.js';
+import { t } from '../texts.js';
 import { colour } from './colour.js';
 import { anchorAt, characterAt, followSession, lineAt, textOf } from './shared.js';
 
@@ -250,7 +251,7 @@ export function registerAceHover(editor, isOurs, diagnostics, { hasLanguage = tr
         // the key of VS Code for quick fixes. Ace does not run it in a read-only editor
         editor.commands.addCommand({
             name: COMMAND,
-            description: 'SFMC UX Tools: show quick fixes',
+            description: t('SFMC UX Tools: show quick fixes'),
             bindKey: 'Ctrl-.|Command-.',
             // false lets the key go on to whatever else handles it
             exec: didShowAtCursor,

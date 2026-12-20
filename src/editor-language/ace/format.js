@@ -6,6 +6,7 @@
  */
 import { report, watchPage } from '../editors.js';
 import { positionAt } from '../core/text.js';
+import { t } from '../texts.js';
 import { SQL_MODE, TAKEN_CLASS, isQueryRoute, isScriptRoute, textOf } from './shared.js';
 
 const EDITOR_SELECTOR = '.ace_editor';
@@ -161,7 +162,7 @@ export function watchAceFormat({ formatContent, createButton, formatBeforeClick,
                 // the key of VS Code. Ace does not run it in a read-only editor
                 editor.commands.addCommand({
                     name: COMMAND,
-                    description: 'SFMC UX Tools: format code',
+                    description: t('SFMC UX Tools: format code'),
                     bindKey: 'Shift-Alt-F',
                     // false lets the key go on to whatever else handles it
                     exec: () => {

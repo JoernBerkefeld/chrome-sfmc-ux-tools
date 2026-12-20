@@ -8,6 +8,7 @@ import {
 } from 'sfmc-language-lsp';
 import { AMPSCRIPT, DOCUMENT_URI, SETTINGS, SSJS } from '../shared.js';
 import { askTypescript } from '../typescript.js';
+import { t } from '../texts.js';
 import { offsetAt, positionAt } from './text.js';
 
 // severities of the language service
@@ -16,16 +17,28 @@ export const WARNING = 2;
 export const SCRIPT_REMOVED = 'sfmc/script-removed-on-save';
 const SCRIPT_REMOVED_PAGE = 'https://sfmc.guide/engagement/code-persistence/';
 const SERVER = 'server';
-// what is said about a script for the browser, by how sure its loss is where the content is used
-// said in both: what the editor shows afterwards, and the attribute that may just be missing
-const SCRIPT_REMOVED_AFTER =
-    'After the save the editor may still show the tag although the stored content no longer has it; open the content again to see what was stored.';
-const SCRIPT_REMOVED_FORGOTTEN =
-    'If this is meant to be server-side JavaScript, runat="server" is missing in the tag: with it, the script is kept. AMPscript is kept as well.';
-const SCRIPT_REMOVED_MESSAGES = {
-    [ERROR]: `Marketing Cloud removes this <script> when you save, the tag and what is in it, without telling you: emails and email templates keep no JavaScript for the browser. ${SCRIPT_REMOVED_AFTER} ${SCRIPT_REMOVED_FORGOTTEN}`,
-    [WARNING]: `Marketing Cloud removes this <script> when you save the block, the tag and what is in it, without telling you. JavaScript for the browser is only kept in CloudPages: put it into the landing page or a code resource there. ${SCRIPT_REMOVED_AFTER} ${SCRIPT_REMOVED_FORGOTTEN}`,
-};
+
+/**
+ * Words what is said about a script for the browser, by how sure its loss is where the content is
+ * used, in the language of the user.
+ *
+ * @param {number} severity ERROR or WARNING
+ * @returns {string} what happens to the script, then, said in both cases, what the editor shows afterwards and the attribute that may just be missing
+ */
+function scriptRemovedMessage(severity) {
+    const first = t(
+        severity === ERROR
+            ? 'Marketing Cloud removes this <script> when you save, the tag and what is in it, without telling you: emails and email templates keep no JavaScript for the browser.'
+            : 'Marketing Cloud removes this <script> when you save the block, the tag and what is in it, without telling you. JavaScript for the browser is only kept in CloudPages: put it into the landing page or a code resource there.',
+    );
+    const after = t(
+        'After the save the editor may still show the tag although the stored content no longer has it; open the content again to see what was stored.',
+    );
+    const forgotten = t(
+        'If this is meant to be server-side JavaScript, runat="server" is missing in the tag: with it, the script is kept. AMPscript is kept as well.',
+    );
+    return `${first} ${after} ${forgotten}`;
+}
 
 /**
  * Collects what the language service objects to in a document: its AMPscript, in Marketing
@@ -72,7 +85,7 @@ export function removedScripts(text, severity) {
             source: 'sfmc-ux-tools',
             code: SCRIPT_REMOVED,
             codeDescription: { href: SCRIPT_REMOVED_PAGE },
-            message: SCRIPT_REMOVED_MESSAGES[severity],
+            message: scriptRemovedMessage(severity),
         }));
 }
 

@@ -366,8 +366,8 @@ test('the options keep the preview features out of sight until asked for, and sa
 test('a preview feature that is switched on shows its group by itself', async () => {
     // the group holds no feature at the moment, so one is put in as a later version would have it
     const html = read('../src/options.html').replace(
-        '<legend>Preview features</legend>',
-        `<legend>Preview features</legend>
+        '<legend data-text>Preview features</legend>',
+        `<legend data-text>Preview features</legend>
         <label><input type="radio" name="comingSoon" value="off" />off</label>
         <label><input type="radio" name="comingSoon" value="on" />on</label>`,
     );

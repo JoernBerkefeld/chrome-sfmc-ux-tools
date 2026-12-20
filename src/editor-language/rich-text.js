@@ -10,6 +10,7 @@
 import { CHECK_DELAY } from './diagnostics.js';
 import { report, watchPage } from './editors.js';
 import { createIcon } from './tooltip.js';
+import { t } from './texts.js';
 
 // what looks like an opening or closing tag: "<b>", "</script>", "<div class="x">", "<br/>";
 // not "a < b", "<3" or "<a@b.c>"
@@ -31,9 +32,7 @@ const HIGHLIGHT = 'sfmc-typed-tag';
 const HIGHLIGHT_STYLE = `::highlight(${HIGHLIGHT}) { text-decoration: underline wavy #bf8803; background-color: #bf880333; }`;
 const NOTICE_CLASS = 'sfmc-rich-text-notice';
 const ICON_CLASS = 'sfmc-rich-text-icon';
-const ICON_SAYS = 'SFMC UX Tools: added this note, which warns about HTML tags typed as text.';
 const PAGE = 'https://sfmc.guide/engagement/code-persistence/';
-const PAGE_SAYS = 'What Marketing Cloud keeps where';
 // how much of a long tag the note quotes
 const QUOTE_LENGTH = 40;
 const marker = Symbol.for('sfmcUxTools.richText');
@@ -188,11 +187,12 @@ function wording(ranges) {
     const first = ranges[0].toString();
     const quoted = first.length > QUOTE_LENGTH ? `${first.slice(0, QUOTE_LENGTH)}…` : first;
     const others = ranges.length - 1;
-    const subject =
+    return t(
         others === 0
-            ? `“${quoted}” looks like an HTML tag. Typed here, it is`
-            : `“${quoted}” and ${others} more look like HTML tags. Typed here, they are`;
-    return `${subject} saved as plain text and shown to readers as written; code typed this way does not run. HTML and code belong in the HTML Editor tab of the block.`;
+            ? '“{tag}” looks like an HTML tag. Typed here, it is saved as plain text and shown to readers as written; code typed this way does not run. HTML and code belong in the HTML Editor tab of the block.'
+            : '“{tag}” and {others} more look like HTML tags. Typed here, they are saved as plain text and shown to readers as written; code typed this way does not run. HTML and code belong in the HTML Editor tab of the block.',
+        { tag: quoted, others },
+    );
 }
 
 /**
@@ -237,8 +237,17 @@ function tell(editor, ranges) {
         link.href = PAGE;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        link.textContent = PAGE_SAYS;
-        element.append(createIcon(document, ICON_CLASS, ICON_SAYS), text, ' ', link);
+        link.textContent = t('What Marketing Cloud keeps where');
+        element.append(
+            createIcon(
+                document,
+                ICON_CLASS,
+                t('SFMC UX Tools: added this note, which warns about HTML tags typed as text.'),
+            ),
+            text,
+            ' ',
+            link,
+        );
         notice = { element, text, isWanted: false };
         notices.set(editor, notice);
     }

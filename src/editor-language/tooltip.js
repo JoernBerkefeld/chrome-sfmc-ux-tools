@@ -1,17 +1,34 @@
 /*
  * SFMC UX Tools — a box that floats next to a place in the code editor.
  */
+import { t } from './texts.js';
 
 const GAP = 4;
-// the extension's icon in the corner of every box, and what it says under the mouse, by the class
-// of the box
+// the extension's icon in the corner of every box
 const ICON_CLASS = 'sfmc-tooltip-icon';
-const ICON_SAYS = {
-    'sfmc-hover': 'SFMC UX Tools: added this box, which explains the code under the mouse.',
-    'sfmc-signature': 'SFMC UX Tools: added this box, which explains the inputs of the function.',
-    'sfmc-notice': 'SFMC UX Tools: added this note, which says why the code was not formatted.',
-};
-const ICON_SAYS_ELSE = 'SFMC UX Tools: added this box.';
+
+/**
+ * Words what the icon of a floating box says under the mouse.
+ *
+ * @param {string} className class of the box, next to "sfmc-tooltip"
+ * @returns {string} what the extension added there, in one sentence
+ */
+function iconSays(className) {
+    switch (className) {
+        case 'sfmc-hover': {
+            return t('SFMC UX Tools: added this box, which explains the code under the mouse.');
+        }
+        case 'sfmc-signature': {
+            return t('SFMC UX Tools: added this box, which explains the inputs of the function.');
+        }
+        case 'sfmc-notice': {
+            return t('SFMC UX Tools: added this note, which says why the code was not formatted.');
+        }
+        default: {
+            return t('SFMC UX Tools: added this box.');
+        }
+    }
+}
 
 /**
  * Creates the extension's icon for a place it added or changed: a small element of its own, so
@@ -40,7 +57,7 @@ export function createIcon(document, className, says) {
  * @returns {HTMLElement} the icon
  */
 export function createTooltipIcon(document, className) {
-    return createIcon(document, ICON_CLASS, ICON_SAYS[className] ?? ICON_SAYS_ELSE);
+    return createIcon(document, ICON_CLASS, iconSays(className));
 }
 
 /**

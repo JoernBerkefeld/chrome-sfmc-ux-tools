@@ -4,7 +4,8 @@
  * Builder to the page around them, and three from that page to the frames below it. It also asks
  * that page, for Email Studio's frame, for the data extensions of the folder of an open one. For
  * the panel "Business Rules" it tells the Marketing Cloud page which other tabs show Marketing
- * Cloud, and brings one of them to the front.
+ * Cloud, and brings one of them to the front. And it says the hover of the extension's icon in the
+ * language of the Marketing Cloud user, for the tabs that show Marketing Cloud.
  *
  * The TypeScript script is too large to run in every frame of Content Builder and Automation
  * Studio. A document with a code editor asks for it through editor-typescript-loader.js; it then
@@ -105,6 +106,14 @@
     const MOST_NAME = 200;
     // the id Chrome gives the page of a tab, as opposed to the frames in it
     const TOP_FRAME = 0;
+    // what the Marketing Cloud page tells once the language of its user is stored (text.js), where
+    // the languages are stored by stack, and what a language tag is taken to look like
+    const LANGUAGE_SEEN = 'sfmc-ux-tools:text:language-seen';
+    const LANGUAGES_KEY = 'sfmcUxToolsLanguage';
+    const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z\d]{2,8})*$/;
+    const SHELL_STACK = /^mc\.([a-z\d-]+)\./i;
+    // the tables of the texts that were asked for, by their name: each on its way, or there
+    const tables = new Map();
     // by document: whether the script could be loaded into it. Forgotten when the browser stops
     // this script, which the TypeScript script allows for by doing nothing the second time
     const injections = new Map();
@@ -737,7 +746,69 @@
         });
     });
 
+    /**
+     * Reads the table of the texts of a language.
+     *
+     * @param {string} name the name of the table, for example "de"
+     * @returns {Promise.<Object.<string, string>|undefined>} the table; nothing when the extension has none of that name
+     */
+    function tableOf(name) {
+        if (!tables.has(name)) {
+            tables.set(
+                name,
+                (async () => {
+                    try {
+                        const response = await fetch(chrome.runtime.getURL(`lang/${name}.json`));
+                        return await response.json();
+                    } catch {
+                        // no table of that name: the next one, or English
+                    }
+                })(),
+            );
+        }
+        return tables.get(name);
+    }
+
+    /**
+     * Says the hover of the extension's icon in the language that is stored for the stack of a
+     * tab's Marketing Cloud page, for that tab only: other tabs keep the English one of the
+     * manifest. Chrome forgets it when the tab loads another page, which then tells again.
+     *
+     * @param {number} tabId the tab
+     * @param {string} url the address of its Marketing Cloud page
+     */
+    async function titleTab(tabId, url) {
+        try {
+            const stack = SHELL_STACK.exec(new URL(url).hostname)?.[1]?.toLowerCase();
+            const stored = (await chrome.storage.local.get(LANGUAGES_KEY))[LANGUAGES_KEY];
+            const tag = stack && Object.hasOwn(stored ?? {}, stack) ? stored[stack] : undefined;
+            if (typeof tag !== 'string' || !LANGUAGE_TAG.test(tag)) {
+                return;
+            }
+            // of the full tag, else of the language alone, as in text.js
+            const [alone] = tag.toLowerCase().split('-', 1);
+            const table = (await tableOf(tag)) ?? (await tableOf(alone)) ?? {};
+            /**
+             * Gives a text in that language.
+             *
+             * @param {string} english the English text
+             * @returns {string} its translation; the English text without one
+             */
+            const t = (english) => (typeof table[english] === 'string' ? table[english] : english);
+            await chrome.action.setTitle({ tabId, title: t('SFMC UX Tools: options') });
+        } catch {
+            // the tab is gone, or nothing can be read: the hover stays as it is
+        }
+    }
+
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+        if (message?.type === LANGUAGE_SEEN) {
+            // taken from the Marketing Cloud page only; nobody waits for an answer
+            if (sender.id === chrome.runtime.id && isShellPage(sender)) {
+                titleTab(sender.tab.id, sender.url);
+            }
+            return false;
+        }
         if (message?.type === RUN_STATE) {
             // taken from the Marketing Cloud page only; nobody waits for an answer
             if (sender.id === chrome.runtime.id && isShellPage(sender)) {

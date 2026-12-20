@@ -36,6 +36,7 @@ import {
 } from './shared.js';
 import { askMarketingCloud, readAnswer } from './sql-check.js';
 import { createIcon } from '../tooltip.js';
+import { t } from '../texts.js';
 
 const EDITOR_SELECTOR = '.ace_editor';
 const marker = Symbol.for('sfmcUxTools.aceQuery');
@@ -50,26 +51,33 @@ const REPLACED_ATTRIBUTE = 'data-sfmc-ux-tools-replaced';
 const FORMAT_BUTTON_CLASS = 'sfmc-format-beside';
 // the status: the looks of the dialog's row of buttons, and what tells ours apart
 const STATUS_CLASSES = 'pull-right sfmc-check-status';
-// the extension's icon in front of the status, and what it says under the mouse
+// the extension's icon in front of the status, which says under the mouse what it is
 const STATUS_ICON_CLASS = 'sfmc-check-status-icon';
-const STATUS_ICON_SAYS =
-    'SFMC UX Tools: checks the query while you type and shows the result here, in place of the “Validate Syntax” button.';
-// what the status says
+// what the status says: its words are read when they are shown, in the language of the user
 const NOTHING = { words: '', kind: '' };
-const CHECKING = { words: 'Checking…', kind: '' };
-const NO_PROBLEMS = 'No problems found';
-const FAILED = { words: 'Could not check', kind: '', isFailed: true };
-
-/**
- * Puts a number before the word for what it counts.
- *
- * @param {number} count how many there are
- * @param {string} word what one of them is called
- * @returns {string} "1 error", "2 errors"
- */
-function counted(count, word) {
-    return `${count} ${word}${count === 1 ? '' : 's'}`;
-}
+const CHECKING = {
+    /**
+     * Says that Marketing Cloud is being asked.
+     *
+     * @returns {string} the words
+     */
+    get words() {
+        return t('Checking…');
+    },
+    kind: '',
+};
+const FAILED = {
+    /**
+     * Says that Marketing Cloud gave no answer.
+     *
+     * @returns {string} the words
+     */
+    get words() {
+        return t('Could not check');
+    },
+    kind: '',
+    isFailed: true,
+};
 
 /**
  * Words an answer of Marketing Cloud for the status.
@@ -80,10 +88,10 @@ function counted(count, word) {
 function wordsOf({ errors, warnings }) {
     const parts = [];
     if (errors > 0) {
-        parts.push(counted(errors, 'error'));
+        parts.push(t('{count, plural, one {# error} other {# errors}}', { count: errors }));
     }
     if (warnings > 0) {
-        parts.push(counted(warnings, 'hint'));
+        parts.push(t('{count, plural, one {# hint} other {# hints}}', { count: warnings }));
     }
     let kind = 'ok';
     if (errors > 0) {
@@ -91,7 +99,7 @@ function wordsOf({ errors, warnings }) {
     } else if (warnings > 0) {
         kind = 'warning';
     }
-    return { words: parts.join(', ') || NO_PROBLEMS, kind };
+    return { words: parts.join(', ') || t('No problems found'), kind };
 }
 
 /**
@@ -139,7 +147,16 @@ function createStatus(editor) {
             element.setAttribute('role', 'status');
             element.setAttribute('aria-live', 'polite');
             words = ownerDocument.createTextNode('');
-            element.append(createIcon(ownerDocument, STATUS_ICON_CLASS, STATUS_ICON_SAYS), words);
+            element.append(
+                createIcon(
+                    ownerDocument,
+                    STATUS_ICON_CLASS,
+                    t(
+                        'SFMC UX Tools: checks the query while you type and shows the result here, in place of the “Validate Syntax” button.',
+                    ),
+                ),
+                words,
+            );
         }
         // nothing is written that is there already: the page is looked at again after every change
         const className = state.kind

@@ -21,6 +21,7 @@ import {
 } from './editor-language/editors.js';
 import { watchAceFormat } from './editor-language/ace/format.js';
 import { coveringDialog, createTooltipIcon } from './editor-language/tooltip.js';
+import { t, whenReady } from './editor-language/texts.js';
 
 // the settings the SFMC Language Service extension for VS Code formats with
 const OPTIONS = {
@@ -46,8 +47,6 @@ const UNFORMATTED_KINDS = new Set(['xml', 'text']);
 const SERVER_SCRIPT = /<script\b[^>]*\brunat\s*=\s*["']?server\b[^>]*>[\s\S]*?<\/script\s*>/gi;
 // AMPscript or a server-side script somewhere in the content
 const SERVER_CODE = /%%\[|%%=|<script\b[^>]*\brunat\s*=\s*["']?server\b/i;
-const MIXED_MESSAGE =
-    'this file mixes its own code with AMPscript or server-side script, which no formatter reads together';
 const NOTICE_TIME = 6000;
 // the isolated script editor-format-setting.js writes the user's choice to this attribute
 const ON_SAVE_ATTRIBUTE = 'data-sfmc-ux-tools-format-on-save';
@@ -103,7 +102,7 @@ function notify(wrapper, ex) {
     // the first line says what is wrong and where; the rest repeats the code
     notice.append(
         createTooltipIcon(wrapper.ownerDocument, 'sfmc-notice'),
-        `Not formatted: ${String(ex?.message ?? ex).split('\n', 1)[0]}`,
+        t('Not formatted: {reason}', { reason: String(ex?.message ?? ex).split('\n', 1)[0] }),
     );
     const { top, right } = wrapper.getBoundingClientRect();
     notice.style.top = `${Math.round(top) + 4}px`;
@@ -202,7 +201,14 @@ async function formatEditor(cm) {
         // the formatters for JavaScript, CSS and JSON do not know AMPscript or server-side
         // scripts and would rearrange them as if they were part of the file
         try {
-            notify(cm.getWrapperElement(), new Error(MIXED_MESSAGE));
+            notify(
+                cm.getWrapperElement(),
+                new Error(
+                    t(
+                        'this file mixes its own code with AMPscript or server-side script, which no formatter reads together',
+                    ),
+                ),
+            );
         } catch (ex) {
             report(ex);
         }
@@ -255,7 +261,7 @@ function createButton(document, onClick) {
     button.type = 'button';
     button.className = 'sfmc-format-button';
     button.textContent = '{ }';
-    button.title = `Format code (${SHORTCUT})`;
+    button.title = t('Format code ({shortcut})', { shortcut: SHORTCUT });
     button.setAttribute('aria-label', button.title);
     button.addEventListener('click', onClick);
     return button;
@@ -614,13 +620,20 @@ function registerFormatKey(cm) {
     cm.addKeyMap({ 'Shift-Alt-F': formatOnKey });
 }
 
-if (IS_NEXT) {
-    watchEditors('format', [registerFormatKey]);
-} else {
+// the editors are set up once the language of the user is known: they get a button, whose hover
+// is said in that language
+whenReady(() => {
+    if (IS_NEXT) {
+        watchEditors('format', [registerFormatKey]);
+    } else {
+        watchEditors('format', [registerFormat]);
+        // Automation Studio's script activity has another editor, Ace, which is formatted in the same way
+        watchAceFormat({ formatContent, createButton, formatBeforeClick, isOnShow });
+    }
+});
+
+if (!IS_NEXT) {
     // in the capture phase, so that the page has not acted on the click yet
     document.addEventListener('click', onClick, { capture: true });
     document.addEventListener('click', onOwnClick, { capture: true });
-    watchEditors('format', [registerFormat]);
-    // Automation Studio's script activity has another editor, Ace, which is formatted in the same way
-    watchAceFormat({ formatContent, createButton, formatBeforeClick, isOnShow });
 }

@@ -54,127 +54,150 @@
             }
         </style>
     </head>
+    <!--
+        The texts of this page are written here in English, and are translated by options.js:
+        - an element with the attribute data-text holds one text; the text itself is the key of
+          its translation (see scripts/check-texts.js, which reads this page too);
+        - an element inside such a text, a link for example, has a name in data-text-name and
+          stands in the translation as {name}; it has translate="no" when what it says is a
+          name, and data-text when what it says is a text of its own;
+        - what is never translated stands in an element with translate="no".
+    -->
     <body>
         <main>
             <fieldset>
-                <legend>Theme of the code editor</legend>
+                <legend data-text>Theme of the code editor</legend>
                 <label>
                     <input type="radio" name="editorTheme" value="system" />
-                    Like the system: light or dark, whichever your computer uses
+                    <span data-text>
+                        Like the system: light or dark, whichever your computer uses
+                    </span>
                 </label>
                 <label>
                     <input type="radio" name="editorTheme" value="light" />
-                    Light Modern
+                    <span data-text>Light Modern</span>
                 </label>
                 <label>
                     <input type="radio" name="editorTheme" value="dark" />
-                    Dark Modern
+                    <span data-text>Dark Modern</span>
                 </label>
-                <p>Replaces the themes of Marketing Cloud's own menu.</p>
+                <p data-text>Replaces the themes of Marketing Cloud's own menu.</p>
             </fieldset>
             <fieldset>
-                <legend>Menu of the code editor (right-click and gear button)</legend>
+                <legend data-text>Menu of the code editor (right-click and gear button)</legend>
                 <label>
                     <input type="radio" name="editorContextMenu" value="browser" />
-                    Browser's menu on right-click (copy, paste, spell check, …); the gear button
-                    below the editor is hidden
+                    <span data-text>
+                        Browser's menu on right-click (copy, paste, spell check, …); the gear button
+                        below the editor is hidden
+                    </span>
                 </label>
                 <label>
                     <input type="radio" name="editorContextMenu" value="page" />
-                    Marketing Cloud's menu (source formatting, word wrap, line numbers)
+                    <span data-text>
+                        Marketing Cloud's menu (source formatting, word wrap, line numbers)
+                    </span>
                 </label>
-                <p>Changes apply at once; open editors need no reload.</p>
+                <p data-text>Changes apply at once; open editors need no reload.</p>
             </fieldset>
             <fieldset>
-                <legend>Format on save</legend>
+                <legend data-text>Format on save</legend>
                 <label>
                     <input type="radio" name="editorFormatOnSave" value="off" />
-                    Off
+                    <span data-text>Off</span>
                 </label>
                 <label>
                     <input type="radio" name="editorFormatOnSave" value="on" />
-                    On: format the code before Marketing Cloud saves it
+                    <span data-text>On: format the code before Marketing Cloud saves it</span>
                 </label>
-                <p>
+                <p data-text>
                     Applies to the Save and Save and Exit buttons and to Ctrl+S / Cmd+S in the code
                     editor. Format at any time with Shift+Alt+F or the { } button of the editor.
                 </p>
             </fieldset>
             <fieldset>
-                <legend>Readable keys</legend>
+                <legend data-text>Readable keys</legend>
                 <label>
                     <input type="radio" name="readableKeys" value="on" />
-                    On: fill the external key from the name while you type it
+                    <span data-text>On: fill the external key from the name while you type it</span>
                 </label>
                 <label>
                     <input type="radio" name="readableKeys" value="off" />
-                    Off: leave the key to Marketing Cloud, which uses a random one
+                    <span data-text>
+                        Off: leave the key to Marketing Cloud, which uses a random one
+                    </span>
                 </label>
-                <p>
+                <p data-text>
                     Eases working with DevOps tools like
                     <a
                         href="https://github.com/Accenture/sfmc-devtools"
                         target="_blank"
                         rel="noopener noreferrer"
+                        data-text-name="link"
+                        translate="no"
                         >SFMC DevTools</a
                     >.
                 </p>
             </fieldset>
             <fieldset>
-                <legend>Journey names</legend>
+                <legend data-text>Journey names</legend>
                 <label>
                     <input type="radio" name="journeyNameCheck" value="on" />
-                    On: ask for a name before a journey is saved as "New Journey" with date and time
+                    <span data-text>
+                        On: ask for a name before a journey is saved as "New Journey" with date and time
+                    </span>
                 </label>
                 <label>
                     <input type="radio" name="journeyNameCheck" value="off" />
-                    Off
+                    <span data-text>Off</span>
                 </label>
-                <p>
+                <p data-text>
                     Journey Builder gives every new journey that name, and hands it on to the
                     journey's API event.
                 </p>
             </fieldset>
             <fieldset>
-                <legend>Record count in Contact Builder</legend>
+                <legend data-text>Record count in Contact Builder</legend>
                 <label>
                     <input type="radio" name="contactBuilderCount" value="on" />
-                    Read it again whenever a data extension is opened
+                    <span data-text>Read it again whenever a data extension is opened</span>
                 </label>
                 <label>
                     <input type="radio" name="contactBuilderCount" value="off" />
-                    Only with the Reload button on the Records tab
+                    <span data-text>Only with the Reload button on the Records tab</span>
                 </label>
-                <p>
+                <p data-text>
                     Contact Builder keeps the count it read first, so a data extension opened again
                     shows the old count. On, the extension asks Marketing Cloud for the count once
                     each time a data extension is opened.
                 </p>
             </fieldset>
             <fieldset>
-                <legend>Saved logins on Setup's user pages</legend>
+                <legend data-text>Saved logins on Setup's user pages</legend>
                 <label>
                     <input type="radio" name="userAutofill" value="blocked" />
-                    Keep them out: your browser does not fill a saved login into a new or existing
-                    user
+                    <span data-text>
+                        Keep them out: your browser does not fill a saved login into a new or existing
+                        user
+                    </span>
                 </label>
                 <label>
                     <input type="radio" name="userAutofill" value="allowed" />
-                    Leave it to the browser
+                    <span data-text>Leave it to the browser</span>
                 </label>
-                <p>
+                <p data-text>
                     Without this, a browser's password manager takes the page for a login form and
                     fills a saved username and password into the user you are creating or editing,
                     and into its external key.
                 </p>
             </fieldset>
             <fieldset>
-                <legend>Links to a Content Builder asset</legend>
-                <button type="button" id="forgetBusinessUnits">
+                <legend data-text>Links to a Content Builder asset</legend>
+                <button type="button" id="forgetBusinessUnits" data-text>
                     Forget the business units this browser has seen
                 </button>
                 <span id="forgetBusinessUnitsDone" role="status"></span>
-                <p>
+                <p data-text>
                     The extension keeps the numbers and names of the business units of the accounts
                     you opened, on this computer only, to tell you where a link from another
                     account belongs.
@@ -182,45 +205,69 @@
             </fieldset>
             <!-- unfinished features; shown by Alt+click on the copyright sign, or when one is on -->
             <fieldset id="preview" hidden>
-                <legend>Preview features</legend>
-                <p>There are no preview features at the moment.</p>
+                <legend data-text>Preview features</legend>
+                <p data-text>There are no preview features at the moment.</p>
             </fieldset>
         </main>
         <footer>
-            <p>
+            <p data-text>
                 The same language features for files in VS Code:
                 <a
                     href="https://marketplace.visualstudio.com/items?itemName=joernberkefeld.sfmc-language"
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-text-name="language"
+                    translate="no"
                     >SFMC Language Service</a
                 >. The formatter for projects and CI:
                 <a
                     href="https://www.npmjs.com/package/prettier-plugin-sfmc"
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-text-name="formatter"
+                    translate="no"
                     >prettier-plugin-sfmc</a
                 >. Reference:
-                <a href="https://sfmc.guide" target="_blank" rel="noopener noreferrer"
+                <a
+                    href="https://sfmc.guide"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-text-name="sfmc"
+                    translate="no"
                     >sfmc.guide</a
                 >
                 and
-                <a href="https://ssjs.guide" target="_blank" rel="noopener noreferrer">ssjs.guide</a
+                <a
+                    href="https://ssjs.guide"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-text-name="ssjs"
+                    translate="no"
+                    >ssjs.guide</a
                 >.
             </p>
             <p>
-                Questions and problems:
-                <a
-                    href="https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >issues on GitHub</a
-                >. <span id="copyright">©</span> 2026
-                <a href="https://joernberkefeld.com" target="_blank" rel="noopener noreferrer"
-                    >Jörn Berkefeld</a
-                >
+                <span data-text>
+                    Questions and problems:
+                    <a
+                        href="https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-text-name="issues"
+                        data-text
+                        >issues on GitHub</a
+                    >.
+                </span>
+                <span translate="no">
+                    <span id="copyright">©</span> 2026
+                    <a href="https://joernberkefeld.com" target="_blank" rel="noopener noreferrer"
+                        >Jörn Berkefeld</a
+                    >
+                </span>
             </p>
         </footer>
+        <!-- the texts in the language of the user (see options.js), then the page itself -->
+        <script src="text.js"></script>
         <script src="options.js"></script>
     </body>
 </html>

@@ -18,6 +18,7 @@ import {
 } from '../shared.js';
 import { lineAt, offsetAt } from './text.js';
 import { askTypescript } from '../typescript.js';
+import { t } from '../texts.js';
 
 const DETAIL_LENGTH = 60;
 // the typed start of an AMPscript name, including the @ or @@ of a variable
@@ -131,17 +132,48 @@ const PARAMETER = /\$\{\d+:([^}]*)\}/g;
 const KIND_FUNCTION = 3;
 // method, function, constructor and class: described by category and parameters
 const CALLABLE_KINDS = new Set([2, KIND_FUNCTION, 4, 7]);
-const KIND_NAMES = { 3: 'function', 6: 'variable', 14: 'keyword' };
-// how a name is described that only leads on to its members, like "Platform.Function"
-const OBJECT_DETAIL = 'object';
+// the kinds of the language service that are described by their name where it says nothing else
+const NAMED_KINDS = new Set([3, 6, 14]);
 // a member access on a dotted name, with what is typed of the member: "de.Rows.Ad"
 const RECEIVER_CHAIN = /((?:[\w$]+\s*\.\s*)*[\w$]+)\s*\.\s*[\w$]*$/;
 // a member access on any expression, with what is typed of the member
 const MEMBER_BEFORE_CURSOR = /\.([\w$]*)$/;
-// how members are described that the catalogue does not know
-const MEMBER_KIND_NAMES = { 2: 'method', 3: 'function', 5: 'field', 6: 'variable', 10: 'property' };
+// the kinds of members that are described by their name where the catalogue does not know them
+const NAMED_MEMBER_KINDS = new Set([2, 3, 5, 6, 10]);
 // the members TypeScript found last, and the document up to their dot, which they belong to
 const lastMembers = { upToDot: undefined, items: null };
+
+/**
+ * Names a kind of completion item in the language of the user.
+ *
+ * @param {number} kind kind of the language service
+ * @returns {string | undefined} its name; nothing for a kind that has none here
+ */
+function kindName(kind) {
+    switch (kind) {
+        case 2: {
+            return t('method');
+        }
+        case 3: {
+            return t('function');
+        }
+        case 5: {
+            return t('field');
+        }
+        case 6: {
+            return t('variable');
+        }
+        case 10: {
+            return t('property');
+        }
+        case 14: {
+            return t('keyword');
+        }
+        default: {
+            return undefined;
+        }
+    }
+}
 
 /**
  * Gives the description the language service has for an item, or the kind of the item.
@@ -150,7 +182,7 @@ const lastMembers = { upToDot: undefined, items: null };
  * @returns {string} description, may be empty
  */
 function describe(item) {
-    return String(item.detail ?? KIND_NAMES[item.kind] ?? '');
+    return String(item.detail ?? (NAMED_KINDS.has(item.kind) ? kindName(item.kind) : '') ?? '');
 }
 
 /**
@@ -238,15 +270,15 @@ function javascriptHints(text, position, line, offset, isBrowser) {
     const kinds = isBrowser ? BROWSER_KINDS : [SSJS];
     const words = new Map();
     for (const name of namesIn(text, kinds, from, to)) {
-        words.set(name, 'in this content');
+        words.set(name, t('in this content'));
     }
     const globals = isBrowser ? BROWSER_GLOBALS : [];
     for (const name of globals) {
-        words.set(name, 'global');
+        words.set(name, t('global'));
     }
     const keywords = isBrowser ? [...KEYWORDS, ...BROWSER_KEYWORDS] : KEYWORDS;
     for (const name of keywords) {
-        words.set(name, 'keyword');
+        words.set(name, t('keyword'));
     }
     const needle = typed.toLowerCase();
     const list = words
@@ -348,7 +380,8 @@ function ssjsHints(text, position, line) {
                 first.set(item.label, suggestion);
             } else if (!first.has(item.label.slice(0, dot))) {
                 const name = item.label.slice(0, dot);
-                first.set(name, { label: name, text: name, detail: OBJECT_DETAIL });
+                // a name that only leads on to its members, like "Platform.Function"
+                first.set(name, { label: name, text: name, detail: t('object') });
             }
         } else if (
             isWord &&
@@ -439,7 +472,12 @@ function memberHints(text, position, line, offset) {
         .filter((item) => item.label.toLowerCase().startsWith(needle))
         .map((item) =>
             toSuggestion(
-                { ...item, detail: item.detail ?? MEMBER_KIND_NAMES[item.kind] },
+                {
+                    ...item,
+                    detail:
+                        item.detail ??
+                        (NAMED_MEMBER_KINDS.has(item.kind) ? kindName(item.kind) : undefined),
+                },
                 untilPlaceholder(item),
             ),
         );

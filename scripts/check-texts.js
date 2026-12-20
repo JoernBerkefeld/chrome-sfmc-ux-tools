@@ -5,6 +5,9 @@
  * - every text given to t() or parts() in src is a plain string, or a choice between plain
  *   strings (`isRoles ? 'A' : 'B'`, the form the linter asks for), that can be read as ICU
  *   MessageFormat;
+ * - every text of a page of the extension itself (src/options.html) stands in an element with the
+ *   attribute data-text, whose text is read the way options.js reads it, and is checked like the
+ *   texts of the scripts; or in an element with translate="no", which is never translated;
  * - each language (a folder of src/lang without a region, such as "de") has every text, and no
  *   entry that the source does not use;
  * - a folder with a region ("fr-CH") holds only texts its language has too;
@@ -17,6 +20,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import process from 'node:process';
+import { JSDOM } from 'jsdom';
 import { parse } from 'acorn';
 import { argumentsOf } from '../src/text-reader.js';
 import { baselineOf, readLanguages } from './languages.js';
@@ -27,9 +31,18 @@ const TEXT_FUNCTIONS = new Set(['t', 'parts']);
 const PRODUCT = 'SFMC UX Tools';
 // folders of src whose files hold no texts of the extension's own scripts
 const SKIPPED = new Set(['lang', 'icons']);
+// the files that are read: scripts, and the pages of the extension itself
+const SCRIPT = '.js';
+const PAGE = '.html';
+// on a page: an element that holds one text, the name of an element inside such a text, and what
+// is never translated
+const TEXT_ATTRIBUTE = 'data-text';
+const TEXTS = '[data-text]';
+const NAME_ATTRIBUTE = 'data-text-name';
+const UNTRANSLATED = '[translate="no"], script, style';
 
 /**
- * Lists the scripts below a folder.
+ * Lists the scripts and the pages below a folder.
  *
  * @param {string} directory the folder
  * @param {string} [prefix] its path, as it is reported
@@ -44,7 +57,7 @@ function scriptsOf(directory, prefix = '') {
             if (prefix !== '' || !SKIPPED.has(entry.name)) {
                 scripts.push(...scriptsOf(absolute, `${prefix}${entry.name}/`));
             }
-        } else if (entry.name.endsWith('.js')) {
+        } else if (entry.name.endsWith(SCRIPT) || entry.name.endsWith(PAGE)) {
             scripts.push({ file: prefix + entry.name, absolute });
         }
     }
@@ -139,6 +152,68 @@ export function textsOf(code, file) {
 }
 
 /**
+ * Reads the text of an element of a page as options.js reads it: the element's own text on one
+ * line, with `{name}` for each element inside of it, and its braces as the characters they are.
+ *
+ * @param {Element} element an element with the attribute data-text
+ * @returns {string} the text, in ICU MessageFormat
+ */
+function pageTextOf(element) {
+    let key = '';
+    for (const node of element.childNodes) {
+        if (node.nodeType === node.TEXT_NODE) {
+            key += node.data.replaceAll(/[{}]/g, "'$&'");
+        } else if (node.nodeType === node.ELEMENT_NODE) {
+            key += `{${node.getAttribute(NAME_ATTRIBUTE)}}`;
+        }
+    }
+    return key.replaceAll(/\s+/g, ' ').trim();
+}
+
+/**
+ * Finds the texts of a page of the extension itself.
+ *
+ * @param {string} html the page
+ * @param {string} file its name, for the problems
+ * @returns {{texts: string[], problems: string[]}} the texts, and what on the page cannot be translated as it is written
+ */
+export function pageTextsOf(html, file) {
+    const texts = [];
+    const problems = [];
+    const { document, NodeFilter } = new JSDOM(html).window;
+    for (const element of document.querySelectorAll(TEXTS)) {
+        const text = pageTextOf(element);
+        const unnamed = [...element.children].find(
+            (child) => !/^[\w-]+$/.test(child.getAttribute(NAME_ATTRIBUTE) ?? ''),
+        );
+        if (unnamed) {
+            problems.push(
+                `${file}: <${unnamed.localName}> inside a text needs a name in ${NAME_ATTRIBUTE}: ${text}`,
+            );
+        } else if (text) {
+            texts.push(text);
+        } else {
+            problems.push(`${file}: an element with ${TEXT_ATTRIBUTE} holds no text`);
+        }
+    }
+    // nothing the page says is left out
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const { data, parentElement } = walker.currentNode;
+        if (
+            data.trim() &&
+            !parentElement.hasAttribute(TEXT_ATTRIBUTE) &&
+            !parentElement.closest(UNTRANSLATED)
+        ) {
+            problems.push(
+                `${file}: a text stands neither in an element with ${TEXT_ATTRIBUTE} nor in one with translate="no": ${data.trim()}`,
+            );
+        }
+    }
+    return { texts, problems };
+}
+
+/**
  * Compares a translation with its English text.
  *
  * @param {string} english the English text
@@ -187,7 +262,7 @@ export function mismatchOf(english, translated) {
 /**
  * Checks the texts of some scripts against the translations.
  *
- * @param {{file: string, code: string}[]} scripts the scripts, with their names for the problems
+ * @param {{file: string, code: string}[]} scripts the scripts and the pages of the extension itself, with their names for the problems
  * @param {Object.<string, {label?: string, areas: Object.<string, Object.<string, string>>}>} languages the translations, from readLanguages
  * @returns {string[]} the problems; empty when all is well
  */
@@ -195,7 +270,7 @@ export function compareTexts(scripts, languages) {
     const problems = [];
     const used = new Set();
     for (const { file, code } of scripts) {
-        const found = textsOf(code, file);
+        const found = file.endsWith(PAGE) ? pageTextsOf(code, file) : textsOf(code, file);
         problems.push(...found.problems);
         for (const text of found.texts) {
             try {
@@ -254,7 +329,7 @@ export function compareTexts(scripts, languages) {
 /**
  * Checks the texts of the source against the translations.
  *
- * @param {string} sourceDirectory the folder of the scripts, with the translations in its folder "lang"
+ * @param {string} sourceDirectory the folder of the scripts and pages, with the translations in its folder "lang"
  * @returns {string[]} the problems; empty when all is well
  */
 export function checkTexts(sourceDirectory) {

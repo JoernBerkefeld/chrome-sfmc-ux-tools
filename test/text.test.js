@@ -416,6 +416,17 @@ test('texts: a page of the extension itself uses the language last seen, else En
     assert.deepEqual(never.calls.fetch, []);
 });
 
+test('texts: the Marketing Cloud page waits for the language it writes while loading, not the stored one', async () => {
+    // the user has just changed the language: what is stored is the old one
+    const { window, document } = open(SHELL, { stored: { s7: 'en-GB' } });
+    // the script runs while the page is still being read
+    Object.defineProperty(document, 'readyState', { value: 'loading', configurable: true });
+    window.eval(script);
+    document.documentElement.setAttribute('lang', 'de-DE');
+    assert.equal(await window.sfmcUxToolsText.ready, 'de-DE');
+    assert.equal(window.sfmcUxToolsText.t('Save'), 'Speichern');
+});
+
 test('texts: a language that Marketing Cloud writes on its page later is stored then', async () => {
     const { window, document, calls } = open(SHELL, { stored: { s7: 'fr-CH' } });
     window.eval(script);

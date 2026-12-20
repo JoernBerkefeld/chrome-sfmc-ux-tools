@@ -75,12 +75,41 @@ import { format, formatToParts, languageOf } from './text-reader.js';
     }
 
     /**
+     * Waits until Marketing Cloud has written the user's language on its page. The script runs
+     * before that, and what was stored is the language of the last visit, which is outdated right
+     * after the user changed it. A page whose markup was read without one gives nothing; `settle` stops
+     * waiting after CAP.
+     *
+     * @returns {Promise.<string>} the language, for example "de-DE"; empty when the page has none
+     */
+    function pageLanguage() {
+        const root = document.documentElement;
+        if (root.lang || document.readyState !== 'loading') {
+            return Promise.resolve(root.lang);
+        }
+        return new Promise((resolve) => {
+            const done = () => {
+                watch.disconnect();
+                document.removeEventListener('DOMContentLoaded', done);
+                resolve(root.lang);
+            };
+            const watch = new MutationObserver(() => {
+                if (root.lang) {
+                    done();
+                }
+            });
+            watch.observe(root, { attributes: true, attributeFilter: ['lang'] });
+            document.addEventListener('DOMContentLoaded', done);
+        });
+    }
+
+    /**
      * Reads the language of the user and its table.
      *
      * @returns {Promise.<{language: string, table: Object.<string, string>}|undefined>} both; nothing when no language is known
      */
     async function load() {
-        let tag = isShell ? document.documentElement.lang : '';
+        let tag = isShell ? await pageLanguage() : '';
         if (!tag) {
             const stored = await chrome.storage.local.get([STORED, LAST_SEEN]);
             tag = isOwnPage ? stored[LAST_SEEN] : stored[STORED]?.[stack];

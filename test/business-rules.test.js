@@ -636,6 +636,11 @@ test('the extension’s own description replaces Marketing Cloud’s, which show
         own.title,
         'Marketing Cloud’s own description: Made-up description of DUPSUBCHECK.',
     );
+    // the request to improve it says whose words they are
+    assert.match(
+        cell.querySelector(':scope .sfmc-ux-tools-rules-share-first [title]').title,
+        /wrote this description in its own words/,
+    );
     const search = tab.panel().querySelector('input[type="search"]');
     const names = (words) => {
         search.value = words;

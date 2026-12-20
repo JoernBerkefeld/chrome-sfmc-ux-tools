@@ -53,6 +53,7 @@
     "Opens a new issue for SFMC UX Tools on GitHub in a new tab, with the rule’s name filled in": "ルール名が入力された状態で、GitHubにSFMC UX Toolsの新しいIssueを新しいタブで開きます",
     "SFMC UX Tools: added this note to Marketing Cloud’s description. Source: {source}.": "SFMC UX Tools：Marketing Cloudの説明にこのメモを追加しました。出典：{source}。",
     "SFMC UX Tools: asks you to improve Marketing Cloud’s description, as a new issue on GitHub.": "SFMC UX Tools：GitHubの新しいIssueとして、Marketing Cloudの説明の改善をお願いしています。",
+    "SFMC UX Tools: wrote this description in its own words and asks you to improve it, as a new issue on GitHub.": "SFMC UX Tools：この説明は独自の言葉で書かれています。GitHubの新しいIssueとして、改善をお願いしています。",
     "{count, plural, one {# rule} other {# rules}}": "{count, plural, other {#件のルール}}",
     "{shown} of {count, plural, one {# rule} other {# rules}}": "{count, plural, other {#件のルール}}中{shown}件",
     "State": "状態",

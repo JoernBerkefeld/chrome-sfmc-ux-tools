@@ -660,7 +660,9 @@
             ask.append(
                 icon(
                     t(
-                        'SFMC UX Tools: asks you to improve Marketing Cloud’s description, as a new issue on GitHub.',
+                        item.isOwn
+                            ? 'SFMC UX Tools: wrote this description in its own words and asks you to improve it, as a new issue on GitHub.'
+                            : 'SFMC UX Tools: asks you to improve Marketing Cloud’s description, as a new issue on GitHub.',
                     ),
                 ),
                 ' ',

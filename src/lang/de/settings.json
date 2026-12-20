@@ -53,6 +53,7 @@
     "Opens a new issue for SFMC UX Tools on GitHub in a new tab, with the rule’s name filled in": "Öffnet in einem neuen Tab ein neues Issue für SFMC UX Tools auf GitHub, der Name der Regel ist bereits eingetragen",
     "SFMC UX Tools: added this note to Marketing Cloud’s description. Source: {source}.": "SFMC UX Tools: hat diesen Hinweis zu Marketing Clouds Beschreibung hinzugefügt. Quelle: {source}.",
     "SFMC UX Tools: asks you to improve Marketing Cloud’s description, as a new issue on GitHub.": "SFMC UX Tools: bittet Sie, Marketing Clouds Beschreibung zu verbessern, als neues Issue auf GitHub.",
+    "SFMC UX Tools: wrote this description in its own words and asks you to improve it, as a new issue on GitHub.": "SFMC UX Tools: hat diese Beschreibung in eigenen Worten geschrieben und bittet Sie, sie zu verbessern, als neues Issue auf GitHub.",
     "{count, plural, one {# rule} other {# rules}}": "{count, plural, one {# Regel} other {# Regeln}}",
     "{shown} of {count, plural, one {# rule} other {# rules}}": "{shown} von {count, plural, one {# Regel} other {# Regeln}}",
     "State": "Zustand",

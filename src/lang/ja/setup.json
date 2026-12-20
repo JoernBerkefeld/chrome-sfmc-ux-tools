@@ -1,0 +1,22 @@
+{
+    "Manage Assignments": "割り当ての管理",
+    "Manage Users": "ユーザーの管理",
+    "{users, plural, one {# user is} other {# users are}} still in it.": "まだ{users, plural, other {#人のユーザー}}が所属しています。",
+    "{users, plural, one {# user} other {# users}} and {units, plural, one {# business unit} other {# business units}} still have it.": "{users, plural, other {#人のユーザー}}と{units, plural, other {#件のビジネスユニット}}がまだこのロールを持っています。",
+    "{users, plural, one {# user still has it.} other {# users still have it.}}": "{users, plural, other {#人のユーザーがまだこのロールを持っています。}}",
+    "{units, plural, one {# business unit still has it.} other {# business units still have it.}}": "{units, plural, other {#件のビジネスユニットがまだこのロールを持っています。}}",
+    "SFMC UX Tools: added this list of what you ticked, and what the list says about their users.": "SFMC UX Tools：選択した項目と、そのユーザーについて一覧に記載されている内容をまとめたこのリストを追加しました。",
+    "(name not read)": "（名前を読み取れませんでした）",
+    "Roles you ticked:": "選択したロール：",
+    "Marketing Cloud deletes a role without asking again, even while someone still has it.": "Marketing Cloudは、まだ誰かに割り当てられているロールでも、確認なしで削除します。",
+    "Will be deleted ({count}):": "削除されるもの（{count}）：",
+    "Will not be deleted, because users are still in {count, plural, one {it} other {them}} ({count}):": "ユーザーがまだ所属しているため削除されないもの（{count, plural, other {#}}）：",
+    "Nothing can be deleted: Marketing Cloud does not delete a business unit while it has users. Remove them first.": "削除できるものはありません。Marketing Cloudは、ユーザーがいるビジネスユニットを削除しません。先にユーザーを外してください。",
+    "SFMC UX Tools unticked {count, plural, one {it} other {them}}: Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.": "SFMC UX Tools：{count, plural, other {これらのビジネスユニット}}のチェックを外しました。Marketing Cloudは、ユーザーがいるビジネスユニットを削除しません。先にユーザーを外してから削除してください。",
+    "Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.": "Marketing Cloudは、ユーザーがいるビジネスユニットを削除しません。先にユーザーを外してから削除してください。",
+    "Delete": "削除",
+    "SFMC UX Tools: renamed this button from “{was}” and made it red. It deletes what you ticked.": "SFMC UX Tools：このボタンの名前を「{was}」から変更し、赤色にしました。選択した項目を削除します。",
+    "SFMC UX Tools: added this hint and the link.": "SFMC UX Tools：このヒントとリンクを追加しました。",
+    "{name} has {users, plural, one {# user} other {# users}}. Remove {users, plural, one {that user} other {them}} with {link}, then delete it again.": "{name}には{users, plural, other {#人のユーザー}}がいます。{link}で{users, plural, other {これらのユーザー}}を外してから、もう一度削除してください。",
+    "It has {users, plural, one {# user} other {# users}}. Remove {users, plural, one {that user} other {them}} with {link}, then delete it again.": "このビジネスユニットには{users, plural, other {#人のユーザー}}がいます。{link}で{users, plural, other {これらのユーザー}}を外してから、もう一度削除してください。"
+}

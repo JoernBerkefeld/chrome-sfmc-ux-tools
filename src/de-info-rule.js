@@ -15,48 +15,70 @@
 (() => {
     'use strict';
 
-    const MADE_BY = 'SFMC UX Tools';
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here. They are read when they
+    // are asked for, which is after the language is known
+    const { t } = globalThis.sfmcUxToolsText ?? { t: (english) => english };
     // the type of a synchronized data extension (ManagedDataExtension), as the folder list names it
     const SYNCHRONIZED = 911;
     // the units of a retention period, as Marketing Cloud numbers them
     const UNITS = new Map([
-        [3, ['day', 'days']],
-        [4, ['week', 'weeks']],
-        [5, ['month', 'months']],
-        [6, ['year', 'years']],
+        [3, (count) => t('{count, plural, one {# day} other {# days}}', { count })],
+        [4, (count) => t('{count, plural, one {# week} other {# weeks}}', { count })],
+        [5, (count) => t('{count, plural, one {# month} other {# months}}', { count })],
+        [6, (count) => t('{count, plural, one {# year} other {# years}}', { count })],
     ]);
     const DAY = /^(\d{4})-(\d{2})-(\d{2})/;
     // data extensions read per page of a folder, while looking for the type of one
     const PAGE_SIZE = 50;
-    const LOST =
-        'What a retention policy deletes cannot be restored: not from the Recycle Bin, and not by Salesforce Support.';
-    const ADDED = `${MADE_BY}: added this section, because Email Studio shows a data extension's retention only in its Manage Policies dialog.`;
     // what a retention policy deletes, as Contact Builder labels it, and as the mouse-over says it
     const DELETED = new Map([
-        ['rows', 'Individual Records'],
-        ['all', 'All records'],
-        ['whole', 'All records and data extensions'],
+        ['rows', () => t('Individual Records')],
+        ['all', () => t('All records')],
+        ['whole', () => t('All records and data extensions')],
     ]);
-    const NOTHING_DELETED = 'None';
     const DELETES = new Map([
         [
             'rows',
-            'Marketing Cloud deletes each row by itself once it is older than the retention period.',
+            () =>
+                t(
+                    'Marketing Cloud deletes each row by itself once it is older than the retention period.',
+                ),
         ],
         [
             'all',
-            'Marketing Cloud deletes all rows by itself at the end of the retention period; the data extension stays.',
+            () =>
+                t(
+                    'Marketing Cloud deletes all rows by itself at the end of the retention period; the data extension stays.',
+                ),
         ],
         [
             'whole',
-            'Marketing Cloud deletes this data extension and its rows by itself at the end of the retention period.',
+            () =>
+                t(
+                    'Marketing Cloud deletes this data extension and its rows by itself at the end of the retention period.',
+                ),
         ],
     ]);
-    const SYNCHRONIZED_TITLE = 'Synchronized from Salesforce (Marketing Cloud Connect)';
-    const SYNCHRONIZED_FACTS = [
-        'Contact, Lead and User records count as contacts from their first synchronization on.',
-        'One object cannot be unsynchronized by itself. Only disconnecting Marketing Cloud Connect removes synchronized data extensions, and then it removes all of them.',
-        'Date/time values arrive in US Central time; date-only values arrive unchanged.',
+
+    /**
+     * Writes the heading of the box about a synchronized data extension.
+     *
+     * @returns {string} the heading
+     */
+    const synchronizedTitle = () => t('Synchronized from Salesforce (Marketing Cloud Connect)');
+
+    /**
+     * Writes what Marketing Cloud does not tell on a synchronized data extension.
+     *
+     * @returns {string[]} the facts
+     */
+    const synchronizedFacts = () => [
+        t('Contact, Lead and User records count as contacts from their first synchronization on.'),
+        t(
+            'One object cannot be unsynchronized by itself. Only disconnecting Marketing Cloud Connect removes synchronized data extensions, and then it removes all of them.',
+        ),
+        t('Date/time values arrive in US Central time; date-only values arrive unchanged.'),
     ];
 
     /**
@@ -114,11 +136,11 @@
      * @returns {string|undefined} e.g. "30 days"; nothing when the period is not known
      */
     function periodOf({ length, unit }) {
-        const names = UNITS.get(unit);
-        if (length === undefined || !names) {
+        const write = UNITS.get(unit);
+        if (length === undefined || !write) {
             return;
         }
-        return `${length} ${length === 1 ? names[0] : names[1]}`;
+        return write(length);
     }
 
     /**
@@ -145,24 +167,41 @@
      * @returns {{rows: [string, string][], title: string}} the labeled values, and the explanation
      */
     function retentionRows(retention, locales) {
-        const rows = [['Delete Data', DELETED.get(retention.kind) ?? NOTHING_DELETED]];
+        const rows = [[t('Delete Data'), DELETED.get(retention.kind)?.() ?? t('None')]];
         const period = periodOf(retention);
         if (retention.until) {
-            rows.push(['Next Scheduled Deprecation', dateOf(retention.until, locales)]);
+            rows.push([t('Next Scheduled Deprecation'), dateOf(retention.until, locales)]);
         } else if (period) {
-            rows.push(['Retention Period', period]);
+            rows.push([t('Retention Period'), period]);
         }
         if (retention.isReset) {
-            rows.push(['Reset Period on Import', 'Yes']);
+            rows.push([t('Reset Period on Import'), t('Yes')]);
         }
-        const deletes = DELETES.get(retention.kind);
-        const reset = retention.isReset
-            ? ' An import into this data extension starts the period again.'
-            : '';
-        const title = deletes
-            ? `${ADDED} ${deletes}${reset} ${LOST}`
-            : `${ADDED} No retention policy is set, so Marketing Cloud deletes no rows of this data extension by itself.`;
-        return { rows, title };
+        const deletes = DELETES.get(retention.kind)?.();
+        // the sentences of the mouse-over, one after the other
+        const says = [
+            t(
+                "SFMC UX Tools: added this section, because Email Studio shows a data extension's retention only in its Manage Policies dialog.",
+            ),
+        ];
+        if (deletes) {
+            says.push(deletes);
+            if (retention.isReset) {
+                says.push(t('An import into this data extension starts the period again.'));
+            }
+            says.push(
+                t(
+                    'What a retention policy deletes cannot be restored: not from the Recycle Bin, and not by Salesforce Support.',
+                ),
+            );
+        } else {
+            says.push(
+                t(
+                    'No retention policy is set, so Marketing Cloud deletes no rows of this data extension by itself.',
+                ),
+            );
+        }
+        return { rows, title: says.join(' ') };
     }
 
     /**
@@ -235,8 +274,22 @@
 
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
     globalThis.sfmcUxToolsDeInfo = {
-        SYNCHRONIZED_FACTS,
-        SYNCHRONIZED_TITLE,
+        /**
+         * What Marketing Cloud does not tell on a synchronized data extension.
+         *
+         * @returns {string[]} the facts, in the language of the user
+         */
+        get SYNCHRONIZED_FACTS() {
+            return synchronizedFacts();
+        },
+        /**
+         * The heading of the box about a synchronized data extension.
+         *
+         * @returns {string} the heading, in the language of the user
+         */
+        get SYNCHRONIZED_TITLE() {
+            return synchronizedTitle();
+        },
         retentionRows,
         isSynchronized,
         read,

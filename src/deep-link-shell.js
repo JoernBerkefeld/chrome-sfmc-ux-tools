@@ -77,6 +77,12 @@
 
     // said in the dialog, so that nobody takes it for Marketing Cloud's own
     const MADE_BY = 'SFMC UX Tools';
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
     const NAME = 'sfmc-ux-tools-deep-link';
     // what Content Builder's frame asks and tells, passed on by background.js
     const WANTED_MESSAGE = 'sfmc-ux-tools:deep-link:wanted';
@@ -204,7 +210,6 @@
     const CARRIED_PANEL = 'sfmcUxToolsPanelLink';
     // the app that an address names, without what follows it
     const APP_NAME = /^#app\/(?:[A-Za-z\d-]|%20)+/;
-    const COPY = 'Copy link';
     const SVG = 'http://www.w3.org/2000/svg';
     // where the three dots of the sign for sharing sit in its drawing
     const SHARE_DOTS = [
@@ -1218,7 +1223,7 @@
                 const enterprise =
                     typeof entry.name === 'string' && entry.name !== ''
                         ? entry.name
-                        : `the account ${id}`;
+                        : t('the account {id}', { id });
                 return { name, enterprise };
             }
         }
@@ -1260,11 +1265,13 @@
         const image = make('img');
         image.src = chrome.runtime.getURL('icons/icon.svg');
         image.alt = MADE_BY;
-        image.title = `${MADE_BY}: added this dialog, which asks before a link to another business unit is opened.`;
+        image.title = t(
+            'SFMC UX Tools: added this dialog, which asks before a link to another business unit is opened.',
+        );
         image.width = 16;
         image.height = 16;
         head.append(
-            make('h2', undefined, 'Link to another business unit'),
+            make('h2', undefined, t('Link to another business unit')),
             image,
             make('span', 'by', MADE_BY),
         );
@@ -1400,6 +1407,16 @@
     }
 
     /**
+     * Writes texts once more as soon as the language of the user is known.
+     *
+     * @param {() => void} label writes them
+     */
+    async function relabel(label) {
+        await ready;
+        label();
+    }
+
+    /**
      * Makes the button of a panel that copies the link to what the panel shows. The address may
      * name an app and what is open in it: that goes along.
      *
@@ -1408,8 +1425,18 @@
     function copyButton() {
         const button = make('button', 'copy');
         button.type = 'button';
-        button.title = `${MADE_BY}: copies a link that opens this panel on what it shows now, in this business unit. Whoever opens it needs ${MADE_BY} and access to the business unit.`;
-        button.setAttribute('aria-label', COPY);
+        /**
+         * Writes the mouse-over and the name of the button.
+         */
+        const label = () => {
+            button.title = t(
+                'SFMC UX Tools: copies a link that opens this panel on what it shows now, in this business unit. Whoever opens it needs SFMC UX Tools and access to the business unit.',
+            );
+            button.setAttribute('aria-label', t('Copy link'));
+        };
+        label();
+        // a panel that is drawn before the language is known gets its texts again
+        relabel(label);
         button.append(shareIcon());
         // what came of a click, next to the icon; read out by a screen reader when it changes
         const said = make('span', 'copy-said');
@@ -1424,16 +1451,16 @@
                 await panel.reading;
             }
             if (!panel?.mid) {
-                said.textContent = 'No link: the business unit could not be read';
+                said.textContent = t('No link: the business unit could not be read');
                 return;
             }
             try {
                 await navigator.clipboard.writeText(
                     location.origin + SHELL_PATH + withPanel('', panel) + location.hash,
                 );
-                said.textContent = 'Link copied';
+                said.textContent = t('Link copied');
             } catch {
-                said.textContent = 'Not copied: copy the address of this page';
+                said.textContent = t('Not copied: copy the address of this page');
             }
         });
         for (const type of ['pointerleave', 'blur']) {
@@ -1570,24 +1597,32 @@
      */
     async function explain(link, current) {
         const [found, units, memory] = await Promise.all([ask(`/${link.mid}`), listed, recall()]);
+        await ready;
         const target = unit(found);
         const isOpen =
             target?.mid === link.mid &&
             units?.find((item) => item.mid === link.mid)?.hasAccess !== false;
         if (isOpen) {
-            let here = 'The business unit you are in could not be read.';
+            const belongs = t('This link belongs to the business unit {name} ({mid}).', {
+                name: target.name,
+                mid: link.mid,
+            });
+            let here = t('The business unit you are in could not be read.');
             if (current) {
                 // the header may show the id without a name
                 here =
                     current.name === ''
-                        ? `You are in the business unit ${current.mid}.`
-                        : `You are in ${current.name} (${current.mid}).`;
+                        ? t('You are in the business unit {mid}.', { mid: current.mid })
+                        : t('You are in {name} ({mid}).', {
+                              name: current.name,
+                              mid: current.mid,
+                          });
             }
             tell(
-                [`This link belongs to the business unit ${target.name} (${link.mid}). ${here}`],
+                [`${belongs} ${here}`],
                 [
                     {
-                        text: 'Switch and open',
+                        text: t('Switch and open'),
                         act: () => {
                             if (askedPanel) {
                                 carryPanel(askedPanel);
@@ -1606,7 +1641,7 @@
                             shared.go(switchOf(location.origin, link));
                         },
                     },
-                    { text: 'Stay here', act: () => leave(link) },
+                    { text: t('Stay here'), act: () => leave(link) },
                 ],
             );
             return;
@@ -1617,15 +1652,26 @@
         const kept = top !== undefined && Object.hasOwn(memory, top) ? memory[top]?.name : '';
         const account = enterprise?.name || (typeof kept === 'string' ? kept : '');
         const lines = [
-            `The business unit ${link.mid} of this link does not exist in the Marketing Cloud account you are logged in to${
-                account === '' ? '' : ` (${account})`
-            }, or you have no access to it.`,
+            account === ''
+                ? t(
+                      'The business unit {mid} of this link does not exist in the Marketing Cloud account you are logged in to, or you have no access to it.',
+                      { mid: link.mid },
+                  )
+                : t(
+                      'The business unit {mid} of this link does not exist in the Marketing Cloud account you are logged in to ({account}), or you have no access to it.',
+                      { mid: link.mid, account },
+                  ),
         ];
         const before = seen(memory, link.mid);
         if (before) {
-            lines.push(`This browser has seen it before: ${before.name} in ${before.enterprise}.`);
+            lines.push(
+                t('This browser has seen it before: {name} in {enterprise}.', {
+                    name: before.name,
+                    enterprise: before.enterprise,
+                }),
+            );
         }
-        tell(lines, [{ text: 'Close', act: () => leave(link) }]);
+        tell(lines, [{ text: t('Close'), act: () => leave(link) }]);
     }
 
     /**

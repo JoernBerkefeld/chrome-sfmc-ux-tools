@@ -8,6 +8,9 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const frameScript = read('../src/email-studio-de-switcher.js');
 const shellScript = read('../src/email-studio-de-switcher-shell.js');
 const backgroundScript = read('../src/background.js');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const plain = (value) => structuredClone(value);
 const EXTENSION = 'extension-id';
@@ -31,9 +34,10 @@ const ENTRIES = [
  * Runs the frame's script in a page of Email Studio.
  *
  * @param {(message: object) => unknown} [answer] what the background script answers
+ * @param {string} [language] the language of the Marketing Cloud user, as its page stored it; none for a page that stored nothing
  * @returns {Promise.<object>} the window, its document, what was asked and opened, and helpers
  */
-async function frame(answer = () => ({ items: ENTRIES, isCut: false })) {
+async function frame(answer = () => ({ items: ENTRIES, isCut: false }), language) {
     const body = `<div id="carbon-legacy-content"><div id="carbon-legacy-dynamic">${HEADER}</div></div>`;
     const { window } = new JSDOM(`<!doctype html><html><body>${body}</body></html>`, {
         runScripts: 'outside-only',
@@ -49,7 +53,17 @@ async function frame(answer = () => ({ items: ENTRIES, isCut: false })) {
                 return answer(message);
             },
         },
+        storage: {
+            local: {
+                get: async () => (language ? { sfmcUxToolsLanguage: { s7: language } } : {}),
+            },
+        },
     };
+    window.fetch = async (address) => {
+        assert.equal(address, `chrome-extension://${EXTENSION}/lang/de.json`);
+        return { json: async () => german };
+    };
+    window.eval(textScript);
     const watching = [];
     const Observer = window.MutationObserver;
     window.MutationObserver = class extends Observer {
@@ -85,6 +99,9 @@ async function frame(answer = () => ({ items: ENTRIES, isCut: false })) {
     };
     window.HTMLElement.prototype.scrollIntoView = Scrolling.prototype.scrollIntoView;
     window.eval(frameScript);
+    // the script draws once the language is known
+    await window.sfmcUxToolsText.ready;
+    await tick();
     const { document } = window;
     document.addEventListener(GO, (event) => {
         opened.push(event.detail);
@@ -706,4 +723,38 @@ test('the list is scrolled to the open data extension once it is read', async ()
     assert.deepEqual(scrolled, [{ name: 'Beta_Queue', block: 'center' }]);
     search('a');
     assert.equal(scrolled.length, 1);
+});
+
+test('in German, the button, the list and what it says are drawn in German', async () => {
+    const { tell, button, panel, status, step, search } = await frame(
+        () => ({ items: ENTRIES, isCut: true }),
+        'de-DE',
+    );
+    tell(`de-pages/de/${OPEN}`);
+    assert.match(
+        button().title,
+        /^SFMC UX Tools: die anderen Data Extensions dieses Ordners\. Wählen Sie eine aus/,
+    );
+    assert.equal(step().title, button().title);
+    assert.equal(button().getAttribute('aria-label'), 'Andere Data Extensions dieses Ordners');
+    button().click();
+    assert.equal(status(), 'Wird geladen…');
+    assert.equal(panel().getAttribute('aria-label'), 'Data Extensions dieses Ordners');
+    assert.equal(panel().querySelector('div').textContent, 'Data Extensions dieses Ordners');
+    const input = panel().querySelector('input');
+    assert.equal(input.placeholder, 'Suchen');
+    assert.equal(input.getAttribute('aria-label'), 'Data Extensions dieses Ordners durchsuchen');
+    await tick();
+    assert.equal(status(), '3 von 3; der Ordner enthält weitere');
+    search('nothing');
+    assert.equal(status(), 'Keine Data Extension passt.');
+
+    const failed = await frame(() => ({ items: [] }), 'de-DE');
+    failed.tell(`de-pages/de/${OPEN}`);
+    failed.button().click();
+    await tick();
+    assert.equal(
+        failed.status(),
+        'Die Data Extensions dieses Ordners konnten nicht gelesen werden.',
+    );
 });

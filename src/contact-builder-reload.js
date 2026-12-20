@@ -28,13 +28,15 @@
     const CLEAR_RECORD = '.clear-record';
     // what this script adds
     const BUTTON = 'sfmc-ux-tools-reload';
-    const LABEL = 'Reload records and count';
     const SVG = 'http://www.w3.org/2000/svg';
     // a circle with an arrow, drawn in the colour of the button's text
     const ARROW = ['M13 8a5 5 0 1 1-1.46-3.54', 'M13 2.5V5h-2.5'];
-    const TITLE =
-        'SFMC UX Tools: read the records and the record count of this data extension again, ' +
-        'without loading the page again.';
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
     let openId;
     let pending;
     let isAuto;
@@ -138,8 +140,10 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = `btn btn-default ${BUTTON}`;
-        button.title = TITLE;
-        button.setAttribute('aria-label', LABEL);
+        button.title = t(
+            'SFMC UX Tools: read the records and the record count of this data extension again, without loading the page again.',
+        );
+        button.setAttribute('aria-label', t('Reload records and count'));
         button.append(reloadIcon());
         button.addEventListener('click', reload);
         const after = bar.querySelector(CLEAR_RECORD);
@@ -194,6 +198,8 @@
      * count; another tab of the same one does not.
      */
     async function onRoute() {
+        // the button is drawn in the language of the user
+        await ready;
         const id = routeId();
         const isEntered = id !== undefined && id !== openId;
         openId = id;

@@ -10,6 +10,9 @@ const readScript = read('../src/contact-builder-read.js');
 const script = read('../src/de-info.js');
 const shellScript = read('../src/email-studio-de-switcher-shell.js');
 const backgroundScript = read('../src/background.js');
+// the texts, as the build ships them: the first script of the manifest entries
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const plain = (value) => structuredClone(value);
 const EXTENSION = 'extension-id';
@@ -46,12 +49,52 @@ const NONE = {
 };
 
 /**
+ * Reads the texts of the extension as a user gets them whose Marketing Cloud is German.
+ *
+ * @returns {Promise.<object>} what text.js offers the scripts, with the German table
+ */
+async function germanTexts() {
+    const { window } = new JSDOM('', {
+        runScripts: 'outside-only',
+        url: 'https://members.s7.exacttarget.com/C12/Default.aspx',
+    });
+    window.chrome = {
+        runtime: { getURL: (path) => `chrome-extension://id/${path}` },
+        storage: { local: { get: async () => ({ sfmcUxToolsLanguage: { s7: 'de-DE' } }) } },
+    };
+    window.fetch = async (address) => {
+        assert.equal(address, 'chrome-extension://id/lang/de.json');
+        return { json: async () => german };
+    };
+    window.eval(textScript);
+    await window.sfmcUxToolsText.ready;
+    return window.sfmcUxToolsText;
+}
+
+/**
+ * Gives a page the texts of the extension: the script of the texts, which writes English on a
+ * page that stored no language, or texts that were read before.
+ *
+ * @param {Window} window the page, before the extension's API is set
+ * @param {object} [texts] the texts from germanTexts(); English by default
+ */
+function addTexts(window, texts) {
+    if (texts) {
+        window.sfmcUxToolsText = texts;
+    } else {
+        window.eval(textScript);
+    }
+}
+
+/**
  * Loads the rules the way a page does.
  *
+ * @param {object} [texts] the texts from germanTexts(); English by default
  * @returns {object} what de-info-rule.js offers
  */
-function rules() {
+function rules(texts) {
     const { window } = new JSDOM('', { runScripts: 'outside-only' });
+    addTexts(window, texts);
     window.eval(ruleScript);
     window.eval(readScript);
     return window.sfmcUxToolsDeInfo;
@@ -217,6 +260,7 @@ async function contactBuilder(answers, hash = `#admin/data-extension/${ID}/prope
         runScripts: 'outside-only',
         url: `https://mc.s7.marketingcloudapps.com/contactsmeta/admin.html${hash}`,
     });
+    addTexts(window);
     const fetched = [];
     window.fetch = async (address, options) => {
         fetched.push(address);
@@ -277,13 +321,15 @@ const EMAIL_VIEW =
  *
  * @param {(message: object) => unknown} answer what the background script answers
  * @param {string} [view] the frame's page
+ * @param {object} [texts] the texts from germanTexts(); English by default
  * @returns {{window: Window, document: Document, asked: object[], tell: (text: string) => Promise.<void>}} the frame, what it asked, and a way to tell it the view
  */
-function emailStudio(answer, view = EMAIL_VIEW) {
+function emailStudio(answer, view = EMAIL_VIEW, texts) {
     const { window } = new JSDOM(`<!doctype html><body>${view}</body>`, {
         runScripts: 'outside-only',
         url: 'https://members.s7.exacttarget.com/C12/Default.aspx#Subscribers',
     });
+    addTexts(window, texts);
     const asked = [];
     window.chrome = {
         runtime: {
@@ -533,4 +579,69 @@ test('the manifest runs the scripts in Contact Builder and Email Studio, without
     ]);
     assert.deepEqual(manifest.permissions, ['storage', 'scripting']);
     assert.deepEqual(manifest.host_permissions, ['https://*.marketingcloudapps.com/*']);
+});
+
+test('in German, the retention is written in German', async () => {
+    const { retentionRows, retentionOf, SYNCHRONIZED_TITLE, SYNCHRONIZED_FACTS } = rules(
+        await germanTexts(),
+    );
+    const rows = retentionRows(retentionOf(INDIVIDUAL_RECORDS), 'de-DE');
+    assert.deepEqual(plain(rows.rows), [
+        ['Daten löschen', 'Einzelne Datensätze'],
+        ['Aufbewahrungszeitraum', '30 Tage'],
+    ]);
+    assert.match(rows.title, /^SFMC UX Tools: hat diesen Abschnitt hinzugefügt/);
+    assert.match(rows.title, /lässt sich nicht wiederherstellen/);
+    assert.deepEqual(plain(retentionRows({ kind: 'all', length: 1, unit: 6 }).rows), [
+        ['Daten löschen', 'Alle Datensätze'],
+        ['Aufbewahrungszeitraum', '1 Jahr'],
+    ]);
+    assert.deepEqual(plain(retentionRows({ kind: 'none' }).rows), [['Daten löschen', 'Keine']]);
+    const reset = retentionRows({ kind: 'whole', until: '2027-06-06', isReset: true }, 'de-DE');
+    assert.deepEqual(plain(reset.rows), [
+        ['Daten löschen', 'Alle Datensätze und Data Extensions'],
+        ['Nächste geplante Löschung', '06.06.2027'],
+        ['Zeitraum bei Import zurücksetzen', 'Ja'],
+    ]);
+    assert.match(reset.title, /Ein Import in diese Data Extension startet den Zeitraum neu\./);
+    assert.equal(SYNCHRONIZED_TITLE, 'Aus Salesforce synchronisiert (Marketing Cloud Connect)');
+    assert.equal(SYNCHRONIZED_FACTS.length, 3);
+    assert.match(SYNCHRONIZED_FACTS[2], /US Central Time/);
+});
+
+test('in German, Email Studio gets the retention section and the box in German', async () => {
+    const answers = {
+        [ID]: { retention: { kind: 'none' }, type: 911 },
+        [OTHER]: { retention: { kind: 'rows', length: 1, unit: 4 }, type: 310 },
+    };
+    const { document, tell } = emailStudio(
+        (message) => answers[message.id],
+        EMAIL_VIEW,
+        await germanTexts(),
+    );
+    await tell(`de-pages/de/${ID}`);
+    const box = document.querySelector(`.${MARK}-box`);
+    assert.equal(
+        box.querySelector('strong').textContent,
+        'Aus Salesforce synchronisiert (Marketing Cloud Connect)',
+    );
+    assert.match(box.querySelector('strong').title, /^SFMC UX Tools: was Marketing Cloud zu/);
+    assert.match(box.querySelector('li').textContent, /zählen ab ihrer ersten Synchronisierung/);
+    await tell(`de-pages/de/${OTHER}`);
+    const section = document.querySelector(`.${MARK}-section`);
+    assert.deepEqual(
+        [...section.querySelectorAll('.carb-box-head, .carb-box-text')].map(
+            (part) => part.textContent,
+        ),
+        [
+            'Datenaufbewahrung',
+            'Daten löschen',
+            'Einzelne Datensätze',
+            'Aufbewahrungszeitraum',
+            '1 Woche',
+        ],
+    );
+    const edit = section.querySelector(`.${MARK}-section-edit`);
+    assert.equal(edit.textContent, 'Bearbeiten');
+    assert.match(edit.title, /^SFMC UX Tools: hat diese Schaltfläche hinzugefügt/);
 });

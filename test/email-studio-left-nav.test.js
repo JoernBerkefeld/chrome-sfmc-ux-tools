@@ -12,6 +12,32 @@ const MENU =
 const LAYOUT = `<div><div id="expandLeftNav" class="toggle-bar" style="display: none;"></div></div>${MENU}`;
 const EXTENSION = 'chrome-extension://extension-id/';
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+// the texts, as the build ships them
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
+
+/**
+ * Reads the texts of the extension as a user gets them whose Marketing Cloud is German.
+ *
+ * @returns {Promise.<object>} what the script of the texts offers the scripts, with the German table
+ */
+async function germanTexts() {
+    const { window } = new JSDOM('', {
+        runScripts: 'outside-only',
+        url: 'https://mc.s7.marketingcloudapps.com/contactsmeta/admin.html',
+    });
+    window.chrome = {
+        runtime: { getURL: (path) => `chrome-extension://id/${path}` },
+        storage: { local: { get: async () => ({ sfmcUxToolsLanguage: { s7: 'de-DE' } }) } },
+    };
+    window.fetch = async (address) => {
+        assert.equal(address, 'chrome-extension://id/lang/de.json');
+        return { json: async () => german };
+    };
+    window.eval(textScript);
+    await window.sfmcUxToolsText.ready;
+    return window.sfmcUxToolsText;
+}
 const fail = () => Promise.reject(new Error('broken'));
 const isSet = (element, name) => Object.hasOwn(element.dataset, name);
 const inner = (document) => document.querySelector('#fraLeftNav').contentDocument;
@@ -26,6 +52,7 @@ const inner = (document) => document.querySelector('#fraLeftNav').contentDocumen
  * @param {(document: Document) => void} [options.prepare] changes the page before the script runs
  * @param {(document: Document) => void} [options.beforeLoad] changes the page after the script ran, before it has loaded
  * @param {boolean} [options.isLate] true runs the script only once the page has loaded
+ * @param {object} [options.texts] the texts from germanTexts(); English by default
  * @returns {Promise.<object>} the window, its document, the storage and helpers
  */
 async function page({
@@ -35,6 +62,7 @@ async function page({
     prepare,
     beforeLoad,
     isLate = false,
+    texts,
 } = {}) {
     const { window } = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
         runScripts: 'outside-only',
@@ -113,6 +141,9 @@ async function page({
         expands += 1;
     });
     prepare?.(window.document);
+    if (texts) {
+        window.sfmcUxToolsText = texts;
+    }
     window.eval(script);
     beforeLoad?.(window.document);
     if (!isLate) {
@@ -585,4 +616,19 @@ test('a resize of the window does not start a loop, and a menu narrowed by it te
     Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true });
     window.dispatchEvent(new window.Event('resize'));
     assert.equal(resizes(), 4);
+});
+
+test('in German, the handle and the two buttons are named in German', async () => {
+    const { handle, showButton, document } = await page({
+        texts: await germanTexts(),
+        prepare: (document) => {
+            inner(document).body.innerHTML =
+                '<img alt="Toggle Navigation" src="arrows-collapse.png">';
+        },
+    });
+    assert.equal(handle().getAttribute('aria-label'), 'Breite des Menüs');
+    assert.match(handle().title, /^SFMC UX Tools: Ziehen Sie, um die Breite des Menüs zu ändern/);
+    assert.equal(showButton().getAttribute('aria-label'), 'Menü einblenden');
+    assert.equal(showButton().title, 'SFMC UX Tools: Menü einblenden');
+    assert.equal(inner(document).querySelector('img').title, 'SFMC UX Tools: Menü ausblenden');
 });

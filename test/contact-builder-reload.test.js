@@ -8,6 +8,32 @@ const readScript = read('../src/contact-builder-read.js');
 const script = read('../src/contact-builder-reload.js');
 const pageScript = read('../src/contact-builder-reload-page.js');
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+// the texts, as the build ships them
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
+
+/**
+ * Reads the texts of the extension as a user gets them whose Marketing Cloud is German.
+ *
+ * @returns {Promise.<object>} what the script of the texts offers the scripts, with the German table
+ */
+async function germanTexts() {
+    const { window } = new JSDOM('', {
+        runScripts: 'outside-only',
+        url: 'https://mc.s7.marketingcloudapps.com/contactsmeta/admin.html',
+    });
+    window.chrome = {
+        runtime: { getURL: (path) => `chrome-extension://id/${path}` },
+        storage: { local: { get: async () => ({ sfmcUxToolsLanguage: { s7: 'de-DE' } }) } },
+    };
+    window.fetch = async (address) => {
+        assert.equal(address, 'chrome-extension://id/lang/de.json');
+        return { json: async () => german };
+    };
+    window.eval(textScript);
+    await window.sfmcUxToolsText.ready;
+    return window.sfmcUxToolsText;
+}
 const RENDER = 'sfmc-ux-tools:contact-builder:render';
 const API = '/contactsmeta/fuelapi/data/v1/customobjects/';
 const ONE = '0a1b2c3d-0000-4000-8000-00000000000a';
@@ -23,6 +49,7 @@ const view = (name, count) =>
  * @param {string} [options.html] the body
  * @param {string} [options.setting] the choice on the options page; none for the default
  * @param {Object.<string, unknown>} [options.answers] what the API answers, by id; a missing one fails
+ * @param {object} [options.texts] the texts from germanTexts(); English by default
  * @returns {Promise.<object>} the window, its document and helpers
  */
 async function page({
@@ -30,6 +57,7 @@ async function page({
     html = view('Alpha', 3),
     setting,
     answers = { [ONE]: { name: 'Alpha', rowCount: 6 } },
+    texts,
 } = {}) {
     const { window } = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
         runScripts: 'outside-only',
@@ -89,6 +117,9 @@ async function page({
     window.document.addEventListener(RENDER, () => {
         renders.push(window.location.hash);
     });
+    if (texts) {
+        window.sfmcUxToolsText = texts;
+    }
     window.eval(readScript);
     window.eval(script);
     await tick();
@@ -327,4 +358,13 @@ test('the manifest runs both scripts in Contact Builder, without a new permissio
         radios.map((radio) => radio.value),
         ['on', 'off'],
     );
+});
+
+test('in German, the Reload button is named in German', async () => {
+    const { button } = await page({ setting: 'off', texts: await germanTexts() });
+    assert.match(
+        button().title,
+        /^SFMC UX Tools: liest die Datensätze und die Anzahl der Datensätze dieser Data Extension erneut/,
+    );
+    assert.equal(button().getAttribute('aria-label'), 'Datensätze und Anzahl neu laden');
 });

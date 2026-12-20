@@ -27,7 +27,12 @@
         return;
     }
 
-    const MADE_BY = 'SFMC UX Tools';
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
     const MARK = 'data-sfmc-ux-tools-deep-link';
     // what is asked of and told to the Marketing Cloud page, passed on by background.js
     const WANTED_MESSAGE = 'sfmc-ux-tools:deep-link:wanted';
@@ -160,9 +165,9 @@
      * Shows that a link could not be followed, until the user closes it.
      *
      * @param {string} id id of the asset
-     * @param {string} reason why it was not opened
+     * @param {'missing'|'search'|'open'|'unlisted'} why why it was not opened: not in this business unit, no search box, another asset still open, or not listed by the search
      */
-    function notice(id, reason) {
+    function notice(id, why) {
         document.querySelector(`[${CSS.escape(MARK)}="notice"]`)?.remove();
         const box = document.createElement('div');
         box.setAttribute(MARK, 'notice');
@@ -172,12 +177,15 @@
             'display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:4px;' +
             'background:#16325c;color:#fff;font:13px/1.4 sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.4)';
         const text = document.createElement('span');
-        text.textContent = `${MADE_BY}: could not open asset ${id} from the link (${reason}).`;
+        text.textContent = t(
+            "SFMC UX Tools: could not open asset {id} from the link ({why, select, missing {not found in this business unit} search {the search box is gone} open {another asset is still open} other {Content Builder's search did not list it}}).",
+            { id, why },
+        );
         const close = document.createElement('button');
         close.type = 'button';
         close.textContent = '×';
-        close.title = 'Close';
-        close.setAttribute('aria-label', 'Close');
+        close.title = t('Close');
+        close.setAttribute('aria-label', t('Close'));
         close.style.cssText =
             'border:0;background:none;color:inherit;font:inherit;font-size:16px;cursor:pointer;padding:0';
         close.addEventListener('click', () => box.remove());
@@ -317,18 +325,20 @@
         const request = requests;
         reading = id;
         const name = await readName(id);
+        // a notice is written in the language of the user
+        await ready;
         if (request !== requests) {
             // meanwhile another asset was asked for, or the page asked to close
             return;
         }
         reading = undefined;
         if (name === undefined) {
-            notice(id, 'not found in this business unit');
+            notice(id, 'missing');
             return;
         }
         const box = document.querySelector(SEARCH);
         if (!box) {
-            notice(id, 'the search box is gone');
+            notice(id, 'search');
             return;
         }
         search(box, name);
@@ -340,12 +350,12 @@
             if (now !== null && now !== id) {
                 // the asset that was asked to close never did, so the row was never clicked,
                 // listed or not
-                notice(id, 'another asset is still open');
+                notice(id, 'open');
                 return;
             }
             // seen live: the asset exists here, but Content Builder does not list its kind
             // (a web page of CloudPages), or the search did not bring it up
-            notice(id, "Content Builder's search did not list it");
+            notice(id, 'unlisted');
         }, ROW_WAIT);
         open();
     }

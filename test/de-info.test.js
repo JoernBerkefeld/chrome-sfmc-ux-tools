@@ -11,7 +11,11 @@ const script = read('../src/de-info.js');
 const shellScript = read('../src/email-studio-de-switcher-shell.js');
 const backgroundScript = read('../src/background.js');
 // the texts, as the build ships them: the first script of the manifest entries
-const textScript = read('../dist/extension/text.js');
+// the texts as in a frame of the Marketing Cloud page, which writes the language: jsdom lets nobody
+// replace window.top, so the script gets it under its own name
+const textScript = `((top) => {
+${read('../dist/extension/text.js')}
+})({});`;
 const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const plain = (value) => structuredClone(value);

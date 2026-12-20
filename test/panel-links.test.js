@@ -77,7 +77,7 @@ const reply = (body, status = 200) => ({
  * @returns {object} the page and helpers
  */
 function page(address, { current = MID, loaded, storage = {}, remembered, isDown = false } = {}) {
-    const { window } = new JSDOM('<!doctype html><body></body>', {
+    const { window } = new JSDOM('<!doctype html><html lang="en-US"><body></body>', {
         runScripts: 'outside-only',
         url: `${ORIGIN}/cloud/${address}`,
     });

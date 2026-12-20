@@ -453,7 +453,7 @@ test('the loader gives nothing when the list cannot be read', async () => {
  * @param {object} [account] what the account holds
  * @param {string} [now] the moment it is, in UTC: before every run of the account
  * @param {(window: object) => void} [before] what is done to the page before the calendar's scripts run
- * @param {string} [language] the language of the Marketing Cloud user, see withTexts()
+ * @param {string} [language] the language of the Marketing Cloud user, as its page writes it; English by default
  * @returns {Promise.<object>} the page, what was asked, what was sent to Automation Studio, and helpers
  */
 async function shell(
@@ -463,7 +463,7 @@ async function shell(
     language = undefined,
 ) {
     const { window } = new JSDOM(
-        `<!doctype html><body><iframe src="${APP}/AutomationStudioFuel3/"></iframe></body>`,
+        `<!doctype html><html lang="${language ?? 'en-US'}"><body><iframe src="${APP}/AutomationStudioFuel3/"></iframe></body>`,
         { runScripts: 'outside-only', url: `${SHELL}/cloud/` },
     );
     window.eval(`
@@ -819,6 +819,9 @@ async function studio(parent) {
         sent.push({ ...data, origin });
     };
     window.fetch = async () => ({ ok: false, json: async () => ({}) });
+    // jsdom lets nobody replace window.top, so the texts take this page for the Marketing Cloud
+    // page, which writes the language of the user
+    window.document.documentElement.lang = 'en-US';
     withTexts(window);
     window.eval(zonesScript);
     window.eval(ruleScript);

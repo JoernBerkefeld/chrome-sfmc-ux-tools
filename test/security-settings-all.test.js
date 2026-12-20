@@ -93,7 +93,7 @@ afterEach(() => {
  * page writes it
  * @returns {object} the tab and helpers
  */
-function browser({ isAnswering = true, isAddingInit = true, language = '' } = {}) {
+function browser({ isAnswering = true, isAddingInit = true, language = 'en-US' } = {}) {
     const state = {
         current: CHILD.mid,
         storage: {},

@@ -229,7 +229,7 @@ function addTexts(window, texts) {
  */
 function shell(hash, has = {}) {
     const account = { units: UNITS, current: MID, ...has };
-    const { window } = new JSDOM('<!doctype html><body></body>', {
+    const { window } = new JSDOM('<!doctype html><html lang="en-US"><body></body>', {
         runScripts: 'outside-only',
         url: `${ORIGIN}${account.path ?? '/cloud/'}${account.search ?? '?x=1'}${hash}`,
     });
@@ -525,10 +525,13 @@ function shell(hash, has = {}) {
  * @returns {object} the document, what was sent, asked, searched and clicked, and a way to let time pass
  */
 function frame({ html = '', wanted = null, assets = {}, depth = 'frame', texts } = {}) {
-    const { window: top } = new JSDOM('<!doctype html><body><iframe></iframe></body>', {
-        runScripts: 'outside-only',
-        url: SHELL,
-    });
+    const { window: top } = new JSDOM(
+        '<!doctype html><html lang="en-US"><body><iframe></iframe></body>',
+        {
+            runScripts: 'outside-only',
+            url: SHELL,
+        },
+    );
     let view = depth === 'top' ? top : top.document.querySelector('iframe').contentWindow;
     if (depth === 'nested') {
         view.document.body.append(view.document.createElement('iframe'));

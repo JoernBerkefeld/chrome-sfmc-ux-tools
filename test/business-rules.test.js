@@ -78,7 +78,7 @@ const RULES = [
  */
 async function page(
     answer,
-    { withAuditTrail = false, language = '', withDescriptions = false } = {},
+    { withAuditTrail = false, language = 'en-US', withDescriptions = false } = {},
 ) {
     const { window } = new JSDOM(
         `<!doctype html><html lang="${language}"><body>${MENU}</body></html>`,

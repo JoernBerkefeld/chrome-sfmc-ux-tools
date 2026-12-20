@@ -75,31 +75,28 @@ import { format, formatToParts, languageOf } from './text-reader.js';
     }
 
     /**
-     * Waits until Marketing Cloud has written the user's language on its page. The script runs
-     * before that, and what was stored is the language of the last visit, which is outdated right
-     * after the user changed it. A page whose markup was read without one gives nothing; `settle` stops
-     * waiting after CAP.
+     * Waits until Marketing Cloud has written the user's language on its page. It does so with
+     * its scripts, seconds after the page has loaded, and before it draws its menus, which is
+     * where the extension adds its own. What was stored is the language of the last visit, which
+     * is outdated right after the user changed it, so it is no stand-in.
      *
-     * @returns {Promise.<string>} the language, for example "de-DE"; empty when the page has none
+     * @returns {Promise.<string>} the language, for example "de-DE"
      */
     function pageLanguage() {
         const root = document.documentElement;
-        if (root.lang || document.readyState !== 'loading') {
+        if (root.lang) {
             return Promise.resolve(root.lang);
         }
         return new Promise((resolve) => {
-            const done = () => {
-                watch.disconnect();
-                document.removeEventListener('DOMContentLoaded', done);
-                resolve(root.lang);
-            };
             const watch = new MutationObserver(() => {
-                if (root.lang) {
-                    done();
+                if (!root.lang) {
+                    return;
                 }
+
+                watch.disconnect();
+                resolve(root.lang);
             });
             watch.observe(root, { attributes: true, attributeFilter: ['lang'] });
-            document.addEventListener('DOMContentLoaded', done);
         });
     }
 
@@ -161,19 +158,23 @@ import { format, formatToParts, languageOf } from './text-reader.js';
     }
 
     /**
-     * Finds out the language and its table. It never throws and never takes longer than CAP.
+     * Finds out the language and its table. It never throws, and only the Marketing Cloud page
+     * itself waits longer than CAP.
      *
      * @returns {Promise.<string>} the language the texts are written in from then on
      */
     async function settle() {
         let found;
         try {
-            found = await Promise.race([
-                load(),
-                new Promise((resolve) => {
-                    setTimeout(resolve, CAP);
-                }),
-            ]);
+            // the Marketing Cloud page waits for its own language, see pageLanguage
+            found = await (isShell
+                ? load()
+                : Promise.race([
+                      load(),
+                      new Promise((resolve) => {
+                          setTimeout(resolve, CAP);
+                      }),
+                  ]));
         } catch {
             // the extension was updated under this page, or its table cannot be read: English
         }

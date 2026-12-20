@@ -70,7 +70,7 @@ function view(kind) {
  * @returns {object} the page, what it told, where it switched to, and the views
  */
 function load({ storage = {}, other } = {}) {
-    const { window } = new JSDOM('<!doctype html><body></body>', {
+    const { window } = new JSDOM('<!doctype html><html lang="en-US"><body></body>', {
         runScripts: 'outside-only',
         url: `${ORIGIN}/cloud/`,
     });

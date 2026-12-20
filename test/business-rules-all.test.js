@@ -129,7 +129,7 @@ function browser({
     hold,
     securityError,
     brokenRules = new Set(),
-    language = '',
+    language = 'en-US',
 } = {}) {
     const units = [...UNITS, ...more];
     const state = {

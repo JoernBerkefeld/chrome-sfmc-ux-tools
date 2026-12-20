@@ -6,7 +6,11 @@ import { JSDOM } from 'jsdom';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const script = read('../src/mobile-delete.js');
 // the texts, as the build ships them: the first script of the manifest entry
-const textScript = read('../dist/extension/text.js');
+// the texts as in a frame of the Marketing Cloud page, which writes the language: jsdom lets nobody
+// replace window.top, so the script gets it under its own name
+const textScript = `((top) => {
+${read('../dist/extension/text.js')}
+})({});`;
 const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const DETAILS_BUTTON = '[data-sfmc-ux-tools-mobile-delete="details"]';

@@ -9,6 +9,9 @@ const script = read('../src/key-rule.js') + read('../src/transactional-messages.
 // the texts, as the build ships them: the first script of the manifest entry
 const textScript = read('../dist/extension/text.js');
 const german = JSON.parse(read('../dist/extension/lang/de.json'));
+// what the texts keep and tell of the language the Marketing Cloud page writes
+const LANGUAGE_KEPT = 'sfmcUxToolsLanguage';
+const LANGUAGE_SEEN = 'sfmc-ux-tools:text:language-seen';
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 // what makes the code editor of a message, as the build ships it; "npm test" builds first
 const EDITOR_FILES = [
@@ -67,7 +70,7 @@ function page(
         answer = () => ({ body: { definitions: [], count: 0 } }),
         stored = {},
         kept = {},
-        language = '',
+        language = 'en-US',
     } = {},
 ) {
     const { window } = new JSDOM(`<!doctype html><html lang="${language}"><body>${html}</body>`, {
@@ -112,6 +115,10 @@ function page(
                 },
             },
             sendMessage: async (message) => {
+                // the texts tell the background worker the language the page writes: none of the panel's
+                if (message.type === LANGUAGE_SEEN) {
+                    return;
+                }
                 // a copy, because an object of the page is not one of the test
                 sent.push(structuredClone(message));
             },
@@ -131,7 +138,11 @@ function page(
                 area: kept,
                 get: async (defaults) => structuredClone({ ...defaults, ...kept }),
                 set: async (values) => {
-                    Object.assign(kept, structuredClone(values));
+                    // the texts keep the language the page writes, which is none of the panel's
+                    const own = Object.fromEntries(
+                        Object.entries(values).filter(([key]) => !key.startsWith(LANGUAGE_KEPT)),
+                    );
+                    Object.assign(kept, structuredClone(own));
                 },
             },
         },

@@ -64,7 +64,7 @@ const SIGN_IN = {
  * @param {string} [language] the language of the Marketing Cloud user, as its page writes it
  * @returns {Promise.<object>} the page, what was asked, what was stored, and helpers
  */
-async function page(answer, kept = {}, language = '') {
+async function page(answer, kept = {}, language = 'en-US') {
     const { window } = new JSDOM(
         `<!doctype html><html lang="${language}"><body>${MENU}</body></html>`,
         {

@@ -636,14 +636,14 @@ test('the settings reach the page, and the manifest runs both scripts on Journey
         ]),
         [
             [
-                ['journey-settings.js'],
+                ['text.js', 'journey-settings.js'],
                 undefined,
                 ['https://jbinteractions.*'],
                 'document_start',
                 true,
             ],
             [
-                ['key-rule.js', 'journey-builder.js'],
+                ['text-page.js', 'key-rule.js', 'journey-builder.js'],
                 'MAIN',
                 ['https://jbinteractions.*'],
                 'document_start',

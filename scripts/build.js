@@ -6,6 +6,8 @@
  *   prettier-plugin-sfmc, and editor-typescript.js by a minified bundle of that file, TypeScript,
  *   the SSJS service of sfmc-language-lsp and the declarations of the SSJS globals of ssjs-data,
  *   editor-codemirror.js and editor-codemirror.css by bundles of those files and CodeMirror 5,
+ *   text.js and text-page.js by bundles of those files and text-reader.js, the raw translations
+ *   in src/lang by one merged table per language (lang/<tag>.json),
  *   and to which key-rule-page.js is added, a copy of key-rule.js;
  * - dist/chrome-sfmc-ux-tools-v<version>.zip is the same folder packed for the Chrome Web Store.
  * manifest.json ends up at the root of the archive; entry paths always use forward slashes.
@@ -17,18 +19,30 @@ import process from 'node:process';
 import { build } from 'esbuild';
 import { zipSync } from 'fflate';
 import { findDynamicCode } from './find-dynamic-code.js';
+import { mergeLanguages, readLanguages } from './languages.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const sourceDirectory = path.join(root, 'src');
 const outputDirectory = path.join(root, 'dist');
 const extensionDirectory = path.join(outputDirectory, 'extension');
-// scripts that are bundled with a package: what they are for, and the package they are built around
+// the translations of the extension's texts: one table per language, merged from its areas
+const LANGUAGE_DIRECTORY = 'lang/';
+const tables = mergeLanguages(readLanguages(path.join(sourceDirectory, LANGUAGE_DIRECTORY)));
+// what the two scripts of the texts need to know: the languages that have a table
+const textDefine = { __SFMC_UX_TOOLS_LANGUAGES__: JSON.stringify(Object.keys(tables)) };
+// scripts that are bundled: what they are for, and the package they are built around, if any
 const BUNDLES = {
     'editor-language.js': {
         title: 'language features of the code editor',
         library: 'sfmc-language-lsp',
     },
     'editor-format.js': { title: 'formatting in the code editor', library: 'prettier-plugin-sfmc' },
+    // the reader of the texts is one source for both worlds of a page
+    'text.js': { title: 'texts in the language of the user', define: textDefine },
+    'text-page.js': {
+        title: 'texts in the language of the user, for the scripts of the page',
+        define: textDefine,
+    },
     // the one editor the extension brings itself; everywhere else it works on the page's own
     'editor-codemirror.js': {
         title: 'code editor of the panel Transactional Messages',
@@ -58,8 +72,8 @@ const BUNDLES = {
 // listed for both worlds of a page, Chrome runs it in the extension's world only. The key rule is
 // needed in both there, so the page's world gets it under a name of its own
 const COPIES = { 'key-rule-page.js': 'key-rule.js' };
-// sources that only exist inside the bundle
-const BUNDLED_DIRECTORY = 'editor-language/';
+// sources that only exist inside a bundle or a merged table
+const BUNDLED = ['editor-language/', LANGUAGE_DIRECTORY, 'text-reader.js'];
 
 /**
  * Collects all files below a directory.
@@ -107,9 +121,9 @@ const browserPrettier = {
 async function bundle(file) {
     const { title, library, isMinified = false, define = {} } = BUNDLES[file];
     // the packages do not export their package.json, so it is read by path
-    const { version } = JSON.parse(
-        readFileSync(path.join(root, 'node_modules', library, 'package.json'), 'utf8'),
-    );
+    const includes = library
+        ? `; includes ${library} ${JSON.parse(readFileSync(path.join(root, 'node_modules', library, 'package.json'), 'utf8')).version}`
+        : '';
     const result = await build({
         entryPoints: [path.join(sourceDirectory, file)],
         plugins: [browserPrettier],
@@ -123,7 +137,7 @@ async function bundle(file) {
         logLevel: 'warning',
         banner: {
             [path.extname(file).slice(1)]:
-                `/* SFMC UX Tools - ${title}. Built from src/${file}; includes ${library} ${version}. */`,
+                `/* SFMC UX Tools - ${title}. Built from src/${file}${includes}. */`,
         },
     });
     const [{ contents, text }] = result.outputFiles;
@@ -137,12 +151,15 @@ async function bundle(file) {
 
 const { version } = JSON.parse(readFileSync(path.join(sourceDirectory, 'manifest.json'), 'utf8'));
 const files = Object.fromEntries(
-    Object.entries(collect(sourceDirectory)).filter(
-        ([archivePath]) => !archivePath.startsWith(BUNDLED_DIRECTORY),
+    Object.entries(collect(sourceDirectory)).filter(([archivePath]) =>
+        BUNDLED.every((bundled) => !archivePath.startsWith(bundled)),
     ),
 );
 for (const file of Object.keys(BUNDLES)) {
     files[file] = await bundle(file);
+}
+for (const [tag, table] of Object.entries(tables)) {
+    files[`${LANGUAGE_DIRECTORY}${tag}.json`] = new TextEncoder().encode(JSON.stringify(table));
 }
 for (const [copy, original] of Object.entries(COPIES)) {
     files[copy] = files[original];

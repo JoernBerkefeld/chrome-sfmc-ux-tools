@@ -612,6 +612,7 @@ test('the manifest runs the editor scripts in the page world, language data firs
     assert.equal(entry.all_frames, true);
     // the language features come last and in files of their own, so that they can never break the colouring
     assert.deepEqual(entry.js, [
+        'text-page.js',
         'language-data.js',
         'editor-highlight.js',
         'editor-language.js',

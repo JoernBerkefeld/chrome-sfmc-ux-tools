@@ -591,7 +591,7 @@ test('the manifest runs the frame’s script in Email Studio and the other one o
     assert.deepEqual(entry('email-studio-de-switcher.js'), [
         {
             matches: ['https://*.exacttarget.com/C12/Default.aspx*'],
-            js: ['email-studio-de-switcher.js'],
+            js: ['text.js', 'email-studio-de-switcher.js'],
             css: ['email-studio-de-switcher.css'],
             all_frames: true,
             run_at: 'document_start',
@@ -601,7 +601,7 @@ test('the manifest runs the frame’s script in Email Studio and the other one o
         {
             matches: ['https://*.exacttarget.com/cloud/*'],
             include_globs: ['https://mc.*'],
-            js: ['de-info-rule.js', 'email-studio-de-switcher-shell.js'],
+            js: ['text.js', 'de-info-rule.js', 'email-studio-de-switcher-shell.js'],
             run_at: 'document_idle',
         },
     ]);

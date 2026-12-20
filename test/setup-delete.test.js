@@ -7,6 +7,9 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const pagesScript = read('../src/manage-users-rule.js');
 const ruleScript = read('../src/setup-delete-rule.js');
 const script = read('../src/setup-delete.js');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const manifest = JSON.parse(read('../src/manifest.json'));
 
 const ADMINISTRATION = 'https://members.s7.exacttarget.com/Content/Administration/';
@@ -96,11 +99,22 @@ const refusal = (id) =>
  *
  * @param {string} url its address
  * @param {string} html the page
+ * @param {string} [language] the language of the Marketing Cloud user, as its page stored it; none for a page that stored nothing
  * @returns {Promise.<{window: Window, document: Document, ask: (count: number, isQuestion?: boolean) => Promise.<HTMLElement>}>} the page, and a way to show Marketing Cloud's question
  */
-async function open(url, html) {
+async function open(url, html, language) {
     const { window } = new JSDOM(html, { url, runScripts: 'outside-only' });
     window.chrome = { runtime: { getURL: (path) => `chrome-extension://id/${path}` } };
+    if (language) {
+        window.chrome.storage = {
+            local: { get: () => Promise.resolve({ sfmcUxToolsLanguage: { s7: language } }) },
+        };
+        window.fetch = (address) => {
+            assert.equal(address, 'chrome-extension://id/lang/de.json');
+            return Promise.resolve({ json: () => Promise.resolve(german) });
+        };
+    }
+    window.eval(textScript);
     window.eval(pagesScript);
     window.eval(ruleScript);
     window.eval(script);
@@ -130,7 +144,12 @@ test('setup delete: the manifest loads the rules before the script, on both list
     const entries = manifest.content_scripts.filter((item) => item.js.includes('setup-delete.js'));
     assert.equal(entries.length, 1);
     const [entry] = entries;
-    assert.deepEqual(entry.js, ['manage-users-rule.js', 'setup-delete-rule.js', 'setup-delete.js']);
+    assert.deepEqual(entry.js, [
+        'text.js',
+        'manage-users-rule.js',
+        'setup-delete-rule.js',
+        'setup-delete.js',
+    ]);
     assert.deepEqual(entry.css, ['setup-delete.css']);
     assert.equal(entry.all_frames, true);
     assert.deepEqual(
@@ -474,4 +493,165 @@ test('setup delete: nothing is added on another page', async () => {
     );
     assert.equal((await ask(1)).querySelector(`${PREFIX}box`), null);
     assert.equal(document.querySelector('[data-sfmc-ux-tools-setup-delete]'), null);
+});
+
+test('setup delete: in German, the question about roles is drawn in German', async () => {
+    const { ask } = await open(
+        ROLES,
+        grid(ROLE_HEADINGS, [
+            roleRow(ROLE, 'Role North', '5', '2', true),
+            roleRow(OTHER_ROLE, 'Role South', '1', '0', true),
+            roleRow('a1b2c3d4-0000-4000-8000-000000000003', 'Role West', '0', '1', true),
+        ]),
+        'de-DE',
+    );
+    const box = await ask(3);
+    assert.deepEqual(
+        [...box.querySelectorAll(`${PREFIX}item`)].map((item) => textOf(item)),
+        [
+            'Role North 5 Benutzer und 2 Business Units haben sie noch. Zuweisungen verwalten',
+            'Role South 1 Benutzer hat sie noch. Zuweisungen verwalten',
+            'Role West 1 Business Unit hat sie noch. Zuweisungen verwalten',
+        ],
+    );
+    assert.equal(textOf(box.querySelector(`${PREFIX}title`)), 'Von Ihnen ausgewählte Rollen:');
+    assert.match(textOf(box.querySelector(`${PREFIX}why`)), /^Marketing Cloud löscht eine Rolle/);
+    // the name of the extension is not translated
+    const icon = box.querySelector(`${PREFIX}icon`);
+    assert.match(icon.title, /^SFMC UX Tools: hat diese Liste Ihrer Auswahl hinzugefügt/);
+    assert.equal(icon.alt, 'SFMC UX Tools');
+    const confirm = confirmOf(box);
+    assert.equal(confirm.textContent, 'Löschen');
+    assert.match(confirm.title, /^SFMC UX Tools: hat diese Schaltfläche von „OK“ umbenannt/);
+    // nothing of the extension is left in English
+    assert.doesNotMatch(
+        textOf(box.querySelector(`${PREFIX}box`)),
+        /\b(?:users?|still|ticked|Manage|deletes?)\b/i,
+    );
+});
+
+test('setup delete: in German, the question about business units and the unticked ones', async () => {
+    const { ask, document, window } = await open(
+        UNITS,
+        grid(UNIT_HEADINGS, [
+            unitRow(UNIT, 'Unit North', '8', true),
+            unitRow(OTHER_UNIT, 'Unit South', '0', true),
+        ]),
+        'de-DE',
+    );
+    const box = await ask(2);
+    assert.deepEqual(
+        [...box.querySelectorAll(`${PREFIX}item`)].map((item) => textOf(item)),
+        ['Unit South', 'Unit North 8 Benutzer sind noch darin. Benutzer verwalten'],
+    );
+    assert.equal(textOf(box.querySelector(`${PREFIX}title`)), 'Wird gelöscht (1):');
+    assert.equal(
+        textOf(box.querySelector(`${PREFIX}skipped`)),
+        'Wird nicht gelöscht, weil noch Benutzer darin sind (1):',
+    );
+    assert.match(
+        textOf(box.querySelector(`${PREFIX}why`)),
+        /^Marketing Cloud löscht keine Business Unit, solange sie Benutzer hat\. Entfernen Sie diese zuerst/,
+    );
+    box.remove();
+    await tick();
+
+    // Delete of the toolbar unticks the one with users: the note says who did it
+    document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="toolbar1"><table><tr><td><img src="/images/toolbar/delete.png"></td><td><nobr>Löschen</nobr></td></tr></table></div>',
+    );
+    document
+        .querySelector(':scope #toolbar1 nobr')
+        .dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    assert.match(
+        textOf((await ask(1)).querySelector(`${PREFIX}why`)),
+        /^SFMC UX Tools hat die Auswahl dieser Business Unit aufgehoben: Marketing Cloud löscht keine/,
+    );
+
+    // each ticked one has users
+    const full = await open(
+        UNITS,
+        grid(UNIT_HEADINGS, [unitRow(UNIT, 'Unit North', '1', true)]),
+        'de-DE',
+    );
+    const blocked = await full.ask(1);
+    assert.equal(
+        textOf(blocked.querySelector(`${PREFIX}item`)),
+        'Unit North 1 Benutzer ist noch darin. Benutzer verwalten',
+    );
+    assert.match(textOf(blocked.querySelector(`${PREFIX}why`)), /^Es kann nichts gelöscht werden:/);
+    assert.equal(confirmOf(blocked).hidden, true);
+});
+
+test('setup delete: in German, the link stands where the German sentence has it', async () => {
+    const { document } = await open(
+        UNITS,
+        grid(UNIT_HEADINGS, [unitRow(UNIT, 'Unit North', '8')], refusal(UNIT)),
+        'de-DE',
+    );
+    const hint = document.querySelector(`${PREFIX}hint`);
+    assert.equal(
+        textOf(hint),
+        'Unit North hat 8 Benutzer. Entfernen Sie diese Benutzer über Benutzer verwalten und löschen Sie die Business Unit dann erneut.',
+    );
+    // one link, a part of the sentence, with text after it
+    const link = hint.querySelector(`${PREFIX}link`);
+    assert.equal(link.textContent, 'Benutzer verwalten');
+    assert.equal(
+        link.getAttribute('href'),
+        `/Content/Administration/BusinessUnits/BusinessUnitUsers.aspx?id=${UNIT}`,
+    );
+    assert.equal(link.previousSibling.textContent.endsWith(' über '), true);
+    assert.equal(link.nextSibling.textContent, ' und löschen Sie die Business Unit dann erneut.');
+    assert.match(
+        hint.querySelector(`${PREFIX}icon`).title,
+        /^SFMC UX Tools: hat diesen Hinweis und den Link hinzugefügt\.$/,
+    );
+
+    // one user, in the singular
+    const one = await open(
+        UNITS,
+        grid(UNIT_HEADINGS, [unitRow(UNIT, 'Unit North', '1')], refusal(UNIT)),
+        'de-DE',
+    );
+    assert.match(
+        textOf(one.document.querySelector(`${PREFIX}hint`)),
+        /^Unit North hat 1 Benutzer\. Entfernen Sie diesen Benutzer über Benutzer verwalten und/,
+    );
+});
+
+test('setup delete: a language without a table keeps the English texts', async () => {
+    const { ask } = await open(
+        ROLES,
+        grid(ROLE_HEADINGS, [roleRow(ROLE, 'Role North', '1', '0', true)]),
+        'en-GB',
+    );
+    assert.equal(
+        textOf((await ask(1)).querySelector(`${PREFIX}item`)),
+        'Role North 1 user still has it. Manage Assignments',
+    );
+});
+
+test('setup delete: without the script of the texts the list is still drawn', async () => {
+    const { window } = new JSDOM(
+        grid(ROLE_HEADINGS, [roleRow(ROLE, 'Role North', '0', '0', true)]),
+        {
+            url: ROLES,
+            runScripts: 'outside-only',
+        },
+    );
+    window.chrome = { runtime: { getURL: (path) => `chrome-extension://id/${path}` } };
+    window.eval(pagesScript);
+    window.eval(ruleScript);
+    window.eval(script);
+    await tick();
+    window.document.body.insertAdjacentHTML(
+        'beforeend',
+        `<div><div id="mc-alert-text">1 ${QUESTION}</div><button id="mc-alert-cancel-btn">Cancel</button><button id="mc-alert-ok-btn">OK</button></div>`,
+    );
+    await tick();
+    await tick();
+    assert.equal(textOf(window.document.querySelector(`${PREFIX}title`)), 'Roles you ticked:');
+    assert.equal(window.document.querySelector('#mc-alert-ok-btn').textContent, 'Delete');
 });

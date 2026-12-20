@@ -1858,7 +1858,7 @@ test('the manifest runs the two scripts in Email Studio’s frame, without a new
     assert.deepEqual(entry('deep-link-email-studio.js'), [
         {
             matches: ['https://*.exacttarget.com/C12/Default.aspx*'],
-            js: ['deep-link-email-studio.js'],
+            js: ['text.js', 'deep-link-email-studio.js'],
             all_frames: true,
             run_at: 'document_start',
         },
@@ -1867,7 +1867,7 @@ test('the manifest runs the two scripts in Email Studio’s frame, without a new
     assert.deepEqual(entry('deep-link-email-studio-page.js'), [
         {
             matches: ['https://*.exacttarget.com/C12/Default.aspx*'],
-            js: ['deep-link-email-studio-page.js'],
+            js: ['text-page.js', 'deep-link-email-studio-page.js'],
             world: 'MAIN',
             all_frames: true,
             run_at: 'document_start',

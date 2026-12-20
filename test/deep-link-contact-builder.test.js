@@ -277,7 +277,7 @@ test('the manifest runs the script in Contact Builder’s frame, in the extensio
         [
             {
                 matches: ['https://*.marketingcloudapps.com/contactsmeta/*'],
-                js: ['deep-link-contact-builder.js'],
+                js: ['text.js', 'deep-link-contact-builder.js'],
                 all_frames: true,
                 run_at: 'document_idle',
             },

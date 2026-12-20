@@ -694,15 +694,15 @@ test('the manifest runs each script in one world, before the page starts', () =>
         along.map(({ js, world }) => [js, world]),
         // the second for Journey Builder, which only its host name tells apart
         [
-            [['dates-page.js'], 'MAIN'],
-            [['dates-page.js'], 'MAIN'],
+            [['text-page.js', 'dates-page.js'], 'MAIN'],
+            [['text-page.js', 'dates-page.js'], 'MAIN'],
         ],
     );
     assert.deepEqual(
         showing.map(({ js, world }) => [js, world]),
         [
-            [FILES, undefined],
-            [FILES, undefined],
+            [['text.js', ...FILES], undefined],
+            [['text.js', ...FILES], undefined],
         ],
     );
     for (const entry of entries) {

@@ -1,0 +1,22 @@
+{
+    "Manage Assignments": "Zuweisungen verwalten",
+    "Manage Users": "Benutzer verwalten",
+    "{users, plural, one {# user is} other {# users are}} still in it.": "{users, plural, one {# Benutzer ist} other {# Benutzer sind}} noch darin.",
+    "{users, plural, one {# user} other {# users}} and {units, plural, one {# business unit} other {# business units}} still have it.": "{users, plural, one {# Benutzer} other {# Benutzer}} und {units, plural, one {# Business Unit} other {# Business Units}} haben sie noch.",
+    "{users, plural, one {# user still has it.} other {# users still have it.}}": "{users, plural, one {# Benutzer hat sie noch.} other {# Benutzer haben sie noch.}}",
+    "{units, plural, one {# business unit still has it.} other {# business units still have it.}}": "{units, plural, one {# Business Unit hat sie noch.} other {# Business Units haben sie noch.}}",
+    "SFMC UX Tools: added this list of what you ticked, and what the list says about their users.": "SFMC UX Tools: hat diese Liste Ihrer Auswahl hinzugefügt, mit den Angaben der Liste zu den Benutzern.",
+    "(name not read)": "(Name nicht gelesen)",
+    "Roles you ticked:": "Von Ihnen ausgewählte Rollen:",
+    "Marketing Cloud deletes a role without asking again, even while someone still has it.": "Marketing Cloud löscht eine Rolle ohne weitere Nachfrage, auch wenn sie noch jemandem zugewiesen ist.",
+    "Will be deleted ({count}):": "Wird gelöscht ({count}):",
+    "Will not be deleted, because users are still in {count, plural, one {it} other {them}} ({count}):": "Wird nicht gelöscht, weil noch Benutzer darin sind ({count}):",
+    "Nothing can be deleted: Marketing Cloud does not delete a business unit while it has users. Remove them first.": "Es kann nichts gelöscht werden: Marketing Cloud löscht keine Business Unit, solange sie Benutzer hat. Entfernen Sie diese zuerst.",
+    "SFMC UX Tools unticked {count, plural, one {it} other {them}}: Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.": "SFMC UX Tools hat {count, plural, one {die Auswahl dieser Business Unit} other {die Auswahl dieser Business Units}} aufgehoben: Marketing Cloud löscht keine Business Unit, solange sie Benutzer hat. Entfernen Sie diese zuerst und löschen Sie die Business Unit dann.",
+    "Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.": "Marketing Cloud löscht keine Business Unit, solange sie Benutzer hat. Entfernen Sie diese zuerst und löschen Sie die Business Unit dann.",
+    "Delete": "Löschen",
+    "SFMC UX Tools: renamed this button from “{was}” and made it red. It deletes what you ticked.": "SFMC UX Tools: hat diese Schaltfläche von „{was}“ umbenannt und rot gefärbt. Sie löscht, was Sie ausgewählt haben.",
+    "SFMC UX Tools: added this hint and the link.": "SFMC UX Tools: hat diesen Hinweis und den Link hinzugefügt.",
+    "{name} has {users, plural, one {# user} other {# users}}. Remove {users, plural, one {that user} other {them}} with {link}, then delete it again.": "{name} hat {users, plural, one {# Benutzer} other {# Benutzer}}. Entfernen Sie {users, plural, one {diesen Benutzer} other {diese Benutzer}} über {link} und löschen Sie die Business Unit dann erneut.",
+    "It has {users, plural, one {# user} other {# users}}. Remove {users, plural, one {that user} other {them}} with {link}, then delete it again.": "Sie hat {users, plural, one {# Benutzer} other {# Benutzer}}. Entfernen Sie {users, plural, one {diesen Benutzer} other {diese Benutzer}} über {link} und löschen Sie die Business Unit dann erneut."
+}

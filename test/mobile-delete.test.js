@@ -1363,7 +1363,7 @@ test('the manifest runs the script in the frames of both apps, in the extensionâ
             'https://*.marketingcloudapps.com/mobile/*',
             'https://*.marketingcloudapps.com/mobilepush/*',
         ],
-        js: ['mobile-delete.js'],
+        js: ['text.js', 'mobile-delete.js'],
         css: ['mobile-delete.css'],
         all_frames: true,
         run_at: 'document_idle',

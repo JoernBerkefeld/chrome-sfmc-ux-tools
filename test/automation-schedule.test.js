@@ -696,6 +696,7 @@ test('the manifest runs the three scripts in Automation Studio, the rules first'
     const entry = manifest.content_scripts.find(({ js }) => js.includes('automation-schedule.js'));
     assert.deepEqual(entry.matches, ['https://*.marketingcloudapps.com/AutomationStudioFuel3/*']);
     assert.deepEqual(entry.js, [
+        'text.js',
         'automation-schedule-zones.js',
         'automation-schedule-rule.js',
         'automation-schedule.js',

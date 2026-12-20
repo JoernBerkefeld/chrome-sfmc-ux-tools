@@ -305,7 +305,7 @@ test('the manifest runs both scripts in Contact Builder, without a new permissio
     assert.deepEqual(entry('contact-builder-reload.js'), [
         {
             matches: ['https://*.marketingcloudapps.com/contactsmeta/*'],
-            js: ['contact-builder-read.js', 'contact-builder-reload.js'],
+            js: ['text.js', 'contact-builder-read.js', 'contact-builder-reload.js'],
             css: ['contact-builder-reload.css'],
             all_frames: true,
             run_at: 'document_idle',
@@ -314,7 +314,7 @@ test('the manifest runs both scripts in Contact Builder, without a new permissio
     assert.deepEqual(entry('contact-builder-reload-page.js'), [
         {
             matches: ['https://*.marketingcloudapps.com/contactsmeta/*'],
-            js: ['contact-builder-reload-page.js'],
+            js: ['text-page.js', 'contact-builder-reload-page.js'],
             world: 'MAIN',
             all_frames: true,
             run_at: 'document_idle',

@@ -1819,7 +1819,12 @@ test('the manifest runs the list scripts in Automation Studio, the rules first',
     assert.equal(others.length, 0);
     assert.deepEqual(entry, {
         matches: ['https://*.marketingcloudapps.com/AutomationStudioFuel3/*'],
-        js: ['automation-schedule-load.js', 'automation-list-rule.js', 'automation-list.js'],
+        js: [
+            'text.js',
+            'automation-schedule-load.js',
+            'automation-list-rule.js',
+            'automation-list.js',
+        ],
         css: ['automation-list.css'],
         all_frames: true,
         run_at: 'document_idle',

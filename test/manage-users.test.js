@@ -1110,7 +1110,7 @@ const entries = (file) => manifest.content_scripts.filter((item) => item.js.incl
 test('each script runs in one world, with its rules before it', () => {
     const [main, ...more] = entries('manage-users.js');
     assert.deepEqual(more, []);
-    assert.deepEqual(main.js, ['manage-users-rule.js', 'manage-users.js']);
+    assert.deepEqual(main.js, ['text.js', 'manage-users-rule.js', 'manage-users.js']);
     assert.equal(main.world, undefined);
     assert.equal(main.all_frames, true);
     const [page, ...others] = entries('manage-users-page.js');

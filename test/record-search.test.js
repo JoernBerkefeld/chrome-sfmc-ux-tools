@@ -561,7 +561,7 @@ test('nothing is added outside the Records tab of a data extension', async () =>
 test('the manifest runs the search in Contact Builder, in the page’s own world, from the start, with its stylesheet', () => {
     const manifest = JSON.parse(read('../src/manifest.json'));
     const entry = manifest.content_scripts.find((item) => item.js.includes('record-search.js'));
-    assert.deepEqual(entry.js, ['record-search-rule.js', 'record-search.js']);
+    assert.deepEqual(entry.js, ['text-page.js', 'record-search-rule.js', 'record-search.js']);
     assert.deepEqual(entry.css, ['record-search.css']);
     assert.deepEqual(entry.matches, ['https://*.marketingcloudapps.com/contactsmeta/*']);
     assert.equal(entry.world, 'MAIN');

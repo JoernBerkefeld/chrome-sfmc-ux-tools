@@ -4351,6 +4351,11 @@ test('the entry and the panel carry the icon of the extension, which names it', 
             resources: [...EDITOR_FILES, FORMAT_FILE],
             matches: ['https://*.exacttarget.com/*'],
         },
+        // the tables of the extension's texts, which each frame reads in the language of the user
+        {
+            resources: ['lang/*.json'],
+            matches: ['https://*.exacttarget.com/*', 'https://*.marketingcloudapps.com/*'],
+        },
     ]);
     // every box of the language features carries it in its corner, at its 16 pixels
     const css = read('../src/editor-highlight.css');
@@ -4938,6 +4943,7 @@ test('the manifest runs the script on the Marketing Cloud page only, in its top 
     // the rule that makes a key from a name comes first, for the form of a new message; the
     // theme of the code editor is the one chosen in the options, and so is "format on save"
     assert.deepEqual(entry.js, [
+        'text.js',
         'key-rule.js',
         'editor-theme.js',
         'editor-format-setting.js',

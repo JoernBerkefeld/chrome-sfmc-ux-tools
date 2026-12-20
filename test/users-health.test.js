@@ -216,7 +216,11 @@ test('the script runs in the page of the users list, after the rules', () => {
     assert.deepEqual(entry.matches, [
         'https://*.exacttarget.com/Content/Administration/Users/UserListing.aspx*',
     ]);
-    assert.deepEqual(entry.js, ['installed-packages-health-rule.js', 'users-health.js']);
+    assert.deepEqual(entry.js, [
+        'text-page.js',
+        'installed-packages-health-rule.js',
+        'users-health.js',
+    ]);
     assert.deepEqual(entry.css, ['installed-packages-health.css', 'users-health.css']);
     assert.equal(entry.world, 'MAIN');
 });

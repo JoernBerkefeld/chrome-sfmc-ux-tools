@@ -1,0 +1,11 @@
+{
+    "Save": "Speichern",
+    "Cancel": "Abbrechen",
+    "{count, plural, one {# row} other {# rows}} of {name}": "{anzahl, plural, one {# Zeile} other {# Zeilen}} von {name}",
+    "SFMC UX Tools: added this.": "SFMC-UX-Werkzeuge: hat dies hinzugefügt.",
+    "{count} left": "{count, plural, one {# übrig} other {# übrig}}",
+    "Open {link} now": "{link} jetzt öffnen",
+    "{kind, select, a {A} other {B}}": "{kind, plural, other {B}}",
+    "Delete {name}": "Löschen {name",
+    "Unused text": "Unbenutzter Text"
+}

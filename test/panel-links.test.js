@@ -9,7 +9,8 @@ const shellScript = read('deep-link-shell.js');
 // the scripts of the panels, in the order of the manifest
 const panelScripts = manifest.content_scripts
     .find(({ js }) => js.includes('audit-trail.js'))
-    .js.map((file) => read(file));
+    // the texts as the build ships them: their source is bundled with its reader
+    .js.map((file) => read(file === 'text.js' ? '../dist/extension/text.js' : file));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
     for (let turn = 0; turn < 15; turn++) {

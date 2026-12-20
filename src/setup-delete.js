@@ -23,6 +23,14 @@
         return;
     }
     const isRoles = here.page === 'roles';
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, parts, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        parts: (english) => [english],
+        ready: Promise.resolve(),
+    };
+    // the name of the extension is the same in every language
     const MADE_BY = 'SFMC UX Tools';
     const NAME = 'sfmc-ux-tools-setup-delete';
     // on everything this script adds
@@ -64,14 +72,14 @@
     /**
      * Creates the icon of the extension, with a mouse-over.
      *
-     * @param {string} says what the extension added there, in one sentence
+     * @param {string} says the name of the extension and what it added there, in one sentence
      * @returns {HTMLImageElement} the icon
      */
     function icon(says) {
         const image = make('img', 'icon');
         image.src = ICON;
         image.alt = MADE_BY;
-        image.title = `${MADE_BY}: ${says}`;
+        image.title = says;
         image.width = 16;
         image.height = 16;
         return image;
@@ -84,19 +92,10 @@
      * @returns {HTMLAnchorElement} the link
      */
     function link(id) {
-        const made = make('a', 'link', isRoles ? 'Manage Assignments' : 'Manage Users');
+        const made = make('a', 'link', t(isRoles ? 'Manage Assignments' : 'Manage Users'));
         made.href = pages.addressOf(isRoles ? 'role' : 'unit', { id });
         return made;
     }
-
-    /**
-     * Writes a number with its noun.
-     *
-     * @param {number} count the number
-     * @param {string} one the noun for one
-     * @returns {string} for example "1 user" or "3 users"
-     */
-    const some = (count, one) => `${count} ${one}${count === 1 ? '' : 's'}`;
 
     /**
      * Says who still has a ticked role, or who is still in a ticked business unit.
@@ -107,15 +106,25 @@
     function held({ users, units }) {
         if (!isRoles) {
             return users > 0
-                ? `${some(users, 'user')} ${users === 1 ? 'is' : 'are'} still in it.`
+                ? t('{users, plural, one {# user is} other {# users are}} still in it.', { users })
                 : undefined;
         }
-        const who = [
-            users > 0 ? some(users, 'user') : undefined,
-            units > 0 ? some(units, 'business unit') : undefined,
-        ].filter(Boolean);
-        return who.length > 0
-            ? `${who.join(' and ')} still ${(users || 0) + (units || 0) === 1 ? 'has' : 'have'} it.`
+        if (users > 0 && units > 0) {
+            return t(
+                '{users, plural, one {# user} other {# users}} and {units, plural, one {# business unit} other {# business units}} still have it.',
+                { users, units },
+            );
+        }
+        if (users > 0) {
+            return t('{users, plural, one {# user still has it.} other {# users still have it.}}', {
+                users,
+            });
+        }
+        return units > 0
+            ? t(
+                  '{units, plural, one {# business unit still has it.} other {# business units still have it.}}',
+                  { units },
+              )
             : undefined;
     }
 
@@ -147,14 +156,16 @@
             const title = make('p', part);
             title.append(
                 icon(
-                    'added this list of what you ticked, and what the list says about their users.',
+                    t(
+                        'SFMC UX Tools: added this list of what you ticked, and what the list says about their users.',
+                    ),
                 ),
                 ` ${heading}`,
             );
             const list = make('ul', 'list');
             for (const row of rows) {
                 const item = make('li', 'item');
-                item.append(make('strong', 'name', row.name || '(name not read)'));
+                item.append(make('strong', 'name', row.name || t('(name not read)')));
                 const says = held(row);
                 if (says) {
                     item.append(make('span', 'held', ` ${says}`));
@@ -174,23 +185,28 @@
         const going = ticked.filter((row) => !skipped.includes(row));
         const isBlocked = going.length === 0;
         if (isRoles) {
-            add('Roles you ticked:', ticked);
+            add(t('Roles you ticked:'), ticked);
             if (ticked.some((row) => held(row))) {
                 box.append(
                     make(
                         'p',
                         'why',
-                        'Marketing Cloud deletes a role without asking again, even while someone still has it.',
+                        t(
+                            'Marketing Cloud deletes a role without asking again, even while someone still has it.',
+                        ),
                     ),
                 );
             }
         } else {
             if (going.length > 0) {
-                add(`Will be deleted (${going.length}):`, going);
+                add(t('Will be deleted ({count}):', { count: going.length }), going);
             }
             if (skipped.length > 0) {
                 add(
-                    `Will not be deleted, because users are still in ${skipped.length === 1 ? 'it' : 'them'} (${skipped.length}):`,
+                    t(
+                        'Will not be deleted, because users are still in {count, plural, one {it} other {them}} ({count}):',
+                        { count: skipped.length },
+                    ),
                     skipped,
                     'skipped',
                 );
@@ -199,10 +215,17 @@
                         'p',
                         'why',
                         isBlocked
-                            ? 'Nothing can be deleted: Marketing Cloud does not delete a business unit while it has users. Remove them first.'
+                            ? t(
+                                  'Nothing can be deleted: Marketing Cloud does not delete a business unit while it has users. Remove them first.',
+                              )
                             : left.length > 0
-                              ? `${MADE_BY} unticked ${left.length === 1 ? 'it' : 'them'}: Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.`
-                              : 'Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.',
+                              ? t(
+                                    'SFMC UX Tools unticked {count, plural, one {it} other {them}}: Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.',
+                                    { count: left.length },
+                                )
+                              : t(
+                                    'Marketing Cloud does not delete a business unit while it has users. Remove them first, then delete it.',
+                                ),
                     ),
                 );
             }
@@ -217,8 +240,11 @@
         if (isBlocked) {
             confirm.hidden = true;
         } else {
-            confirm.textContent = 'Delete';
-            confirm.title = `${MADE_BY}: renamed this button from “${confirm.getAttribute(WAS)}” and made it red. It deletes what you ticked.`;
+            confirm.textContent = t('Delete');
+            confirm.title = t(
+                'SFMC UX Tools: renamed this button from “{was}” and made it red. It deletes what you ticked.',
+                { was: confirm.getAttribute(WAS) },
+            );
             confirm.classList.add(`${NAME}-confirm`);
         }
     }
@@ -262,12 +288,18 @@
             return;
         }
         const hint = make('span', 'hint');
+        const values = { name: refused.name, users: refused.users, link: link(refused.id) };
+        // one sentence with the link as a part of it, so that each language can order it its way
         hint.append(
             ' ',
-            icon('added this hint and the link.'),
-            ` ${refused.name || 'It'} has ${some(refused.users, 'user')}. Remove ${refused.users === 1 ? 'that user' : 'them'} with `,
-            link(refused.id),
-            ', then delete it again.',
+            icon(t('SFMC UX Tools: added this hint and the link.')),
+            ' ',
+            ...parts(
+                refused.name
+                    ? '{name} has {users, plural, one {# user} other {# users}}. Remove {users, plural, one {that user} other {them}} with {link}, then delete it again.'
+                    : 'It has {users, plural, one {# user} other {# users}}. Remove {users, plural, one {that user} other {them}} with {link}, then delete it again.',
+                values,
+            ),
         );
         note.append(hint);
     }
@@ -339,14 +371,22 @@
         left = [];
     }
 
+    /**
+     * Starts to add to the page, once the language of the user is known: nothing is drawn before.
+     */
+    async function start() {
+        await ready;
+        look();
+        new MutationObserver(look).observe(document.body, {
+            attributes: true,
+            attributeFilter: ['class', 'style'],
+            childList: true,
+            subtree: true,
+        });
+    }
+
     // before Marketing Cloud's own handlers: the first event of a press on the toolbar
     document.addEventListener('pointerdown', leaveOut, { capture: true });
     document.addEventListener('click', tickAgain, { capture: true });
-    look();
-    new MutationObserver(look).observe(document.body, {
-        attributes: true,
-        attributeFilter: ['class', 'style'],
-        childList: true,
-        subtree: true,
-    });
+    start();
 })();

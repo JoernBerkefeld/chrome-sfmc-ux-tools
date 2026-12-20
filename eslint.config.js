@@ -159,6 +159,7 @@ export default [
             'src/email-studio-de-switcher-shell.js',
             'src/de-info.js',
             'src/user-autofill.js',
+            'src/text.js',
             'src/background.js',
             'src/options.js',
         ],
@@ -211,6 +212,9 @@ export default [
             'src/editor-typescript.js',
             'src/editor-codemirror.js',
             'src/editor-language/**/*.js',
+            'src/text.js',
+            'src/text-page.js',
+            'src/text-reader.js',
         ],
 
         languageOptions: {

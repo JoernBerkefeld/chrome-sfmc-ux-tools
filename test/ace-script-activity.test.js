@@ -654,6 +654,7 @@ test('the manifest runs the editor scripts on Automation Studio as on Content Bu
     const [main, isolated] = automationStudio;
     assert.equal(main.world, 'MAIN');
     assert.deepEqual(main.js, [
+        'text-page.js',
         'language-data.js',
         'editor-highlight.js',
         'editor-language.js',

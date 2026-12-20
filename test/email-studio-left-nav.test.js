@@ -499,7 +499,7 @@ test('the manifest runs the script and its stylesheet in Email Studio’s frame,
     assert.deepEqual(entries, [
         {
             matches: ['https://*.exacttarget.com/C12/Default.aspx*'],
-            js: ['email-studio-left-nav.js'],
+            js: ['text.js', 'email-studio-left-nav.js'],
             css: ['email-studio-left-nav.css'],
             all_frames: true,
             run_at: 'document_idle',

@@ -184,7 +184,7 @@ test('the manifest runs the script in the pages of Content Builder, in their own
     const entry = manifest.content_scripts.find((item) => item.js.includes('content-builder.js'));
     // the key rule under a name of its own: a file listed for both worlds of a page runs in the
     // extension's world only, and that world has key-rule.js here; the build makes the copy
-    assert.deepEqual(entry.js, ['key-rule-page.js', 'content-builder.js']);
+    assert.deepEqual(entry.js, ['text-page.js', 'key-rule-page.js', 'content-builder.js']);
     assert.match(read('../scripts/build.js'), /'key-rule-page\.js': 'key-rule\.js'/);
     for (const item of manifest.content_scripts) {
         const others = manifest.content_scripts.filter(
@@ -209,6 +209,11 @@ test('the manifest runs the script in the pages of Content Builder, in their own
             item.js.includes('journey-settings.js') &&
             item.include_globs?.includes('https://content-builder.*'),
     );
-    assert.deepEqual(settings.js, ['key-rule.js', 'readable-keys.js', 'journey-settings.js']);
+    assert.deepEqual(settings.js, [
+        'text.js',
+        'key-rule.js',
+        'readable-keys.js',
+        'journey-settings.js',
+    ]);
     assert.equal(settings.world, undefined);
 });

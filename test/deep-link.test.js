@@ -1741,7 +1741,7 @@ test('the manifest runs both scripts in the extension’s own world, without a n
         {
             matches: ['https://*.exacttarget.com/cloud/*'],
             include_globs: ['https://mc.*'],
-            js: ['deep-link-shell.js'],
+            js: ['text.js', 'deep-link-shell.js'],
             css: ['deep-link.css'],
             run_at: 'document_start',
         },
@@ -1750,7 +1750,7 @@ test('the manifest runs both scripts in the extension’s own world, without a n
         {
             matches: ['https://*.marketingcloudapps.com/*'],
             include_globs: ['https://content-builder.*'],
-            js: ['deep-link-content-builder.js'],
+            js: ['text.js', 'deep-link-content-builder.js'],
             all_frames: true,
             run_at: 'document_idle',
         },

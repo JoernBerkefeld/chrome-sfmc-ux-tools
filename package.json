@@ -22,6 +22,7 @@
         "build": "node scripts/build.js",
         "generate": "node scripts/generate-language-data.js",
         "icons": "node scripts/generate-icons.js",
+        "check:texts": "node scripts/check-texts.js",
         "lint": "eslint --max-warnings 0 .",
         "lint:fix": "eslint --fix .",
         "pretest": "npm run build",

@@ -525,7 +525,7 @@ test('the manifest runs the scripts in Contact Builder and Email Studio, without
                 'https://*.exacttarget.com/C12/Default.aspx*',
                 'https://*.marketingcloudapps.com/contactsmeta/*',
             ],
-            js: ['de-info-rule.js', 'contact-builder-read.js', 'de-info.js'],
+            js: ['text.js', 'de-info-rule.js', 'contact-builder-read.js', 'de-info.js'],
             css: ['de-info.css'],
             all_frames: true,
             run_at: 'document_idle',

@@ -229,7 +229,7 @@ test('the manifest runs the script in the frame of Email Studio, and the script 
     assert.deepEqual(entries, [
         {
             matches: ['https://*.exacttarget.com/C12/Default.aspx*'],
-            js: ['email-studio-copy-folder.js'],
+            js: ['text.js', 'email-studio-copy-folder.js'],
             all_frames: true,
             run_at: 'document_idle',
         },

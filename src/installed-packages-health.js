@@ -28,6 +28,9 @@
     if (!rules) {
         return;
     }
+    // the bubbles get their texts from the rules, in the language of the user: nothing is drawn
+    // before text.js, the first script of the manifest entry, knows it
+    const { ready } = globalThis.sfmcUxToolsText ?? { ready: Promise.resolve() };
     const DATA_URL = '/Content/Administration/InstalledPackagesService/LoadInstalledPackages';
     const TABLE_SELECTOR = 'table.mc-packages--package-list_table';
     // the package id at the end of the link of a package's name
@@ -371,11 +374,19 @@
         { capture: true },
     );
 
-    // the class and title changes of this script are attributes, which are not watched
-    new MutationObserver(schedule).observe(document.documentElement, {
-        childList: true,
-        characterData: true,
-        subtree: true,
-    });
-    schedule();
+    /**
+     * Starts to mark the list, once the language of the user is known.
+     */
+    async function start() {
+        await ready;
+        // the class and title changes of this script are attributes, which are not watched
+        new MutationObserver(schedule).observe(document.documentElement, {
+            childList: true,
+            characterData: true,
+            subtree: true,
+        });
+        schedule();
+    }
+
+    start();
 })();

@@ -17,7 +17,12 @@
     if (!rules) {
         return;
     }
-    const MADE_BY = 'SFMC UX Tools';
+    // the texts in the language of the user, from text-page.js, the first script of the manifest
+    // entry. Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
     const ROW_ID = /^grid1_row_(\d+)$/;
     // the data fields of the grid's columns
     const FIELDS = {
@@ -93,9 +98,12 @@
      * @returns {string} the text
      */
     function lastLoginHover(level, shown) {
-        const advice =
-            level === rules.LEVELS.bad ? ' Check whether this user still needs access.' : '';
-        return `${MADE_BY}: Last login on ${shown}.${advice}`;
+        return t(
+            level === rules.LEVELS.bad
+                ? 'SFMC UX Tools: Last login on {when}. Check whether this user still needs access.'
+                : 'SFMC UX Tools: Last login on {when}.',
+            { when: shown },
+        );
     }
 
     /**
@@ -197,7 +205,7 @@
         row.classList.toggle(DISABLED, isDisabled);
         setTitle(
             cells[at.status.cell]?.firstElementChild,
-            isDisabled ? `${MADE_BY}: greyed out because this user is disabled.` : '',
+            isDisabled ? t('SFMC UX Tools: greyed out because this user is disabled.') : '',
         );
         if (at.lastLogin) {
             const value = record[at.lastLogin.data];
@@ -212,7 +220,7 @@
         paint(
             cells[at.mfa.cell],
             isMissing ? rules.LEVELS.expired : null,
-            `${MADE_BY}: This user has not set up multi-factor authentication.`,
+            t('SFMC UX Tools: This user has not set up multi-factor authentication.'),
         );
     }
 
@@ -232,10 +240,18 @@
         }, 0);
     }
 
-    // the grid may draw its rows after the page loaded; class and title changes are not watched
-    new MutationObserver(schedule).observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-    });
-    schedule();
+    /**
+     * Starts to mark the list, once the language of the user is known: nothing is drawn before.
+     */
+    async function start() {
+        await ready;
+        // the grid may draw its rows after the page loaded; class and title changes are not watched
+        new MutationObserver(schedule).observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+        });
+        schedule();
+    }
+
+    start();
 })();

@@ -6,6 +6,9 @@ import { JSDOM } from 'jsdom';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const ruleScript = read('../src/manage-users-rule.js');
 const script = read('../src/manage-users.js');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const manifest = JSON.parse(read('../src/manifest.json'));
 
 const HOST = 'https://members.s7.exacttarget.com';
@@ -264,14 +267,35 @@ function account(people, more = {}) {
 }
 
 /**
+ * Gives a page what text.js reads the language of the user and its German texts from.
+ *
+ * @param {Window} window the page
+ * @param {string} language the language Marketing Cloud's page stored for the stack
+ */
+function speakGerman(window, language) {
+    const { fetch } = window;
+    window.chrome = {
+        runtime: { getURL: (file) => `chrome-extension://id/${file}` },
+        storage: {
+            local: { get: () => Promise.resolve({ sfmcUxToolsLanguage: { s7: language } }) },
+        },
+    };
+    window.fetch = (address, ...more) =>
+        address === 'chrome-extension://id/lang/de.json'
+            ? Promise.resolve({ json: () => Promise.resolve(german) })
+            : fetch(address, ...more);
+}
+
+/**
  * Opens one of the pages with the scripts of the extension's world.
  *
  * @param {string} path the page below Administration
  * @param {object} of the account
  * @param {string} [html] another page than the account's
+ * @param {string} [language] the language of the Marketing Cloud user, as its page stored it; none for a page that stored nothing
  * @returns {Promise.<object>} the window and what the tests do with it
  */
-async function open(path, of, html) {
+async function open(path, of, html, language) {
     const url = new URL(path, ADMINISTRATION);
     const { window } = new JSDOM(
         html ?? of.pages[path.startsWith('Roles') ? 'role' : 'unit'](url.searchParams),
@@ -280,6 +304,9 @@ async function open(path, of, html) {
     const { document } = window;
     window.chrome = { runtime: { getURL: (file) => `chrome-extension://id/${file}` } };
     window.fetch = of.fetch;
+    if (language) {
+        speakGerman(window, language);
+    }
     /**
      *
      */
@@ -309,6 +336,7 @@ async function open(path, of, html) {
     };
     window.testOpenFrame = of.openFrame;
     const went = [];
+    window.eval(textScript);
     window.eval(ruleScript);
     window.eval(
         script
@@ -323,6 +351,8 @@ async function open(path, of, html) {
             go: (address) => void went.push(address),
         });
     }
+    // the script draws once the language of the user is known
+    await tick();
     const at = {
         window,
         document,
@@ -349,11 +379,11 @@ async function open(path, of, html) {
             return at.read();
         },
         // confirms the dialog and waits for the end of the run
-        save: async () => {
+        save: () => at.saveIn('Close'),
+        // the same when the dialog speaks another language: by what its last button says then
+        saveIn: async (close) => {
             at.dialog().querySelector(`${PREFIX}save`).click();
-            await until(
-                () => at.dialog().querySelector(`${PREFIX}cancel`)?.textContent === 'Close',
-            );
+            await until(() => at.dialog().querySelector(`${PREFIX}cancel`)?.textContent === close);
             return at.dialog().querySelector(`${PREFIX}progress`).textContent;
         },
     };
@@ -365,14 +395,17 @@ async function open(path, of, html) {
  *
  * @param {'role'|'unit'} kind which page
  * @param {object} of the account
+ * @param {string} [language] the language of the Marketing Cloud user
  * @returns {Promise.<object>} see open()
  */
-async function detail(kind, of) {
+async function detail(kind, of, language) {
     const at = await open(
         kind === 'role'
             ? `Roles/RoleAssignment.aspx?id=${ROLE}`
             : `BusinessUnits/BusinessUnitUsers.aspx?id=${UNIT}`,
         of,
+        undefined,
+        language,
     );
     await at.window.sfmcUxToolsManageUsers.isSearched;
     return at;
@@ -380,6 +413,7 @@ async function detail(kind, of) {
 
 // the rules alone
 const rules = new JSDOM('', { runScripts: 'outside-only', url: HOST }).window;
+rules.eval(textScript);
 rules.eval(ruleScript);
 const rule = rules.sfmcUxToolsManageUsersRule;
 
@@ -1103,6 +1137,96 @@ test('the run stops when another business unit of the user changed', async () =>
     await at.remove(at.entry('Alex'));
     await at.save();
     assert.match(at.dialog().textContent, /Something else .*Unit West \(MID 100000004\)/);
+});
+
+test('in German, the rules give their reasons in German', async () => {
+    const { window } = new JSDOM('', { runScripts: 'outside-only', url: HOST });
+    speakGerman(window, 'de-DE');
+    window.eval(textScript);
+    window.eval(ruleScript);
+    await window.sfmcUxToolsText.ready;
+    const spoken = window.sfmcUxToolsManageUsersRule;
+    const yes = { isConfirmed: true };
+    assert.equal(spoken.REASONS.already, 'Bereits zugewiesen.');
+    assert.equal(
+        spoken.refusedUnit(
+            { action: 'remove', unit: THIRD_UNIT },
+            { standard: UNIT, checked: [UNIT], grey: [], units: UNITS },
+        ),
+        'Nicht mehr zugewiesen.',
+    );
+    assert.equal(
+        spoken.settle(1, [yes, yes]).reason,
+        'Dieser Eintrag passt zu 2 Benutzern, daher ist nicht sicher, wer gemeint ist.',
+    );
+    assert.equal(
+        spoken.settle(2, [yes, yes, yes]).reason,
+        'Diese 2 Einträge passen zu 3 Benutzern, daher ist nicht sicher, wer gemeint ist.',
+    );
+    assert.equal(
+        spoken.settle(1, []).reason,
+        'In der Benutzerliste wurde kein Benutzer mit diesem Namen gefunden.',
+    );
+});
+
+test('in German, the button of the lists gets its German name', async () => {
+    const at = await open(
+        'Roles/RoleListing.aspx',
+        account([]),
+        '<div id="toolbar1"><table><tr><td class="ToolbarItem"><table><tr><td><img src="/images/view_assignments.png"></td><td><nobr>Zuweisungen anzeigen</nobr></td></tr></table></td></tr></table></div>',
+        'de-DE',
+    );
+    assert.equal(at.document.querySelector('nobr').textContent, 'Zuweisungen verwalten');
+    assert.match(
+        at.document.querySelector('.ToolbarItem').title,
+        /^SFMC UX Tools: von „Zuweisungen anzeigen“ umbenannt, weil Sie/,
+    );
+    const units = await open(
+        'BusinessUnits/BusinessUnitsListing.aspx',
+        account([]),
+        '<div id="toolbar1"><table><tr><td class="ToolbarItem"><table><tr><td><img src="/images/view_assignments.png"></td><td><nobr>Benutzer anzeigen</nobr></td></tr></table></td></tr></table></div>',
+        'de-DE',
+    );
+    assert.equal(units.document.querySelector('nobr').textContent, 'Benutzer verwalten');
+});
+
+test('in German, the bar and the dialog of a role are drawn in German', async () => {
+    const of = account([
+        person('11', 'Alex Example', { direct: [ROLE] }),
+        person('1', 'Me Myself', { direct: [ROLE] }),
+    ]);
+    const at = await detail('role', of, 'de-DE');
+    const [remove, add] = at.document.querySelectorAll(`${PREFIX}bar > button`);
+    assert.equal(remove.textContent, 'Ausgewählte entfernen (0)');
+    assert.equal(add.textContent, 'Benutzer hinzufügen');
+    assert.equal(at.document.querySelector(`${PREFIX}all`).textContent, ' Alle auswählen');
+    assert.equal(
+        at.document.querySelector(`${PREFIX}search`).placeholder,
+        'Nach Name, Benutzername oder E-Mail suchen',
+    );
+    assert.match(
+        at.document.querySelector(`${PREFIX}bar img`).title,
+        /^SFMC UX Tools: hat diese Leiste/,
+    );
+    at.entry('Alex').querySelector('input').click();
+    at.entry('Me').querySelector('input').click();
+    assert.equal(remove.textContent, 'Ausgewählte entfernen (2)');
+    remove.click();
+    const dialog = await at.read();
+    assert.equal(dialog.querySelector('h2').textContent, 'Rollenzuweisungen ändern');
+    assert.deepEqual(
+        [...dialog.querySelectorAll('h3')].map((heading) => heading.textContent),
+        ['Wird geändert (1)', 'Wird nicht geändert (1)'],
+    );
+    // the user stands where the German sentence has it
+    assert.match(
+        dialog.textContent,
+        /Alex Example \(user11\) aus der Rolle Content Creator, direkt \(alle Business Units des Benutzers\) entfernen/,
+    );
+    assert.match(dialog.textContent, /Me Myself .*Das ist Ihr eigener Benutzer\./);
+    assert.equal(dialog.querySelector(`${PREFIX}save`).textContent, '1 Änderung speichern');
+    assert.equal(await at.saveIn('Schließen'), '1 von 1 gespeichert und nachgelesen.');
+    assert.match(at.dialog().textContent, /Erledigt: Alex Example/);
 });
 
 const entries = (file) => manifest.content_scripts.filter((item) => item.js.includes(file));

@@ -8,6 +8,9 @@ import { JSDOM } from 'jsdom';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const ruleScript = read('../src/installed-packages-health-rule.js');
 const script = read('../src/installed-packages-health.js');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const manifest = JSON.parse(read('../src/manifest.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
@@ -67,6 +70,7 @@ const PACKAGES = [
  */
 function rules() {
     const { window } = new JSDOM('', { runScripts: 'outside-only' });
+    window.eval(textScript);
     window.eval(ruleScript);
     return window.sfmcUxToolsPackageHealth;
 }
@@ -236,9 +240,10 @@ const HEADERS = [
 /**
  * Opens a list page with the script running.
  *
+ * @param {string} [language] the language of the Marketing Cloud user, as its page stored it; none for a page that stored nothing
  * @returns {Promise.<{window: Window, fetched: string[]}>} the page
  */
-async function page() {
+async function page(language) {
     const { window } = new JSDOM(
         `<table class="slds-table mc-packages--package-list_table"><thead><tr>${HEADERS.map((label) => `<th aria-label="${label}"><a href="javascript:void(0)">${label}</a><svg><use href="/icons.svg#arrowup"></use></svg></th>`).join('')}</tr></thead><tbody>${row(FRESH, '1 day ago', '06/01/2027')}${row(OLD, '2 years ago', 'expired 2 months ago')}${row(WEB, 'N/A', 'N/A')}${row(STAGED, '1 hour ago', 'expired 2 months ago')}</tbody></table>`,
         {
@@ -248,9 +253,21 @@ async function page() {
     );
     const fetched = [];
     window.fetch = async (address) => {
+        if (address === 'chrome-extension://id/lang/de.json') {
+            return { json: async () => german };
+        }
         fetched.push(String(address));
         return { ok: true, json: async () => ({ PackageData: structuredClone(PACKAGES) }) };
     };
+    if (language) {
+        window.chrome = {
+            runtime: { getURL: (file) => `chrome-extension://id/${file}` },
+            storage: {
+                local: { get: () => Promise.resolve({ sfmcUxToolsLanguage: { s7: language } }) },
+            },
+        };
+    }
+    window.eval(textScript);
     window.eval(ruleScript);
     window.eval(script);
     await settle();
@@ -301,6 +318,30 @@ test('the list gets a bubble per value, from the exact times the list loads', as
     assert.doesNotMatch(expired.title, /Marketing Cloud (shows|wrote)/);
     assert.equal(expired.textContent, 'expired 2 months ago');
     assert.equal(textOf(window, OLD, 'Install Date').className, 'slds-truncate');
+});
+
+test('in German, the bubbles say why in German, and a hidden last auth call is written in German', async () => {
+    const { window } = await page('de-DE');
+    const hidden = textOf(window, WEB, 'Last Auth Call');
+    assert.equal(levelOf(hidden), 'bad');
+    assert.match(hidden.textContent, /^vor \d+ (?:Jahr|Jahren|Monat|Monaten)$/);
+    assert.match(
+        hidden.title,
+        /^SFMC UX Tools: hat diese Zeit aus den Daten von Marketing Cloud eingetragen; .+ Letzte Token-Anforderung am .+\. Prüfen Sie, ob dieses Paket noch verwendet wird\.\nMarketing Cloud schrieb: N\/A$/,
+    );
+    assert.match(
+        textOf(window, OLD, 'Client Secret Expires').title,
+        /^SFMC UX Tools: Der geheime Clientschlüssel ist am .+ abgelaufen\. Er kann nicht mehr verwendet werden/,
+    );
+    assert.match(
+        textOf(window, OLD, 'Last Auth Call').title,
+        /^SFMC UX Tools: Letzte Token-Anforderung am /,
+    );
+    // what Marketing Cloud wrote itself stays as it is
+    assert.equal(textOf(window, OLD, 'Last Auth Call').textContent, '2 years ago');
+    const { timeAgo } = window.sfmcUxToolsPackageHealth;
+    assert.equal(timeAgo(at(-60_000), NOW), 'vor 1 Minute');
+    assert.equal(timeAgo(at(-25 * DAY), NOW), 'vor 25 Tagen');
 });
 
 test('a package whose staged secret is still valid is red, without the alert sign', async () => {

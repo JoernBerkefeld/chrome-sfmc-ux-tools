@@ -21,7 +21,14 @@
 (() => {
     'use strict';
 
-    const TITLE = 'Transactional Messages';
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, parts, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        parts: (english) => [english],
+        ready: Promise.resolve(),
+    };
+    const TITLE = () => t('Transactional Messages');
     // the links to this panel, kept by deep-link-shell.js, and its name in them
     const links = globalThis.sfmcUxToolsDeepLink?.panels;
     const LINK = 'transactional-messages';
@@ -118,61 +125,65 @@
     const LIST_KEY = new RegExp(String.raw` - (\d{1,${MOST_DIGITS}})$`);
     // the name Marketing Cloud's editors have for their mode, by which those scripts know an editor
     const EDITOR_MODE = 'ampScriptHtmlMixed';
-    // said of a stored code or keyword that the lists of the business unit do not hold
-    const NOT_FOUND = ' — not found in this business unit';
+
     // set on the panel while it shows a list of messages: only the rows of the list scroll then
     const LISTING = `${NAME}-listing`;
     const SVG = 'http://www.w3.org/2000/svg';
-    const REFRESH = 'Refresh';
-    const RELOAD_KEYWORDS = 'Reload keywords';
+    const REFRESH = () => t('Refresh');
+    const RELOAD_KEYWORDS = () => t('Reload keywords');
     // said in the list below a field, in place of entries
-    const READING = 'reading …';
-    const NOTHING_OFFERED = 'This business unit has nothing to choose from here.';
-    const NOTHING_MATCHES = 'Nothing in the list matches. The field takes what you typed as it is.';
+    const READING = () => t('reading …');
+    const NOTHING_OFFERED = () => t('This business unit has nothing to choose from here.');
+    const NOTHING_MATCHES = () =>
+        t('Nothing in the list matches. The field takes what you typed as it is.');
     // where a push definition holds the custom keys of its app, each with its value
     const CUSTOM_KEYS = 'options.customKeys';
     // what a mobile message written for push says, by the name Content Builder stores it under
     const PUSH_TEXTS = [
-        ['display:title', 'Title'],
-        ['display:subtitle', 'Subtitle'],
-        ['display:message', 'Message'],
+        ['display:title', () => t('Title')],
+        ['display:subtitle', () => t('Subtitle')],
+        ['display:message', () => t('Message')],
     ];
     // said under a field that holds what its list does not have: no id or key stands for it
-    const NOT_LISTED = 'not in the list – sent as typed';
+    const NOT_LISTED = () => t('not in the list – sent as typed');
     // the views a mobile message of Content Builder is known to name, in small letters: none of
     // them is one of an OTT channel
     const MOBILE_VIEWS = new Set(['push', 'sms', 'inapp']);
     // said under a field whose list could not be read
-    const NO_LIST = 'The list to choose from could not be read. Type the id or key.';
+    const NO_LIST = () => t('The list to choose from could not be read. Type the id or key.');
     // said under a field whose list Marketing Cloud refused for the user's rights
-    const NO_RIGHTS_LIST = 'Your Marketing Cloud user may not read this list. Type the id or key.';
+    const NO_RIGHTS_LIST = () =>
+        t('Your Marketing Cloud user may not read this list. Type the id or key.');
     // the requests run with the session of the page, so the role of the user in Setup decides
     // what is refused, not an installed package. Salesforce's "Permissions for MobileConnect"
     // names these two; for push and OTT no page that names one was found, so none is named
     const RIGHTS = {
         sms: {
-            name: 'SMS',
             read: 'MobileConnect › General › Access',
             change: 'MobileConnect › Message › Create & Edit',
         },
-        push: { name: 'push', ask: 'to check your MobilePush roles' },
-        ott: { name: 'OTT', ask: 'to check your access to the Chat Messaging package' },
-        email: { name: 'email', ask: 'to check your Email Studio and Journey Builder roles' },
+        push: {},
+        ott: {},
+        email: {},
     };
     // what each way of asking does to a message
     const DOING = { GET: 'read', POST: 'create', PATCH: 'change', DELETE: 'delete' };
     // the rights a session has are those it started with (seen with the Audit Trail's role)
-    const SIGN_IN_AGAIN =
-        'After a role change, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.';
+    const SIGN_IN_AGAIN = () =>
+        t(
+            'After a role change, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.',
+        );
     // Salesforce's error table for REST: 20002 "Insufficient Privileges" is the user's rights,
     // 20001 "Business Rule Not Set" a setting of the account
     const RULE_NOT_SET = 20_001;
     // said of an app that MobilePush greys out, in the list and under the field that holds its id
-    const NO_CREDENTIALS = 'no push credentials set up';
-    const APP_REFUSED =
-        'This app has no push credentials set up, so nothing can be sent with it. Choose another app.';
-    const PERSONALIZE = 'Insert personalization';
-    const SHOW_NON_GSM = 'Show non-GSM characters';
+    const NO_CREDENTIALS = () => t('no push credentials set up');
+    const APP_REFUSED = () =>
+        t(
+            'This app has no push credentials set up, so nothing can be sent with it. Choose another app.',
+        );
+    const PERSONALIZE = () => t('Insert personalization');
+    const SHOW_NON_GSM = () => t('Show non-GSM characters');
     // the characters an SMS holds as one each (GSM 03.38, basic set), and those of its extension
     // table, which take the room of two
     const GSM = new Set(
@@ -204,12 +215,12 @@
      * @returns {object[]} the fields
      */
     const common = (status) => [
-        { path: 'name', label: 'Name', isRequired: true },
-        { path: 'definitionKey', label: 'Key', isRequired: true, max: KEY_MAX },
-        { path: 'description', label: 'Description' },
+        { path: 'name', label: () => t('Name'), isRequired: true },
+        { path: 'definitionKey', label: () => t('Key'), isRequired: true, max: KEY_MAX },
+        { path: 'description', label: () => t('Description') },
         {
             path: 'status',
-            label: 'Status',
+            label: () => t('Status'),
             input: 'select',
             options: ['Active', 'Inactive'],
             ...status,
@@ -255,7 +266,7 @@
                             item.code,
                             item.countryCode,
                             typeof item.isShortCode === 'boolean' &&
-                                (item.isShortCode ? 'short code' : 'long code'),
+                                t(item.isShortCode ? 'short code' : 'long code'),
                             item.codeType,
                         ),
                     })),
@@ -377,12 +388,12 @@
     const KINDS = [
         {
             id: 'sms',
-            title: 'SMS',
+            title: () => t('SMS'),
             fields: [
                 ...common(),
                 {
                     path: 'content.message',
-                    label: 'Message',
+                    label: () => t('Message'),
                     input: 'textarea',
                     isRequired: true,
                     // the account may hold messages back for a while
@@ -390,39 +401,47 @@
                 },
                 {
                     path: 'subscriptions.shortCode',
-                    label: 'Code',
+                    label: () => t('Code'),
                     isRequired: true,
                     choose: 'codes',
-                    help: 'The short or long code the message is sent from. A long code starts with the number of its country.',
+                    chooseHint: () => t('Choose a code …'),
+                    firstHint: () => t('Choose the code first'),
+                    noneHint: () => t('This code has no keyword'),
+                    help: () =>
+                        t(
+                            'The short or long code the message is sent from. A long code starts with the number of its country.',
+                        ),
                 },
                 {
                     path: 'subscriptions.keyword',
-                    label: 'Keyword',
+                    label: () => t('Keyword'),
                     isRequired: true,
                     choose: 'keywords',
+                    chooseHint: () => t('Choose a keyword …'),
                     // only the keywords of the code that is chosen in this field
                     within: 'subscriptions.shortCode',
                 },
                 {
                     path: 'subscriptions.countryCode',
-                    label: 'Country code',
-                    help: 'For a short code only: the two letters of its country, such as US.',
+                    label: () => t('Country code'),
+                    help: () =>
+                        t('For a short code only: the two letters of its country, such as US.'),
                 },
                 {
                     path: 'subscriptions.autoAddSubscriber',
-                    label: 'Add the recipient as a subscriber if they are new',
+                    label: () => t('Add the recipient as a subscriber if they are new'),
                     input: 'checkbox',
                 },
                 {
                     path: 'subscriptions.updateSubscriber',
-                    label: 'Update the subscriber with what the request brings',
+                    label: () => t('Update the subscriber with what the request brings'),
                     input: 'checkbox',
                     // Marketing Cloud takes this one only together with the other
                     needs: 'subscriptions.autoAddSubscriber',
                 },
                 {
                     path: 'options.urlShortenerOptions.isLinkShorteningEnabled',
-                    label: 'Shorten the links in the message',
+                    label: () => t('Shorten the links in the message'),
                     input: 'checkbox',
                     // a new message does not name it unless it is ticked
                     isOptional: true,
@@ -431,7 +450,7 @@
                 },
                 {
                     path: 'options.urlShortenerOptions.isSubscriberTrackingEnabled',
-                    label: 'Track the shortened links by subscriber',
+                    label: () => t('Track the shortened links by subscriber'),
                     input: 'checkbox',
                     isOptional: true,
                     isShortened: true,
@@ -439,24 +458,36 @@
             ],
             // what the list shows of a message that only its details hold
             columns: [
-                { title: 'Code', field: 'subscriptions.shortCode', isDetail: true },
-                { title: 'Keyword', field: 'subscriptions.keyword', isDetail: true },
+                {
+                    title: () => t('Code'),
+                    searched: () => t('code'),
+                    field: 'subscriptions.shortCode',
+                    isDetail: true,
+                },
+                {
+                    title: () => t('Keyword'),
+                    searched: () => t('keyword'),
+                    field: 'subscriptions.keyword',
+                    isDetail: true,
+                },
             ],
         },
         {
             id: 'push',
-            title: 'Push',
+            title: () => t('Push'),
             fields: [
                 ...common({
                     // seen live: push has a third status, and a message created as anything
                     // but Active is stored with it
                     options: ['Active', 'Inactive', 'Draft'],
-                    whenNew:
-                        'Marketing Cloud stores a new push message as Draft unless it is Active.',
+                    whenNew: () =>
+                        t(
+                            'Marketing Cloud stores a new push message as Draft unless it is Active.',
+                        ),
                 }),
                 {
                     path: 'applicationId',
-                    label: 'App',
+                    label: () => t('App'),
                     isRequired: true,
                     suggest: 'apps',
                     isNamed: true,
@@ -465,7 +496,7 @@
                 },
                 {
                     path: 'content.customerKey',
-                    label: 'Content',
+                    label: () => t('Content'),
                     // seen live: without content the API refuses the message
                     isRequired: true,
                     suggest: 'contents',
@@ -476,16 +507,23 @@
                     isSaid: true,
                     // the details and the form point to the content in Content Builder
                     isLinked: true,
-                    help: 'The customer key of the push message in Content Builder.',
+                    help: () => t('The customer key of the push message in Content Builder.'),
                 },
-                { path: 'options.sound', label: 'Sound' },
-                { path: 'options.badge', label: 'Badge' },
+                { path: 'options.sound', label: () => t('Sound') },
+                { path: 'options.badge', label: () => t('Badge') },
             ],
             // shown by the name that the list of the business unit has for the id or the key
             columns: [
-                { title: 'App', field: 'applicationId', isDetail: true, names: 'apps' },
                 {
-                    title: 'Content',
+                    title: () => t('App'),
+                    searched: () => t('app'),
+                    field: 'applicationId',
+                    isDetail: true,
+                    names: 'apps',
+                },
+                {
+                    title: () => t('Content'),
+                    searched: () => t('content'),
                     field: 'content.customerKey',
                     isDetail: true,
                     names: 'contents',
@@ -494,25 +532,25 @@
         },
         {
             id: 'ott',
-            title: 'OTT',
+            title: () => t('OTT'),
             fields: [
                 ...common(),
                 {
                     path: 'senderType',
-                    label: 'Sender type',
+                    label: () => t('Sender type'),
                     input: 'select',
                     options: ['WhatsApp'],
                     isRequired: true,
                 },
                 {
                     path: 'senderId',
-                    label: 'Sender ID',
+                    label: () => t('Sender ID'),
                     isRequired: true,
-                    help: 'For WhatsApp: the phone number of the sender.',
+                    help: () => t('For WhatsApp: the phone number of the sender.'),
                 },
                 {
                     path: 'content.customerKey',
-                    label: 'Content',
+                    label: () => t('Content'),
                     isRequired: true,
                     suggest: 'contents',
                     // nobody has seen what view a message for WhatsApp names (seen on a real
@@ -524,19 +562,25 @@
                         isTold: true,
                     },
                     isNamed: true,
-                    help: 'The customer key of the message in Content Builder.',
+                    help: () => t('The customer key of the message in Content Builder.'),
                 },
             ],
             // nobody could try this one: no account with such a channel was at hand
-            note: [
-                'OTT covers WhatsApp and similar channels. This tab was built from Salesforce’s documentation, without an account that has such a channel to test it on. If you have one, please tell us whether it works for you: ',
-                { text: 'issues on GitHub', href: ISSUES },
-                '.',
-            ],
+            note: () => {
+                const link = make('a', undefined, t('issues on GitHub'));
+                link.href = ISSUES;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                // one sentence with the link as a part of it, so that each language can order it its way
+                return parts(
+                    'OTT covers WhatsApp and similar channels. This tab was built from Salesforce’s documentation, without an account that has such a channel to test it on. If you have one, please tell us whether it works for you: {link}.',
+                    { link },
+                );
+            },
         },
         {
             id: 'email',
-            title: 'Email',
+            title: () => t('Email'),
             // shown only: a transactional email belongs to a transactional send journey, which a
             // change made over the API can break. Nothing here creates, changes or deletes one,
             // and ask() refuses any request that would (isAllowed)
@@ -553,13 +597,30 @@
                 { path: 'options.bcc', isCode: true },
             ],
             columns: [
-                { title: 'Content key', field: 'content.customerKey', isDetail: true },
+                {
+                    title: () => t('Content key'),
+                    searched: () => t('content key'),
+                    field: 'content.customerKey',
+                    isDetail: true,
+                },
                 // seen live: a definition names either a list or a data extension to send to
-                { title: 'List', field: 'subscriptions.list', isDetail: true },
-                { title: 'Data extension', field: 'subscriptions.dataExtension', isDetail: true },
+                {
+                    title: () => t('List'),
+                    searched: () => t('list'),
+                    field: 'subscriptions.list',
+                    isDetail: true,
+                },
+                {
+                    title: () => t('Data extension'),
+                    searched: () => t('data extension'),
+                    field: 'subscriptions.dataExtension',
+                    isDetail: true,
+                },
             ],
-            note: [
-                'Read only. Transactional emails are managed in Journey Builder, as a transactional send journey: create, change, pause or delete them there. This tab only shows them, because a change made here could break the journey that sends them.',
+            note: () => [
+                t(
+                    'Read only. Transactional emails are managed in Journey Builder, as a transactional send journey: create, change, pause or delete them there. This tab only shows them, because a change made here could break the journey that sends them.',
+                ),
             ],
         },
     ];
@@ -584,20 +645,19 @@
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- the tests check every kind of request against it, which nothing else of this script lets them
     globalThis.sfmcUxToolsIsAllowed = isAllowed;
     const COLUMNS = [
-        { title: 'Name', field: 'name' },
-        { title: 'Key', field: 'definitionKey' },
-        { title: 'Status', field: 'status' },
-        { title: 'Created', field: 'createdDate', isDate: true },
-        { title: 'Modified', field: 'modifiedDate', isDate: true },
+        { title: () => t('Name'), field: 'name' },
+        { title: () => t('Key'), field: 'definitionKey' },
+        { title: () => t('Status'), field: 'status' },
+        { title: () => t('Created'), field: 'createdDate', isDate: true },
+        { title: () => t('Modified'), field: 'modifiedDate', isDate: true },
     ];
     // the column that those of a kind of message come after
     const BEFORE_DETAILS = 'status';
-    const SORT = 'Sort by this column; again to turn the order around';
-    const SORT_LATER = 'This column can be sorted by once the details of all messages are read.';
-    const UNREAD =
-        'Some details could not be read. They are asked for again when the list is shown next.';
-    // writes what a list is searched by: "name or key"
-    const EITHER = new Intl.ListFormat('en', { type: 'disjunction' });
+    const SORT = () => t('Sort by this column; again to turn the order around');
+    const SORT_LATER = () =>
+        t('This column can be sorted by once the details of all messages are read.');
+    const UNREAD = () =>
+        t('Some details could not be read. They are asked for again when the list is shown next.');
     // the fields of a definition that hold a date, wherever they are shown
     const DATES = new Set(COLUMNS.filter((column) => column.isDate).map((column) => column.field));
     // a date and time as the API writes it; the first group is its time zone, which may be missing
@@ -607,49 +667,59 @@
     // the statuses a list can be narrowed to, in the order they are offered; any other one that
     // occurs follows them by its name
     const STATUSES = ['Active', 'Inactive', 'Draft'];
-    // what the details call a field of a definition, by its path; a field that is not in here
-    // is shown under the name the API has for it
-    const LABELS = new Map([
-        ['name', 'Name'],
-        ['definitionKey', 'Key'],
-        ['definitionId', 'ID'],
-        ['description', 'Description'],
-        ['status', 'Status'],
-        ['createdDate', 'Created'],
-        ['modifiedDate', 'Modified'],
-        ['applicationId', 'App'],
-        ['senderType', 'Sender type'],
-        ['senderId', 'Sender ID'],
-        ['content', 'Content'],
-        ['content.message', 'Message'],
-        ['content.customerKey', 'Content key'],
-        ['subscriptions', 'Subscription'],
-        ['subscriptions.shortCode', 'Code'],
-        ['subscriptions.countryCode', 'Country code'],
-        ['subscriptions.keyword', 'Keyword'],
-        ['subscriptions.autoAddSubscriber', 'Add new subscribers'],
-        ['subscriptions.updateSubscriber', 'Update subscribers'],
-        ['options', 'Options'],
-        ['options.sound', 'Sound'],
-        ['options.badge', 'Badge'],
-        [CUSTOM_KEYS, 'Custom keys'],
-        ['options.isReconcilable', 'Reconcilable'],
-        ['options.urlShortenerOptions', 'Link shortener'],
-        ['options.urlShortenerOptions.isLinkShorteningEnabled', 'Shorten links'],
-        ['options.urlShortenerOptions.isSubscriberTrackingEnabled', 'Track by subscriber'],
-        ['options.urlShortenerOptions.shortenerType', 'Shortener type'],
-        ['classification', 'Send classification'],
-        ['subscriptions.dataExtension', 'Data extension'],
-        ['subscriptions.list', 'List'],
-        ['options.trackLinks', 'Track links'],
-        ['options.cc', 'CC'],
-        ['options.bcc', 'BCC'],
-        ['options.createJourney', 'Journey created with it'],
-        ['options.isSendLogging', 'Send logging'],
-        ['extendedAttributes', 'Extended attributes'],
-        ['journey', 'Journey'],
-        ['journey.interactionKey', 'Journey key'],
-    ]);
+    // what the details call a field of a definition, by its path, once the language of the user
+    // is known; a field that is not in here is shown under the name the API has for it
+    let labels;
+    /**
+     * Says what the details call a field of a definition.
+     *
+     * @param {string} path names from the definition down to the field, joined by dots
+     * @returns {string|undefined} what it is called; nothing for a field that has no name here
+     */
+    const labelOf = (path) => {
+        labels ??= new Map([
+            ['name', t('Name')],
+            ['definitionKey', t('Key')],
+            ['definitionId', t('ID')],
+            ['description', t('Description')],
+            ['status', t('Status')],
+            ['createdDate', t('Created')],
+            ['modifiedDate', t('Modified')],
+            ['applicationId', t('App')],
+            ['senderType', t('Sender type')],
+            ['senderId', t('Sender ID')],
+            ['content', t('Content')],
+            ['content.message', t('Message')],
+            ['content.customerKey', t('Content key')],
+            ['subscriptions', t('Subscription')],
+            ['subscriptions.shortCode', t('Code')],
+            ['subscriptions.countryCode', t('Country code')],
+            ['subscriptions.keyword', t('Keyword')],
+            ['subscriptions.autoAddSubscriber', t('Add new subscribers')],
+            ['subscriptions.updateSubscriber', t('Update subscribers')],
+            ['options', t('Options')],
+            ['options.sound', t('Sound')],
+            ['options.badge', t('Badge')],
+            [CUSTOM_KEYS, t('Custom keys')],
+            ['options.isReconcilable', t('Reconcilable')],
+            ['options.urlShortenerOptions', t('Link shortener')],
+            ['options.urlShortenerOptions.isLinkShorteningEnabled', t('Shorten links')],
+            ['options.urlShortenerOptions.isSubscriberTrackingEnabled', t('Track by subscriber')],
+            ['options.urlShortenerOptions.shortenerType', t('Shortener type')],
+            ['classification', t('Send classification')],
+            ['subscriptions.dataExtension', t('Data extension')],
+            ['subscriptions.list', t('List')],
+            ['options.trackLinks', t('Track links')],
+            ['options.cc', t('CC')],
+            ['options.bcc', t('BCC')],
+            ['options.createJourney', t('Journey created with it')],
+            ['options.isSendLogging', t('Send logging')],
+            ['extendedAttributes', t('Extended attributes')],
+            ['journey', t('Journey')],
+            ['journey.interactionKey', t('Journey key')],
+        ]);
+        return labels.get(path);
+    };
     // the lists as they were read, by their kind: {rows, readAt}. A kind that is not in here is
     // read when its list is shown next
     const lists = new Map();
@@ -739,14 +809,14 @@
      * Creates the icon of the extension, which says what the extension added at that place when
      * the mouse rests on it.
      *
-     * @param {string} says what the extension added there, in one sentence
+     * @param {string} says the name of the extension and what it added there, in one sentence
      * @returns {HTMLImageElement} the icon
      */
     function icon(says) {
         const image = make('img', 'icon');
         image.src = ICON;
         image.alt = MADE_BY;
-        image.title = `${MADE_BY}: ${says}`;
+        image.title = says;
         image.width = 16;
         image.height = 16;
         return image;
@@ -763,24 +833,42 @@
      * @returns {string|undefined} what to say; nothing for any other answer
      */
     function refusal(path, method, status, answer) {
-        const rights = RIGHTS[path.slice(MESSAGES.length).split('/', 1)[0]];
+        const [kind] = path.slice(MESSAGES.length).split('/', 1);
+        const rights = RIGHTS[kind];
         if (status !== 403 || !rights || !path.startsWith(MESSAGES)) {
             return;
         }
         const code = answer?.errorcode;
-        const said =
-            typeof answer?.message === 'string' && answer.message
-                ? `(Marketing Cloud said: ${answer.message}${code === undefined || code === null ? '' : `, error ${code}`}.)`
-                : '(Marketing Cloud answered with 403.)';
+        const message = typeof answer?.message === 'string' ? answer.message : '';
+        let said = t('(Marketing Cloud answered with 403.)');
+        if (message) {
+            said =
+                code === undefined || code === null
+                    ? t('(Marketing Cloud said: {message}.)', { message })
+                    : t('(Marketing Cloud said: {message}, error {code}.)', { message, code });
+        }
         if (Number(code) === RULE_NOT_SET) {
-            return `Marketing Cloud says a business rule this needs is not set for this business unit: no role of your user changes that. ${said}`;
+            return t(
+                'Marketing Cloud says a business rule this needs is not set for this business unit: no role of your user changes that. {said}',
+                { said },
+            );
         }
         const doing = DOING[method] ?? 'change';
         const permission = rights[doing === 'read' ? 'read' : 'change'];
         const who = permission
-            ? `Salesforce names the permission ${permission} for this: ask your admin to give it to your role (Setup › Users › your user › Manage Roles).`
-            : `Salesforce does not document which permission this needs: ask your admin ${rights.ask}, or to give you the role Marketing Cloud Administrator.`;
-        return `Your Marketing Cloud user may not ${doing} transactional ${rights.name} messages. ${who} ${SIGN_IN_AGAIN} ${said}`;
+            ? t(
+                  'Salesforce names the permission {permission} for this: ask your admin to give it to your role (Setup › Users › your user › Manage Roles).',
+                  { permission },
+              )
+            : t(
+                  'Salesforce does not document which permission this needs: ask your admin {kind, select, push {to check your MobilePush roles} ott {to check your access to the Chat Messaging package} other {to check your Email Studio and Journey Builder roles}}, or to give you the role Marketing Cloud Administrator.',
+                  { kind },
+              );
+        const may = t(
+            'Your Marketing Cloud user may not {doing, select, read {read} create {create} delete {delete} other {change}} transactional {kind, select, sms {SMS} push {push} ott {OTT} other {email}} messages.',
+            { doing, kind },
+        );
+        return `${may} ${who} ${SIGN_IN_AGAIN()} ${said}`;
     }
 
     /**
@@ -796,7 +884,9 @@
         if (!isAllowed(path, method)) {
             // never sent: what is read only here stays as it is
             throw new Error(
-                'These messages are read only here. Change them in Journey Builder, in their transactional send journey.',
+                t(
+                    'These messages are read only here. Change them in Journey Builder, in their transactional send journey.',
+                ),
             );
         }
         let response;
@@ -814,7 +904,7 @@
                 redirect: 'error',
             });
         } catch {
-            const error = new Error('Marketing Cloud did not answer. Are you still logged in?');
+            const error = new Error(t('Marketing Cloud did not answer. Are you still logged in?'));
             // after a request that changes something, nobody knows whether it was carried out
             error.isUnanswered = true;
             throw error;
@@ -832,7 +922,7 @@
             const error = new Error(
                 refusal(path, method, response.status, answer) ||
                     answer?.message ||
-                    `Marketing Cloud answered with ${response.status}.`,
+                    t('Marketing Cloud answered with {status}.', { status: response.status }),
             );
             error.status = response.status;
             throw error;
@@ -1158,7 +1248,7 @@
     // the settings of an app, where its custom keys are set up
     const appLink = (id) =>
         screenLink(
-            'Open this app’s settings in MobilePush',
+            t('Open this app’s settings in MobilePush'),
             'MobilePush/mobilepush/%23!/administration/app',
             id,
         );
@@ -1170,19 +1260,18 @@
     /**
      * Builds a note on what the settings of MobileConnect mean for a form, with the way there.
      *
-     * @param {string} before what it says before the link
-     * @param {string} after what it says after it
+     * @param {unknown[]} pieces what it says, with the link to those settings among it
      * @returns {HTMLElement} the note
      */
-    function accountNote(before, after) {
+    function accountNote(pieces) {
         const said = make('p', 'account-note');
-        said.append(before, setupLink(), after);
+        said.append(...pieces);
         return said;
     }
     // a code of MobileConnect, where its keywords are; by the id the list of codes has for it
     const codeLink = (id) =>
         screenLink(
-            'Open this code in MobileConnect',
+            t('Open this code in MobileConnect'),
             'MobileConnect/MobileConnectFuel3/%23!/administration/code',
             id,
         );
@@ -1211,7 +1300,7 @@
             return;
         }
         return screenLink(
-            'Open in Content Builder',
+            t('Open in Content Builder'),
             `Content%20Builder/ux-tools/${unit.value}/asset`,
             asset,
         );
@@ -1296,7 +1385,7 @@
             link:
                 unit && asset.id
                     ? screenLink(
-                          'Open in Content Builder',
+                          t('Open in Content Builder'),
                           `Content%20Builder/ux-tools/${unit.value}/asset`,
                           asset.id,
                       )
@@ -1333,7 +1422,7 @@
             return;
         }
         return hashLink(
-            'Open in Contact Builder',
+            t('Open in Contact Builder'),
             `#app/Contact%20Builder/contactsmeta/admin.html?ux-tools=${unit.value}%23admin/data-extension/${found.id}`,
         );
     }
@@ -1357,7 +1446,7 @@
             return;
         }
         return hashLink(
-            'Open its folder in Email Studio',
+            t('Open its folder in Email Studio'),
             `#app/Email/C12/Default.aspx?entityType=none&entityID=0&ks=ks&ux-tools=${unit.value}.r.Subscribers.lists.${folder}%23Subscribers`,
         );
     }
@@ -1436,7 +1525,7 @@
                 );
                 const said = found?.views?.push?.meta?.options?.customBlockData;
                 return PUSH_TEXTS.map(([name, label]) => ({
-                    label,
+                    label: label(),
                     name,
                     text: said?.[name],
                 })).filter(({ text }) => typeof text === 'string' && text);
@@ -1495,7 +1584,9 @@
      */
     async function write(kind, key, method, content) {
         if (kind.isReadOnly) {
-            throw new Error(`Transactional ${kind.title} messages are read only here.`);
+            throw new Error(
+                t('Transactional {kind} messages are read only here.', { kind: kind.title() }),
+            );
         }
         // a new one is sent to the definitions themselves, with its key in what is sent
         const path = method === 'POST' ? '' : `/${encodeURIComponent(key)}`;
@@ -1603,12 +1694,12 @@
             ? value.map((item) => [item.key, item.value ?? ''])
             : Object.entries(value);
         if (entries.length === 0) {
-            return make('span', 'value', '(none)');
+            return make('span', 'value', t('(none)'));
         }
         const list = make('dl', 'fields');
         for (const [key, part] of entries) {
             const at = path ? `${path}.${key}` : key;
-            const title = make('dt', undefined, LABELS.get(at) ?? key);
+            const title = make('dt', undefined, labelOf(at) ?? key);
             title.title = at;
             // the id of a definition is for the API only: shown greyed out, as the keys behind a name are
             const cell = make('dd', at === 'definitionId' ? 'id' : undefined);
@@ -1684,7 +1775,8 @@
      * @param {...Node} before what stays above it
      */
     function fail(error, ...before) {
-        fill(...before, make('p', 'error', `That did not work: ${error?.message || error}`));
+        const message = String(error?.message || error);
+        fill(...before, make('p', 'error', t('That did not work: {message}', { message })));
     }
 
     /**
@@ -1770,7 +1862,7 @@
     async function remove(kind, shown, box) {
         const mine = ++asked;
         const key = shown.definitionKey;
-        const called = `“${shown.name}” (key ${key})`;
+        const called = { name: String(shown.name), key };
         let isSent = false;
         for (const button of box.querySelectorAll('button')) {
             button.disabled = true;
@@ -1785,7 +1877,9 @@
             }
             if (JSON.stringify(held) !== JSON.stringify(shown)) {
                 throw new Error(
-                    'what Marketing Cloud holds under this key is no longer what is shown here. Was the business unit changed in another tab? Open the message again.',
+                    t(
+                        'what Marketing Cloud holds under this key is no longer what is shown here. Was the business unit changed in another tab? Open the message again.',
+                    ),
                 );
             }
             isSent = true;
@@ -1793,7 +1887,7 @@
             noteDelete(kind);
             // an answer that comes after the user went elsewhere is not shown; the lists are read anew
             if (mine === asked) {
-                openList(kind, `Deleted ${called}.`);
+                openList(kind, t('Deleted “{name}” (key {key}).', called));
             }
         } catch (ex) {
             // a delete that went out and got no answer may have been carried out
@@ -1807,11 +1901,16 @@
             if (isSent && ex.isUnanswered) {
                 openList(
                     kind,
-                    `It is not known whether ${called} was deleted: ${ex.message} Look for it in the list.`,
+                    t(
+                        'It is not known whether “{name}” (key {key}) was deleted: {message} Look for it in the list.',
+                        { ...called, message: ex.message },
+                    ),
                 );
                 return;
             }
-            box.replaceChildren(make('p', 'error', `Not deleted: ${ex.message}`));
+            box.replaceChildren(
+                make('p', 'error', t('Not deleted: {message}', { message: ex.message })),
+            );
         }
     }
 
@@ -1827,21 +1926,21 @@
             return;
         }
         const box = make('div', 'confirm');
-        const yes = make('button', 'delete', 'Delete it');
-        const no = make('button', 'keep', 'Keep it');
+        const yes = make('button', 'delete', t('Delete it'));
+        const no = make('button', 'keep', t('Keep it'));
         yes.type = 'button';
         no.type = 'button';
         yes.addEventListener('click', () => remove(kind, shown, box));
         no.addEventListener('click', () => box.replaceWith(button));
-        box.append(
-            make(
-                'p',
-                undefined,
-                `Delete “${shown.name}” (key ${shown.definitionKey}, status ${shown.status}) for good? Marketing Cloud cannot bring it back, and whatever still sends with this key will fail.`,
-            ),
-            yes,
-            no,
+        const question = t(
+            'Delete “{name}” (key {key}, status {status}) for good? Marketing Cloud cannot bring it back, and whatever still sends with this key will fail.',
+            {
+                name: shown.name,
+                key: shown.definitionKey,
+                status: shown.status,
+            },
         );
+        box.append(make('p', undefined, question), yes, no);
         button.replaceWith(box);
     }
 
@@ -1956,7 +2055,7 @@
         const tell = () => {
             const value = input.value.trim();
             sent.hidden = !entries || !value;
-            sent.textContent = entryOf(value) ? value : NOT_LISTED;
+            sent.textContent = entryOf(value) ? value : NOT_LISTED();
         };
         // shows what the field of the form holds: by its name, when the list has one for it
         const paint = () => {
@@ -2014,12 +2113,12 @@
         const isBarred = (entry) => entry.value !== kept && isOff(entry.value);
         // said under the field while it holds the id of such an entry, however it came there;
         // the form is not sent then
-        const refused = make('span', 'refused', APP_REFUSED);
+        const refused = make('span', 'refused', APP_REFUSED());
         refused.hidden = true;
         const check = () => {
             const value = input.value.trim();
             refused.hidden = value === kept || !isOff(value);
-            input.setCustomValidity(refused.hidden ? '' : APP_REFUSED);
+            input.setCustomValidity(refused.hidden ? '' : APP_REFUSED());
         };
         if (credentials) {
             box.append(refused);
@@ -2033,13 +2132,18 @@
         // it was last changed
         const moreOf = (entry) => {
             const views = only?.isTold && entry.views?.length > 0 && entry.views.join(', ');
-            const change = [
-                typeof entry.modified === 'string' && entry.modified && formatDate(entry.modified),
-                typeof entry.by === 'string' && entry.by && `by ${entry.by}`,
-            ]
-                .filter(Boolean)
-                .join(' ');
-            return joined(views, folderOf(entry), change && `modified ${change}`);
+            const when =
+                typeof entry.modified === 'string' && entry.modified
+                    ? formatDate(entry.modified)
+                    : '';
+            const user = typeof entry.by === 'string' ? entry.by : '';
+            let change = user && t('modified by {user}', { user });
+            if (when) {
+                change = user
+                    ? t('modified {when} by {user}', { when, user })
+                    : t('modified {when}', { when });
+            }
+            return joined(views, folderOf(entry), change);
         };
         const draw = () => {
             const current = input.value.trim();
@@ -2059,7 +2163,7 @@
                     option.id = `${id}-${entries.indexOf(entry)}`;
                     option.setAttribute('role', 'option');
                     option.setAttribute('aria-selected', String(entry.value === current));
-                    const more = joined(moreOf(entry), isOff(entry.value) && NO_CREDENTIALS);
+                    const more = joined(moreOf(entry), isOff(entry.value) && NO_CREDENTIALS());
                     option.append(
                         make('span', 'combo-name', entry.label || entry.value),
                         ...(more ? [make('span', 'combo-more', more)] : []),
@@ -2080,11 +2184,11 @@
                     return option;
                 }),
             );
-            status.textContent = NOTHING_MATCHES;
+            status.textContent = NOTHING_MATCHES();
             if (!entries) {
-                status.textContent = READING;
+                status.textContent = READING();
             } else if (entries.length === 0) {
-                status.textContent = NOTHING_OFFERED;
+                status.textContent = NOTHING_OFFERED();
             }
             status.hidden = shown.length > 0;
             if (at && !drop.hidden) {
@@ -2215,7 +2319,7 @@
                 face.removeAttribute(attribute);
             }
             drop.replaceWith(
-                make('span', 'help', refusedOffers.has(name) ? NO_RIGHTS_LIST : NO_LIST),
+                make('span', 'help', refusedOffers.has(name) ? NO_RIGHTS_LIST() : NO_LIST()),
             );
         };
         // the folders come when they come, and are done without when they do not
@@ -2266,7 +2370,10 @@
         select.replaceChildren(
             choice('', hint),
             ...entries.map((entry) => choice(entry.value, entry.label || entry.value)),
-            ...(isMissing ? [choice(kept, kept + NOT_FOUND)] : []),
+            // said of a stored code or keyword that the lists of the business unit do not hold
+            ...(isMissing
+                ? [choice(kept, t('{value} — not found in this business unit', { value: kept }))]
+                : []),
         );
         select.value = [...select.options].some((item) => item.value === value) ? value : '';
     }
@@ -2278,8 +2385,8 @@
      * field held is kept, also when the lists do not have it.
      *
      * @param {Map.<string, HTMLElement>} inputs the fields of the form by their path; gets the lists in place of the text fields
-     * @param {{path: string, label: string, choose: string}} first the field that is chosen first, such as the code
-     * @param {{path: string, label: string, choose: string}} second the field that depends on it, such as the keyword
+     * @param {{path: string, label: string, choose: string, chooseHint: () => string, firstHint: () => string, noneHint: () => string}} first the field that is chosen first, such as the code, with what its list and the other one say in place of a choice
+     * @param {{path: string, label: string, choose: string, chooseHint: () => string}} second the field that depends on it, such as the keyword
      */
     async function chooseBoth(inputs, first, second) {
         const typed = [inputs.get(first.path), inputs.get(second.path)];
@@ -2305,29 +2412,27 @@
             }
             return select;
         });
-        const [one, other] = [first.label.toLowerCase(), second.label.toLowerCase()];
         const offerDependents = (value) => {
             const within = chosen.value;
             // an entry that does not say what it belongs to is offered everywhere
             const own = dependents.filter((entry) => String(entry.within ?? within) === within);
             // what was stored belongs to what it was stored with
             const kept = within === stored[0] ? stored[1] : '';
-            let hint = `Choose the ${one} first`;
+            let hint = first.firstHint();
             if (within) {
-                hint =
-                    kept || own.length > 0 ? `Choose a ${other} …` : `This ${one} has no ${other}`;
+                hint = kept || own.length > 0 ? second.chooseHint() : first.noneHint();
             }
             offer(dependent, hint, within ? own : [], kept, value);
             dependent.disabled = !within;
         };
-        offer(chosen, `Choose a ${one} …`, all, stored[0], stored[0]);
+        offer(chosen, first.chooseHint(), all, stored[0], stored[0]);
         offerDependents(stored[1]);
         // below the keywords: the way to the code that is chosen, where a keyword can be added,
         // and what reads both lists again afterwards
         const tools = make('div', 'code-tools');
         // stands in until the first code is pointed to
         let link = make('a');
-        const help = make('span', 'help', 'Add a keyword there, then reload the keywords.');
+        const help = make('span', 'help', t('Add a keyword there, then reload the keywords.'));
         const point = () => {
             const id = all.find((entry) => entry.value === chosen.value)?.id;
             const isKnown = typeof id === 'string' && id !== '';
@@ -2339,8 +2444,8 @@
         };
         const reload = make('button', 'refresh');
         reload.type = 'button';
-        reload.title = RELOAD_KEYWORDS;
-        reload.setAttribute('aria-label', RELOAD_KEYWORDS);
+        reload.title = RELOAD_KEYWORDS();
+        reload.setAttribute('aria-label', RELOAD_KEYWORDS());
         reload.append(reloadSign());
         const failed = make('span', 'reload-failed');
         failed.hidden = true;
@@ -2360,11 +2465,11 @@
             if (fresh.every((entries) => entries?.length)) {
                 [all, dependents] = fresh;
                 const keyword = dependent.value;
-                offer(chosen, `Choose a ${one} …`, all, stored[0], chosen.value);
+                offer(chosen, first.chooseHint(), all, stored[0], chosen.value);
                 offerDependents(keyword);
                 point();
             } else {
-                failed.textContent = 'The lists could not be read again. They are as they were.';
+                failed.textContent = t('The lists could not be read again. They are as they were.');
                 failed.hidden = false;
             }
             isReading = false;
@@ -2418,7 +2523,7 @@
         const title = make(
             spec.suggest ? 'label' : 'span',
             'label',
-            spec.label + (spec.isRequired ? ' *' : ''),
+            spec.label() + (spec.isRequired ? ' *' : ''),
         );
         if (spec.input === 'textarea') {
             // names the code editor that may take the place of the field
@@ -2445,10 +2550,10 @@
             row.append(...(input.type === 'checkbox' ? [input, title] : [title, input]));
         }
         if (spec.help) {
-            row.append(make('span', 'help', spec.help));
+            row.append(make('span', 'help', spec.help()));
         }
         if (isNew && spec.whenNew) {
-            row.append(make('span', 'help', spec.whenNew));
+            row.append(make('span', 'help', spec.whenNew()));
         }
         return { row, input };
     }
@@ -2495,7 +2600,7 @@
             const isFixed = typeof value === 'object' && value !== null;
             if (isFixed) {
                 input.disabled = true;
-                input.title = 'This value cannot be changed here.';
+                input.title = t('This value cannot be changed here.');
             } else {
                 input.value = value === undefined || value === null ? '' : String(value);
             }
@@ -2508,7 +2613,7 @@
                 add(item.key, item);
             }
         }
-        const title = make('span', 'help', 'Custom keys of the app');
+        const title = make('span', 'help', t('Custom keys of the app'));
         // the fields on show: those of what is stored and stays, then those of the app that is
         // chosen
         const shown = () => [
@@ -2546,7 +2651,9 @@
                     make(
                         'strong',
                         undefined,
-                        'These custom keys are not set up on the app. They will be removed when you save this message.',
+                        t(
+                            'These custom keys are not set up on the app. They will be removed when you save this message.',
+                        ),
                     ),
                     list,
                     appLink(app.value.trim()),
@@ -2724,7 +2831,7 @@
      * @param {unknown} text the message
      * @param {string} [label] what the field is called, for a screen reader
      */
-    async function codeView(cell, text, label = LABELS.get('content.message')) {
+    async function codeView(cell, text, label = labelOf('content.message')) {
         if (!cell || typeof text !== 'string' || !text) {
             return;
         }
@@ -2925,20 +3032,20 @@
         let editor;
         const person = make('button', 'person');
         person.type = 'button';
-        person.title = PERSONALIZE;
-        person.setAttribute('aria-label', PERSONALIZE);
+        person.title = PERSONALIZE();
+        person.setAttribute('aria-label', PERSONALIZE());
         person.setAttribute('aria-haspopup', 'listbox');
         person.setAttribute('aria-expanded', 'false');
         person.append(personSign());
         // not there until there is something to insert
         person.hidden = true;
         const size = make('span', 'count');
-        const reveal = make('button', 'keep', SHOW_NON_GSM);
+        const reveal = make('button', 'keep', SHOW_NON_GSM());
         reveal.type = 'button';
         const drop = make('div', 'combo-drop');
         const list = make('div', 'combo-list');
         list.setAttribute('role', 'listbox');
-        list.setAttribute('aria-label', PERSONALIZE);
+        list.setAttribute('aria-label', PERSONALIZE());
         list.id = `${NAME}-personalize`;
         list.tabIndex = -1;
         drop.hidden = true;
@@ -2956,9 +3063,11 @@
         const count = () => {
             const { count: characters, others } = measure(input.value);
             size.textContent = joined(
-                `${characters} ${characters === 1 ? 'character' : 'characters'}`,
-                others.length > 0 && `${others.length} not in the GSM alphabet`,
-                input.value.includes('%%') && 'length depends on personalization',
+                t('{count, plural, one {{count} character} other {{count} characters}}', {
+                    count: characters,
+                }),
+                others.length > 0 && t('{count} not in the GSM alphabet', { count: others.length }),
+                input.value.includes('%%') && t('length depends on personalization'),
             );
             // only the editor can mark them
             reveal.hidden = !editor || others.length === 0;
@@ -3176,12 +3285,16 @@
         if (added.length > 0) {
             definition.options = { ...definition.options, customKeys: added };
         }
-        const called = `“${definition.name}” (key ${definition.definitionKey})`;
+        const called = { name: String(definition.name), key: definition.definitionKey };
         try {
             await write(kind, definition.definitionKey, 'POST', definition);
             // an answer that comes after the user went elsewhere is not shown
             if (mine === asked) {
-                openDetails(kind, definition.definitionKey, `Created ${called}.`);
+                openDetails(
+                    kind,
+                    definition.definitionKey,
+                    t('Created “{name}” (key {key}).', called),
+                );
             }
         } catch (ex) {
             if (mine !== asked) {
@@ -3190,12 +3303,15 @@
             if (ex.isUnanswered) {
                 openList(
                     kind,
-                    `It is not known whether ${called} was created: ${ex.message} Look for it in the list.`,
+                    t(
+                        'It is not known whether “{name}” (key {key}) was created: {message} Look for it in the list.',
+                        { ...called, message: ex.message },
+                    ),
                 );
                 return;
             }
             // what was typed stays, to be put right
-            says.textContent = `Not created: ${ex.message}`;
+            says.textContent = t('Not created: {message}', { message: ex.message });
             says.hidden = false;
             for (const button of buttons) {
                 button.disabled = false;
@@ -3318,7 +3434,7 @@
         // what an earlier try said no longer holds
         says.hidden = true;
         if (paths.length === 0 && removed.length === 0) {
-            says.textContent = 'Nothing was changed, so nothing was sent.';
+            says.textContent = t('Nothing was changed, so nothing was sent.');
             says.hidden = false;
             return;
         }
@@ -3326,7 +3442,7 @@
         for (const button of buttons) {
             button.disabled = true;
         }
-        const called = `“${loaded.name}” (key ${key})`;
+        const called = { name: String(loaded.name), key };
         // how far it got: the check before, the request itself, the look at what came of it
         let step = 'check';
         try {
@@ -3342,12 +3458,16 @@
                 keys.draw();
                 if (!fresh) {
                     throw new Error(
-                        'the custom keys of the app could not be checked, so nothing was removed. Try again.',
+                        t(
+                            'the custom keys of the app could not be checked, so nothing was removed. Try again.',
+                        ),
                     );
                 }
                 if (JSON.stringify(keys.printed()) !== JSON.stringify(removed)) {
                     throw new Error(
-                        'the custom keys of the app have changed. Check the form and save again.',
+                        t(
+                            'the custom keys of the app have changed. Check the form and save again.',
+                        ),
                     );
                 }
                 ({ changes, paths } = collect());
@@ -3361,7 +3481,9 @@
             }
             if (JSON.stringify(current) !== JSON.stringify(loaded)) {
                 throw new Error(
-                    'what Marketing Cloud holds under this key is no longer what this form was filled from. Was it changed meanwhile, or the business unit changed in another tab? Open the message again.',
+                    t(
+                        'what Marketing Cloud holds under this key is no longer what this form was filled from. Was it changed meanwhile, or the business unit changed in another tab? Open the message again.',
+                    ),
                 );
             }
             step = 'send';
@@ -3395,8 +3517,11 @@
                 kind,
                 now,
                 missed.length === 0
-                    ? `Saved ${called}.`
-                    : `Marketing Cloud answered that ${called} was saved, but these fields are not as they were sent: ${missed.join(', ')}. See below what it holds now.`,
+                    ? t('Saved “{name}” (key {key}).', called)
+                    : t(
+                          'Marketing Cloud answered that “{name}” (key {key}) was saved, but these fields are not as they were sent: {fields}. See below what it holds now.',
+                          { ...called, fields: missed.join(', ') },
+                      ),
             );
         } catch (ex) {
             if (mine !== asked) {
@@ -3406,7 +3531,10 @@
                 openDetails(
                     kind,
                     key,
-                    `Marketing Cloud answered that ${called} was saved, but it could not be read again: ${ex.message}`,
+                    t(
+                        'Marketing Cloud answered that “{name}” (key {key}) was saved, but it could not be read again: {message}',
+                        { ...called, message: ex.message },
+                    ),
                 );
                 return;
             }
@@ -3414,12 +3542,15 @@
                 openDetails(
                     kind,
                     key,
-                    `It is not known whether ${called} was saved: ${ex.message} See below what Marketing Cloud holds now.`,
+                    t(
+                        'It is not known whether “{name}” (key {key}) was saved: {message} See below what Marketing Cloud holds now.',
+                        { ...called, message: ex.message },
+                    ),
                 );
                 return;
             }
             // nothing was saved; what was typed stays, to be put right
-            says.textContent = `Not saved: ${ex.message}`;
+            says.textContent = t('Not saved: {message}', { message: ex.message });
             says.hidden = false;
             for (const button of buttons) {
                 button.disabled = false;
@@ -3456,21 +3587,20 @@
                 const box = inputs.get(path);
                 box.disabled ||= !box.checked && filled.get(path) !== true;
             }
-            inputs
-                .get(boxes.at(-1).path)
-                .closest(`.${NAME}-field`)
-                .after(accountNote('Link shortening is switched off for this account (', ').'));
+            // one sentence with the link as a part of it, so that each language can order it its way
+            const said = parts('Link shortening is switched off for this account ({link}).', {
+                link: setupLink(),
+            });
+            inputs.get(boxes.at(-1).path).closest(`.${NAME}-field`).after(accountNote(said));
         }
-        if (message && account.isBlockedOut === true) {
-            message
-                .closest(`.${NAME}-field`)
-                .before(
-                    accountNote(
-                        'This account has a send blockout window (',
-                        '); messages may be held back during it.',
-                    ),
-                );
+        if (!message || account.isBlockedOut !== true) {
+            return;
         }
+        const said = parts(
+            'This account has a send blockout window ({link}); messages may be held back during it.',
+            { link: setupLink() },
+        );
+        message.closest(`.${NAME}-field`).before(accountNote(said));
     }
 
     /**
@@ -3516,7 +3646,7 @@
                 // also the field that is on show in its place, if one is
                 for (const fixed of [input, faces.get(input) ?? input]) {
                     fixed.disabled = true;
-                    fixed.title = 'This value cannot be changed here.';
+                    fixed.title = t('This value cannot be changed here.');
                 }
             } else if (isTick) {
                 input.checked = value === true;
@@ -3569,10 +3699,10 @@
         }
         const says = make('p', 'error');
         says.hidden = true;
-        const send = make('button', 'save', loaded ? 'Save' : 'Create');
+        const send = make('button', 'save', t(loaded ? 'Save' : 'Create'));
         send.type = 'submit';
         send.setAttribute(FORMAT_SAVE, '');
-        const cancel = make('button', 'keep', 'Cancel');
+        const cancel = make('button', 'keep', t('Cancel'));
         cancel.type = 'button';
         cancel.addEventListener('click', () =>
             loaded ? openDetails(kind, loaded.definitionKey) : openList(kind),
@@ -3604,16 +3734,10 @@
                 contentTools(inputs.get(spec.path));
             }
         }
-        fill(
-            make(
-                'h3',
-                'title',
-                loaded
-                    ? `Edit “${loaded.name}” (key ${loaded.definitionKey})`
-                    : `New ${kind.title} message`,
-            ),
-            form,
-        );
+        const heading = loaded
+            ? t('Edit “{name}” (key {key})', { name: loaded.name, key: loaded.definitionKey })
+            : t('New {kind} message', { kind: kind.title() });
+        fill(make('h3', 'title', heading), form);
         name.focus();
         for (const spec of kind.fields) {
             if (spec.input === 'textarea') {
@@ -3630,17 +3754,17 @@
      * @param {string} [notice] what just happened, to say above the details
      */
     function showDetails(kind, definition, notice) {
-        const back = make('button', 'back', `← All ${kind.title} messages`);
+        const back = make('button', 'back', t('← All {kind} messages', { kind: kind.title() }));
         back.type = 'button';
         back.addEventListener('click', () => openList(kind));
         const actions = make('div', 'actions');
         actions.append(back);
         // a message that is read only here has nothing to edit or delete it with
         if (!kind.isReadOnly) {
-            const edit = make('button', 'keep', 'Edit');
+            const edit = make('button', 'keep', t('Edit'));
             edit.type = 'button';
             edit.addEventListener('click', () => openForm(kind, definition));
-            const erase = make('button', 'delete', 'Delete');
+            const erase = make('button', 'delete', t('Delete'));
             erase.type = 'button';
             erase.addEventListener('click', () => confirmDelete(kind, definition, erase));
             const does = make('div', 'does');
@@ -3666,16 +3790,19 @@
             if (stray.length === 0) {
                 return;
             }
+            const keys = stray.join(', ');
             warning.append(
                 make(
                     'strong',
                     undefined,
-                    `Custom keys the app does not define: ${stray.join(', ')}`,
+                    t('Custom keys the app does not define: {keys}', { keys }),
                 ),
                 make(
                     'p',
                     undefined,
-                    'Marketing Cloud no longer accepts them for this app. Saving this message here removes them. To keep them, add them to the app first.',
+                    t(
+                        'Marketing Cloud no longer accepts them for this app. Saving this message here removes them. To keep them, add them to the app first.',
+                    ),
                 ),
                 appLink(definition.applicationId),
             );
@@ -3690,7 +3817,9 @@
 
                 row.classList.add(`${NAME}-stray-key`);
                 row.nextElementSibling.classList.add(`${NAME}-stray-key`);
-                row.nextElementSibling.append(make('span', 'stray-note', 'not defined on the app'));
+                row.nextElementSibling.append(
+                    make('span', 'stray-note', t('not defined on the app')),
+                );
             }
         };
         const keyed = kind.fields.find((spec) => spec.isKeyed)?.path;
@@ -3771,7 +3900,7 @@
             }
             // one address per line; seen live: they may be AMPscript
             const lines = value.filter((item) => typeof item === 'string' && item);
-            codeView(cellOf(path), lines.join('\n'), LABELS.get(path));
+            codeView(cellOf(path), lines.join('\n'), labelOf(path));
         }
     }
 
@@ -3787,7 +3916,7 @@
         // the link to the panel names this message from here on
         links?.show(LINK, kind.id, key);
         const said = notice ? [make('p', 'notice', notice)] : [];
-        fill(...said, make('p', 'hint', 'Loading …'));
+        fill(...said, make('p', 'hint', t('Loading …')));
         const before = changed;
         try {
             const definition = await readDefinition(kind, key);
@@ -3871,7 +4000,9 @@
                     continue;
                 }
 
-                const says = `Custom keys the app does not define: ${stray.join(', ')}`;
+                const says = t('Custom keys the app does not define: {keys}', {
+                    keys: stray.join(', '),
+                });
                 const sign = make('span', 'warn', '⚠');
                 sign.setAttribute('role', 'img');
                 sign.setAttribute('aria-label', says);
@@ -3889,7 +4020,7 @@
 
         element.tabIndex = 0;
         element.dataset.key = key;
-        element.title = 'Show the details';
+        element.title = t('Show the details');
         element.addEventListener('click', () => openDetails(kind, key));
         element.addEventListener('keydown', (event) => {
             if (event.key === 'Enter') {
@@ -3963,8 +4094,8 @@
         const content = element.createTBody();
         const none = make('p', 'hint');
         const pager = make('div', 'pager');
-        const previous = make('button', 'previous', '← Previous');
-        const next = make('button', 'next', 'Next →');
+        const previous = make('button', 'previous', t('← Previous'));
+        const next = make('button', 'next', t('Next →'));
         const range = make('span', 'range');
         const progress = make('span', 'progress');
         // the rows whose details can be asked for, by their key
@@ -3999,7 +4130,7 @@
                 );
                 const sort = cell.firstChild;
                 sort.disabled = 'detail' in cell.dataset && !isDone();
-                sort.title = sort.disabled ? SORT_LATER : SORT;
+                sort.title = sort.disabled ? SORT_LATER() : SORT();
             }
         };
         const draw = () => {
@@ -4029,10 +4160,16 @@
             }
             none.hidden = shown.length > 0;
             none.textContent = view.status
-                ? `No message with the status ${view.status} matches what you search for.`
-                : 'No message matches what you search for.';
+                ? t('No message with the status {status} matches what you search for.', {
+                      status: view.status,
+                  })
+                : t('No message matches what you search for.');
             pager.hidden = last === 0;
-            range.textContent = `${from + 1}–${from + shown.length} of ${found.length}`;
+            range.textContent = t('{from}–{to} of {count}', {
+                from: from + 1,
+                to: from + shown.length,
+                count: found.length,
+            });
             previous.disabled = view.page === 0;
             next.disabled = view.page === last;
         };
@@ -4051,10 +4188,16 @@
         const tell = () => {
             progress.hidden = missing.size === 0;
             if (isDone()) {
-                progress.textContent = `${missing.size} of ${keyed.size} details could not be read`;
-                progress.title = UNREAD;
+                progress.textContent = t('{missing} of {count} details could not be read', {
+                    missing: missing.size,
+                    count: keyed.size,
+                });
+                progress.title = UNREAD();
             } else {
-                progress.textContent = `details ${keyed.size - missing.size} of ${keyed.size}`;
+                progress.textContent = t('details {read} of {count}', {
+                    read: keyed.size - missing.size,
+                    count: keyed.size,
+                });
                 progress.title = '';
             }
         };
@@ -4122,7 +4265,7 @@
             if (isDetail) {
                 cell.dataset.detail = '';
             }
-            const sort = make('button', 'sort', title);
+            const sort = make('button', 'sort', title());
             sort.type = 'button';
             sort.addEventListener('click', () => {
                 view.isReversed = view.field === field && !view.isReversed;
@@ -4133,15 +4276,18 @@
             cell.append(sort);
             head.append(cell);
         }
-        const by = EITHER.format([
-            'name',
-            'key',
-            ...late.map((column) => column.title.toLowerCase()),
-        ]);
+        // writes what a list is searched by, in the language of the user: "name or key"
+        const either = new Intl.ListFormat(globalThis.sfmcUxToolsText?.language ?? 'en', {
+            type: 'disjunction',
+        });
+        const by = either.format([t('name'), t('key'), ...late.map((column) => column.searched())]);
         const search = make('input', 'search');
         search.type = 'search';
-        search.placeholder = `Search ${by}`;
-        search.setAttribute('aria-label', `Search the ${kind.title} messages by ${by}`);
+        search.placeholder = t('Search {by}', { by });
+        search.setAttribute(
+            'aria-label',
+            t('Search the {kind} messages by {by}', { kind: kind.title(), by }),
+        );
         search.value = view.search;
         search.addEventListener('input', () => {
             view.search = search.value;
@@ -4149,7 +4295,7 @@
             draw();
         });
         const status = make('select', 'status');
-        status.setAttribute('aria-label', 'Show by status');
+        status.setAttribute('aria-label', t('Show by status'));
         // how many messages have each status that occurs, the known ones first; counted again
         // when rows are left out
         const count = () => {
@@ -4160,7 +4306,7 @@
                 }
             }
             status.replaceChildren(
-                choice('', `All (${rows.length})`),
+                choice('', t('All ({count})', { count: rows.length })),
                 ...[
                     ...STATUSES.filter((name) => counts.has(name)),
                     ...counts
@@ -4248,8 +4394,8 @@
     function showList(kind, { rows, readAt }, said) {
         const refresh = make('button', 'refresh');
         refresh.type = 'button';
-        refresh.title = REFRESH;
-        refresh.setAttribute('aria-label', REFRESH);
+        refresh.title = REFRESH();
+        refresh.setAttribute('aria-label', REFRESH());
         refresh.append(reloadSign());
         refresh.addEventListener('click', () => {
             lists.delete(kind.id);
@@ -4263,29 +4409,26 @@
         const read = make(
             'span',
             'read',
-            `read ${readAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`,
+            t('read {time}', {
+                time: readAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
+            }),
         );
         // the time alone does not tell a list that was read on another day
         read.title = readAt.toLocaleString();
         const bar = make('div', 'bar');
         // a message that is read only here cannot be created here either
         if (!kind.isReadOnly) {
-            const create = make('button', 'new', `New ${kind.title} message`);
+            const create = make('button', 'new', t('New {kind} message', { kind: kind.title() }));
             create.type = 'button';
             create.addEventListener('click', () => openForm(kind));
             bar.append(create);
         }
         bar.append(refresh, read);
         if (rows.length === 0) {
-            fill(
-                ...said,
-                bar,
-                make(
-                    'p',
-                    'hint',
-                    `This business unit has no transactional ${kind.title} messages.`,
-                ),
-            );
+            const none = t('This business unit has no transactional {kind} messages.', {
+                kind: kind.title(),
+            });
+            fill(...said, bar, make('p', 'hint', none));
             return;
         }
         const mine = asked;
@@ -4299,25 +4442,14 @@
      * Marks the tab of a kind of message as the one on show, and says what is to be said of that
      * kind above whatever the panel shows of it.
      *
-     * @param {{id: string, note?: Array}} kind kind of message
+     * @param {{id: string, note?: () => unknown[]}} kind kind of message, with what builds its note
      */
     function select(kind) {
         links?.show(LINK, kind.id);
         for (const tab of tabs.children) {
             tab.setAttribute('aria-selected', String(tab.dataset.kind === kind.id));
         }
-        note.replaceChildren(
-            ...(kind.note || []).map((part) => {
-                if (typeof part === 'string') {
-                    return part;
-                }
-                const link = make('a', undefined, part.text);
-                link.href = part.href;
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-                return link;
-            }),
-        );
+        note.replaceChildren(...(kind.note?.() ?? []));
         note.hidden = !kind.note;
     }
 
@@ -4338,7 +4470,7 @@
             showList(kind, kept, said);
             return;
         }
-        fill(...said, make('p', 'hint', 'Loading …'));
+        fill(...said, make('p', 'hint', t('Loading …')));
         const before = changed;
         try {
             const all = await readList(kind.id, () => mine === asked);
@@ -4370,13 +4502,16 @@
         const head = make('header', 'head');
         const close = make('button', 'close', '×');
         close.type = 'button';
-        close.title = 'Close';
+        close.title = t('Close');
         close.addEventListener('click', () => dialog.close());
         // on every screen of the panel: who added it
         const madeBy = make('span', 'made-by');
-        madeBy.append(icon('added this panel, which lists the transactional messages.'), MADE_BY);
+        madeBy.append(
+            icon(t('SFMC UX Tools: added this panel, which lists the transactional messages.')),
+            MADE_BY,
+        );
         head.append(
-            make('h2', undefined, TITLE),
+            make('h2', undefined, TITLE()),
             madeBy,
             ...(links ? [links.button()] : []),
             close,
@@ -4384,7 +4519,7 @@
         tabs = make('div', 'tabs');
         tabs.setAttribute('role', 'tablist');
         for (const kind of KINDS) {
-            const tab = make('button', 'tab', kind.title);
+            const tab = make('button', 'tab', kind.title());
             tab.type = 'button';
             tab.dataset.kind = kind.id;
             tab.setAttribute('role', 'tab');
@@ -4605,17 +4740,19 @@
         const link = make('a');
         // the page finds its apps by the address after "#"; this entry must not be taken for one
         link.href = '#';
-        link.title = TITLE;
+        link.title = TITLE();
         const group = make('span', undefined, 'Mobile Studio: ');
         group.className = 'sr-only';
-        const name = make('span', undefined, TITLE);
+        const name = make('span', undefined, TITLE());
         name.className = 'mc-app-name';
         link.append(
             group,
             name,
             ' ',
             icon(
-                'added this menu entry, which opens the extension’s panel of transactional messages.',
+                t(
+                    'SFMC UX Tools: added this menu entry, which opens the extension’s panel of transactional messages.',
+                ),
             ),
         );
         link.addEventListener('click', (event) => {
@@ -4627,9 +4764,17 @@
         list.append(item);
     }
 
-    // the menu is drawn after the page has loaded, and drawn again when the business unit changes
-    const menu = new MutationObserver(addEntry);
-    addEntry();
-    links?.register(LINK, open);
-    menu.observe(document.documentElement, { childList: true, subtree: true });
+    /**
+     * Starts to add to the page, once the language of the user is known: nothing is drawn before.
+     */
+    async function start() {
+        await ready;
+        // the menu is drawn after the page has loaded, and drawn again when the business unit changes
+        const menu = new MutationObserver(addEntry);
+        addEntry();
+        links?.register(LINK, open);
+        menu.observe(document.documentElement, { childList: true, subtree: true });
+    }
+
+    start();
 })();

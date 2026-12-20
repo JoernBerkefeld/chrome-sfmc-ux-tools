@@ -15,6 +15,14 @@
 (() => {
     'use strict';
 
+    // the texts in the language of the user, from text-page.js, the first script of the manifest
+    // entry. Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
+    // false until the language of the user is known: nothing is drawn before
+    let isLanguageKnown = false;
     const KEYS_ATTRIBUTE = 'data-sfmc-ux-tools-readable-keys';
     const NAMES_ATTRIBUTE = 'data-sfmc-ux-tools-journey-name-check';
     const OFF = 'off';
@@ -74,8 +82,7 @@
     const NAME_FIELD = '.name-editor input.editable-text';
     // the buttons that save a journey, by themselves or before they do what they are for
     const SAVING_BUTTONS = '.control-save, .control-validate, .control-test, .control-activate';
-    const NAME_MESSAGE =
-        'SFMC UX Tools: give the journey a name of its own before you save it. You can switch this check off in the extension’s options.';
+
     // settings of an API event: its name, and where its key is shown
     const EVENT_NAME = '.api-event-hub-view #activity-name-input';
     const EVENT_KEY = '.api-event-hub-view #activity-description';
@@ -322,13 +329,13 @@
         entry.dataset.shows = shows;
         const title = document.createElement('p');
         title.className = 'slds-text-title slds-truncate slds-m-bottom_xx-small';
-        title.textContent = 'Key';
+        title.textContent = t('Key');
         const body = document.createElement('p');
         body.className = 'slds-text-body_regular';
         if (saved) {
             // one click marks the whole key, ready to be copied
             body.style.userSelect = 'all';
-            body.title = 'The key of this journey. It cannot be changed.';
+            body.title = t('The key of this journey. It cannot be changed.');
             body.textContent = saved;
         } else {
             const field = document.createElement('input');
@@ -337,9 +344,10 @@
             field.maxLength = MAX_LENGTH;
             // room for a key of the usual length
             field.style.minWidth = '20rem';
-            field.setAttribute('aria-label', 'Key of the journey');
-            field.title =
-                'SFMC UX Tools: the key this journey is saved with. It cannot be changed later. If another journey has this key already, a number is added.';
+            field.setAttribute('aria-label', t('Key of the journey'));
+            field.title = t(
+                'SFMC UX Tools: the key this journey is saved with. It cannot be changed later. If another journey has this key already, a number is added.',
+            );
             field.addEventListener('input', () => {
                 // an emptied field follows the name again
                 journeyWish = field.value === '' ? null : field.value;
@@ -364,7 +372,7 @@
         }
         const row = document.querySelector(DETAILS);
         const description = row?.querySelector(DESCRIPTION);
-        if (!description) {
+        if (!description || !isLanguageKnown) {
             return;
         }
         const saved = isNew ? '' : keys.get(location.hash.slice(1).split('/', 1)[0].toLowerCase());
@@ -579,7 +587,11 @@
             return;
         }
         field.select();
-        field.setCustomValidity(NAME_MESSAGE);
+        field.setCustomValidity(
+            t(
+                'SFMC UX Tools: give the journey a name of its own before you save it. You can switch this check off in the extension’s options.',
+            ),
+        );
         field.reportValidity();
         field.addEventListener('input', () => field.setCustomValidity(''), { once: true });
     }
@@ -613,4 +625,16 @@
     });
     document.addEventListener('input', onInput, { capture: true });
     document.addEventListener('click', onClick, { capture: true });
+
+    /**
+     * Starts to add to the page, once the language of the user is known: nothing is drawn before.
+     * What only reads the page and its requests started above, at once.
+     */
+    async function start() {
+        await ready;
+        isLanguageKnown = true;
+        onChange();
+    }
+
+    start();
 })();

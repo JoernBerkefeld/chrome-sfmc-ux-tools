@@ -5,6 +5,9 @@ import { JSDOM } from 'jsdom';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const contentScript = read('../src/content.js');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const BUTTON = '[data-sfmc-ux-tools-scope-toggle]';
 
 /**
@@ -51,26 +54,42 @@ function modalHtml({
     return `<div class="slds-modal slds-fade-in-open"><div class="slds-modal__container ${dialog}"><div class="slds-modal__content"><section>${before}<div class="css-upjinv">${redirect}${bar}${offline}<div class="css-1t62idy"><div class="css-1t62idy"><div class="css-670dbu">Channels</div>${boxes}</div><div class="css-1t62idy"><div class="css-670dbu">Assets</div>${assets}</div></div></div></section></div></div></div>`;
 }
 
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 /**
  * Creates a page and runs the content script in it.
  *
  * @param {string} bodyHtml initial body content
- * @returns {Document} the page's document
+ * @param {string} [language] the language of the Marketing Cloud user, as its page stored it; none for a page that stored nothing
+ * @returns {Promise.<Document>} the page's document, once the script has drawn
  */
-function load(bodyHtml) {
-    const dom = new JSDOM(`<!doctype html><body>${bodyHtml}</body>`, {
+async function load(bodyHtml, language) {
+    const { window } = new JSDOM(`<!doctype html><body>${bodyHtml}</body>`, {
         runScripts: 'outside-only',
+        url: 'https://mc.s7.exacttarget.com/Content/Administration/InstalledPackages.aspx',
     });
-    dom.window.eval(contentScript);
-    return dom.window.document;
+    window.chrome = { runtime: { getURL: (path) => `chrome-extension://id/${path}` } };
+    if (language) {
+        window.chrome.storage = {
+            local: { get: () => Promise.resolve({ sfmcUxToolsLanguage: { s7: language } }) },
+        };
+        window.fetch = (address) => {
+            assert.equal(address, 'chrome-extension://id/lang/de.json');
+            return Promise.resolve({ json: () => Promise.resolve(german) });
+        };
+    }
+    window.eval(textScript);
+    window.eval(contentScript);
+    // the script draws once the language of the user is known
+    await tick();
+    return window.document;
 }
 
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const checkedNames = (document) =>
     [...document.querySelectorAll('input:checked')].map((input) => input.name);
 
-test('adds a "Select all" button to the Scope bar of an open dialog', () => {
-    const document = load(modalHtml());
+test('adds a "Select all" button to the Scope bar of an open dialog', async () => {
+    const document = await load(modalHtml());
     const buttons = document.querySelectorAll(BUTTON);
     assert.equal(buttons.length, 1);
     assert.equal(buttons[0].textContent, 'Select all');
@@ -79,7 +98,7 @@ test('adds a "Select all" button to the Scope bar of an open dialog', () => {
 });
 
 test('adds the button when the dialog is opened later', async () => {
-    const document = load('<div id="root"></div>');
+    const document = await load('<div id="root"></div>');
     assert.equal(document.querySelector(BUTTON), null);
     document.querySelector('#root').innerHTML = modalHtml();
     await tick();
@@ -87,7 +106,7 @@ test('adds the button when the dialog is opened later', async () => {
 });
 
 test('toggles all checkboxes on repeated clicks', async () => {
-    const document = load(modalHtml());
+    const document = await load(modalHtml());
     const button = document.querySelector(BUTTON);
 
     button.click();
@@ -105,15 +124,15 @@ test('toggles all checkboxes on repeated clicks', async () => {
     assert.equal(document.querySelectorAll(BUTTON).length, 1);
 });
 
-test('selects the remaining checkboxes when only some are checked', () => {
-    const document = load(modalHtml());
+test('selects the remaining checkboxes when only some are checked', async () => {
+    const document = await load(modalHtml());
     document.querySelector('#email_write').click();
     document.querySelector(BUTTON).click();
     assert.equal(checkedNames(document).length, 3);
 });
 
-test('label follows manual changes', () => {
-    const document = load(modalHtml());
+test('label follows manual changes', async () => {
+    const document = await load(modalHtml());
     const button = document.querySelector(BUTTON);
     for (const input of document.querySelectorAll('input')) {
         input.click();
@@ -123,8 +142,8 @@ test('label follows manual changes', () => {
     assert.equal(button.textContent, 'Select all');
 });
 
-test('works whatever the language of the heading is, also in the edit dialog', () => {
-    const document = load(
+test('works whatever the language of the heading is, also in the edit dialog', async () => {
+    const document = await load(
         modalHtml({ heading: 'Umfang', dialog: 'mc-packages--components_edit-modal' }),
     );
     const button = document.querySelector(BUTTON);
@@ -135,7 +154,7 @@ test('works whatever the language of the heading is, also in the edit dialog', (
 });
 
 test('adds its own bar above the checkboxes when the dialog has no heading', async () => {
-    const document = load(modalHtml({ hasHeading: false }));
+    const document = await load(modalHtml({ hasHeading: false }));
     await tick();
     const buttons = document.querySelectorAll(BUTTON);
     assert.equal(buttons.length, 1);
@@ -146,8 +165,8 @@ test('adds its own bar above the checkboxes when the dialog has no heading', asy
     assert.equal(document.querySelectorAll(BUTTON).length, 1);
 });
 
-test('web app: the button sits in the Scope bar, above "Offline Access"', () => {
-    const document = load(modalHtml({ isWebApp: true }));
+test('web app: the button sits in the Scope bar, above "Offline Access"', async () => {
+    const document = await load(modalHtml({ isWebApp: true }));
     const buttons = document.querySelectorAll(BUTTON);
     assert.equal(buttons.length, 1);
     assert.equal(buttons[0].parentElement.className, 'css-ozs2lt');
@@ -158,7 +177,7 @@ test('web app: the button sits in the Scope bar, above "Offline Access"', () => 
 });
 
 test('web app without a Scope bar: own bar, never the bar of the redirect URIs', async () => {
-    const document = load(modalHtml({ isWebApp: true, hasHeading: false }));
+    const document = await load(modalHtml({ isWebApp: true, hasHeading: false }));
     await tick();
     const buttons = document.querySelectorAll(BUTTON);
     assert.equal(buttons.length, 1);
@@ -167,8 +186,8 @@ test('web app without a Scope bar: own bar, never the bar of the redirect URIs',
     assert.equal(document.querySelector('.css-ozs2lt').children.length, 0);
 });
 
-test('leaves disabled checkboxes and checkboxes that are not scopes alone', () => {
-    const document = load(
+test('leaves disabled checkboxes and checkboxes that are not scopes alone', async () => {
+    const document = await load(
         modalHtml({
             before: checkbox('unrelated'),
             boxes: checkbox('email_read') + checkbox('locked', 'disabled'),
@@ -181,7 +200,7 @@ test('leaves disabled checkboxes and checkboxes that are not scopes alone', () =
 });
 
 test('does nothing for other dialogs or dialogs without scope checkboxes', async () => {
-    const document = load(
+    const document = await load(
         modalHtml({ dialog: 'some-other-modal' }) +
             modalHtml({ boxes: '' }) +
             modalHtml({ boxes: checkbox('agree') }),
@@ -190,7 +209,16 @@ test('does nothing for other dialogs or dialogs without scope checkboxes', async
     assert.equal(document.querySelector(BUTTON), null);
 });
 
-test('manifest and package agree on the version and reference existing files', () => {
+test('in German, the button says Select all and Deselect all in German', async () => {
+    const document = await load(modalHtml(), 'de-DE');
+    const button = document.querySelector(BUTTON);
+    assert.equal(button.textContent, 'Alle auswählen');
+    button.click();
+    assert.equal(checkedNames(document).length, 3);
+    assert.equal(button.textContent, 'Auswahl aufheben');
+});
+
+test('manifest and package agree on the version and reference existing files', async () => {
     const manifest = JSON.parse(read('../src/manifest.json'));
     const package_ = JSON.parse(read('../package.json'));
     assert.equal(manifest.version, package_.version);

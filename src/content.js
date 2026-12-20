@@ -16,8 +16,12 @@
     // scope checkboxes are named after the permission they grant, e.g. email_read
     const SCOPE_NAME = /^[a-z\d]+(?:_[a-z\d]+)+$/;
     const BUTTON_ATTRIBUTE = 'data-sfmc-ux-tools-scope-toggle';
-    const LABEL_SELECT = 'Select all';
-    const LABEL_DESELECT = 'Deselect all';
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
 
     /**
      * Tells whether the element has text of its own, ignoring the text of child elements.
@@ -108,9 +112,8 @@
      * @param {HTMLInputElement[]} checkboxes scope checkboxes
      */
     function updateLabel(button, checkboxes) {
-        const label = checkboxes.some((checkbox) => !checkbox.checked)
-            ? LABEL_SELECT
-            : LABEL_DESELECT;
+        const isAnyLeft = checkboxes.some((checkbox) => !checkbox.checked);
+        const label = t(isAnyLeft ? 'Select all' : 'Deselect all');
         if (button.textContent !== label) {
             button.textContent = label;
         }
@@ -172,7 +175,15 @@
         }
     }
 
-    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
-    document.addEventListener('change', scan, { capture: true });
-    scan();
+    /**
+     * Starts to add to the page, once the language of the user is known: nothing is drawn before.
+     */
+    async function start() {
+        await ready;
+        new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+        document.addEventListener('change', scan, { capture: true });
+        scan();
+    }
+
+    start();
 })();

@@ -5,6 +5,9 @@ import { JSDOM } from 'jsdom';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const script = read('../src/mobile-delete.js');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const DETAILS_BUTTON = '[data-sfmc-ux-tools-mobile-delete="details"]';
 const SELECTED_BUTTON = '[data-sfmc-ux-tools-mobile-delete="selected"]';
@@ -187,9 +190,10 @@ const heldByOwner = () => ({
  * @param {string} html content of the page
  * @param {(path: string, method: string) => {status?: number, body?: unknown, isDown?: boolean}} [answer] what the API answers to a path below it
  * @param {(message: object) => object|undefined} [shell] what the Marketing Cloud page answers to a message the script sends through the extension
- * @returns {object} the page, every request as "METHOD path", those that change something, where the script wanted to go, what it sent to the extension, and a way to let it hear a message from there
+ * @param {string} [language] the language of the Marketing Cloud user, as its page stored it; none for a page that stored nothing
+ * @returns {Promise.<object>} the page, every request as "METHOD path", those that change something, where the script wanted to go, what it sent to the extension, and a way to let it hear a message from there
  */
-function page(url, html, answer = () => ({ status: 500 }), shell = () => {}) {
+async function page(url, html, answer = () => ({ status: 500 }), shell = () => {}, language) {
     const { window } = new JSDOM(`<!doctype html><body>${html}</body>`, {
         runScripts: 'outside-only',
         url,
@@ -224,7 +228,15 @@ function page(url, html, answer = () => ({ status: 500 }), shell = () => {}) {
     };
     const calls = [];
     const written = [];
+    if (language) {
+        window.chrome.storage = {
+            local: { get: () => Promise.resolve({ sfmcUxToolsLanguage: { s7: language } }) },
+        };
+    }
     window.fetch = async (address, options) => {
+        if (address === 'chrome-extension://id/lang/de.json') {
+            return { json: async () => german };
+        }
         const base = `${new URL(url).pathname}fuelapi/`;
         const path = address.startsWith(base) ? address.slice(base.length) : address;
         calls.push(`${options.method} ${path}`);
@@ -246,7 +258,10 @@ function page(url, html, answer = () => ({ status: 500 }), shell = () => {}) {
             },
         };
     };
+    window.eval(textScript);
     window.eval(script);
+    // the script draws once the language of the user is known
+    await tick();
     const left = [];
     window.sfmcUxToolsMobileDelete.reload = () => {
         left.push('reload');
@@ -302,13 +317,13 @@ function page(url, html, answer = () => ({ status: 500 }), shell = () => {}) {
  * @returns {Promise.<object>} the page
  */
 async function asked(has) {
-    const at = page(CONNECT, smsList(...Object.keys(has.messages)), sms(has));
+    const at = await page(CONNECT, smsList(...Object.keys(has.messages)), sms(has));
     await at.choose(...Object.keys(has.messages));
     return at;
 }
 
-test('the judgement allows an SMS message without a definition and refuses whatever it cannot be sure of', () => {
-    const { judge } = page(CONNECT, '');
+test('the judgement allows an SMS message without a definition and refuses whatever it cannot be sure of', async () => {
+    const { judge } = await page(CONNECT, '');
     const none = { isComplete: true, ids: new Set() };
     const allowed = (message, definitions) =>
         judge('sms', message?.id ?? '5', message, definitions).isAllowed;
@@ -370,8 +385,8 @@ test('the judgement allows an SMS message without a definition and refuses whate
     assert.equal(judge('email', '5', smsMessage('5'), none).isAllowed, false);
 });
 
-test('the judgement holds an SMS message with a definition id against the ids of all definitions', () => {
-    const { judge } = page(CONNECT, '');
+test('the judgement holds an SMS message with a definition id against the ids of all definitions', async () => {
+    const { judge } = await page(CONNECT, '');
     const held = (sendMethod = 'API') =>
         smsMessage('5', { sendMethod, smsTriggeredSendDefinitionId: OWNER });
     const owned = { isComplete: true, ids: new Set([OWNER]) };
@@ -410,8 +425,8 @@ test('the judgement holds an SMS message with a definition id against the ids of
     }
 });
 
-test('the judgement of a push message', () => {
-    const { judge } = page(PUSH, '');
+test('the judgement of a push message', async () => {
+    const { judge } = await page(PUSH, '');
 
     // sent by hand: nothing else is asked
     assert.deepEqual(judge('push', '5', pushMessage('5')), { isAllowed: true, name: 'name of 5' });
@@ -476,7 +491,7 @@ test('the judgement of a push message', () => {
 });
 
 test('the Delete button of a MobileConnect message comes and goes with the route and the header', async () => {
-    const at = page(`${CONNECT}#!/overview`, '');
+    const at = await page(`${CONNECT}#!/overview`, '');
     assert.equal(at.detailsButton(), null);
     // the header of another page gets none
     at.document.body.innerHTML = DETAILS;
@@ -516,7 +531,7 @@ test('the Delete button of a MobileConnect message comes and goes with the route
 });
 
 test('the Delete button waits for the header, and a header without a title gets none', async () => {
-    const at = page(`${CONNECT}#!/message/view/7`, '');
+    const at = await page(`${CONNECT}#!/message/view/7`, '');
     assert.equal(at.detailsButton(), null);
     at.document.body.innerHTML = '<div class="container"><header class="header"></header></div>';
     await tick();
@@ -525,7 +540,7 @@ test('the Delete button waits for the header, and a header without a title gets 
     await tick();
     assert.ok(at.detailsButton());
     // MobilePush has a delete button of its own on that page
-    const other = page(`${PUSH}#!/message/view/7`, DETAILS);
+    const other = await page(`${PUSH}#!/message/view/7`, DETAILS);
     await tick();
     assert.equal(other.detailsButton(), null);
 });
@@ -537,7 +552,7 @@ test('the page of a message in the older MobileConnect gets the Delete button, a
         '<div class="fuel-template-header"><h3 class="fuel-template-header-text">A message</h3></div></div>' +
         '<div id="alter-message-status"><span class="message-status">Message Status</span></div></div></div>';
     for (const path of ['/Mobile/', '/mobile/']) {
-        const at = page(`${HOST}${path}#!/message/view/MTo3`, OLD_PAGE);
+        const at = await page(`${HOST}${path}#!/message/view/MTo3`, OLD_PAGE);
         await tick();
         const button = at.detailsButton();
         assert.equal(button.parentElement.id, 'alter-message-status');
@@ -549,7 +564,7 @@ test('the page of a message in the older MobileConnect gets the Delete button, a
             assert.match(call, /^GET \/MobileConnectFuel3\/fuelapi\//);
         }
         // without the title, the header is not that of a message
-        const bare = page(
+        const bare = await page(
             `${HOST}${path}#!/message/view/MTo3`,
             '<div id="alter-message-status"></div>',
         );
@@ -562,7 +577,7 @@ test('the page of a message in the older MobileConnect gets the Delete button, a
 
 test('deleting from the page of a message asks first and goes to the overview afterwards', async () => {
     const messages = { 7: smsMessage('7') };
-    const at = page(`${CONNECT}#!/message/view/7`, DETAILS, sms({ messages }));
+    const at = await page(`${CONNECT}#!/message/view/7`, DETAILS, sms({ messages }));
     at.detailsButton().click();
     await tick();
     assert.deepEqual(at.calls, [`GET ${SMS_MESSAGE}7`]);
@@ -580,7 +595,7 @@ test('deleting from the page of a message asks first and goes to the overview af
 });
 
 test('the Delete button deletes nothing once the route is that of another message', async () => {
-    const at = page(`${CONNECT}#!/message/view/7`, DETAILS, sms({ messages: {} }));
+    const at = await page(`${CONNECT}#!/message/view/7`, DETAILS, sms({ messages: {} }));
     const button = at.detailsButton();
     // the route changed, and the click comes before the page was looked at again
     at.window.history.replaceState(null, '', '#!/message/view/8');
@@ -591,7 +606,7 @@ test('the Delete button deletes nothing once the route is that of another messag
 });
 
 test('each row of MobileConnect’s list gets a checkbox that does not open the message', async () => {
-    const at = page(CONNECT, smsList('1', '2', '3'));
+    const at = await page(CONNECT, smsList('1', '2', '3'));
     assert.deepEqual(
         at.boxes().map((box) => box.value),
         ['1', '2', '3'],
@@ -625,8 +640,8 @@ test('each row of MobileConnect’s list gets a checkbox that does not open the 
     assert.deepEqual(at.calls, []);
 });
 
-test('a click in the room of a checkbox never reaches the app, next to the box does nothing, and the name still opens the message', () => {
-    const at = page(CONNECT, smsList('1', '2'));
+test('a click in the room of a checkbox never reaches the app, next to the box does nothing, and the name still opens the message', async () => {
+    const at = await page(CONNECT, smsList('1', '2'));
     const { document } = at;
     const button = at.selectedButton();
     // the app listens wherever a click on a row passes by
@@ -663,7 +678,7 @@ test('a click in the room of a checkbox never reaches the app, next to the box d
     row.cells[0].click();
     assert.equal(heard, 2 * places.length);
     // the same in MobilePush
-    const other = page(PUSH, pushList('a'));
+    const other = await page(PUSH, pushList('a'));
     let opened = 0;
     other.document.querySelector('tbody').rows[0].addEventListener('click', () => opened++);
     other.document.querySelector(GUTTER).click();
@@ -677,7 +692,7 @@ test('a click in the room of a checkbox never reaches the app, next to the box d
 });
 
 test('what is ticked survives a list that is drawn again, and is dropped with its row', async () => {
-    const at = page(CONNECT, smsList('1', '2', '3'));
+    const at = await page(CONNECT, smsList('1', '2', '3'));
     at.boxes()[0].click();
     at.boxes()[1].click();
     const body = at.document.querySelector('tbody');
@@ -770,7 +785,7 @@ function hasGutter(document, ids, titles, widths) {
 
 test('MobileConnect’s list gets its checkboxes in the app’s own first cells, and no cell, header cell or width is added', async () => {
     const messages = { 1: smsMessage('1'), 2: smsMessage('2') };
-    const at = page(CONNECT, smsList('1', '2'), sms({ messages }));
+    const at = await page(CONNECT, smsList('1', '2'), sms({ messages }));
     hasGutter(at.document, ['1', '2'], ['Name', 'Status'], 2);
     // other changes of the page add nothing more
     at.document.body.append(at.document.createElement('div'));
@@ -784,7 +799,7 @@ test('MobileConnect’s list gets its checkboxes in the app’s own first cells,
 });
 
 test('the checkbox comes back when the app draws rows, cells, the content of a cell or the header again', async () => {
-    const at = page(CONNECT, smsList('1', '2'));
+    const at = await page(CONNECT, smsList('1', '2'));
     const { document } = at;
     at.boxes()[1].click();
     const body = document.querySelector('tbody');
@@ -841,7 +856,7 @@ test('the checkbox comes back when the app draws rows, cells, the content of a c
 });
 
 test('MobilePush’s list gets the same, and a list without a header gets nothing', async () => {
-    const at = page(PUSH, pushList('a', 'b'));
+    const at = await page(PUSH, pushList('a', 'b'));
     assert.deepEqual(
         at.boxes().map((box) => box.value),
         ['a', 'b'],
@@ -854,13 +869,13 @@ test('MobilePush’s list gets the same, and a list without a header gets nothin
     await tick();
     hasGutter(at.document, ['b', 'c'], ['Name']);
     // the row of the other app is not one of this app
-    const mixed = page(
+    const mixed = await page(
         PUSH,
         pushList().replace('<tbody>', () => `<tbody>${smsRow('1')}`),
     );
     assert.deepEqual(mixed.boxes(), []);
     assert.equal(mixed.document.querySelector(`${GUTTER}, .${GUTTER_CELL}, .${GUTTER_HEAD}`), null);
-    const bare = page(
+    const bare = await page(
         PUSH,
         `<div id="messageGridRepeater"><table><tbody>${pushRow('a')}</tbody></table></div>`,
     );
@@ -868,17 +883,17 @@ test('MobilePush’s list gets the same, and a list without a header gets nothin
     assert.equal(bare.selectedButton(), null);
     assert.deepEqual(bare.boxes(), []);
     // the list of MobileConnect under MobilePush's address is not MobilePush's list
-    const wrong = page(PUSH, smsList('1'));
+    const wrong = await page(PUSH, smsList('1'));
     assert.equal(wrong.selectedButton(), null);
     // another app of Marketing Cloud is left alone
-    const elsewhere = page(`${HOST}/AutomationStudioFuel3/`, smsList('1') + pushList('a'));
+    const elsewhere = await page(`${HOST}/AutomationStudioFuel3/`, smsList('1') + pushList('a'));
     assert.equal(elsewhere.selectedButton(), null);
     assert.deepEqual(elsewhere.boxes(), []);
 });
 
 test('nothing is sent before the click in the dialog, and Cancel sends nothing', async () => {
     const messages = { 1: smsMessage('1'), 2: smsMessage('2') };
-    const at = page(CONNECT, smsList('1', '2', '3'), sms({ messages }));
+    const at = await page(CONNECT, smsList('1', '2', '3'), sms({ messages }));
     await at.choose('1', '2');
     // each chosen message was read, and nothing else
     assert.deepEqual(at.calls, [`GET ${SMS_MESSAGE}1`, `GET ${SMS_MESSAGE}2`]);
@@ -908,7 +923,7 @@ test('nothing is sent before the click in the dialog, and Cancel sends nothing',
 
 test('a dialog that is closed while the messages are read asks nothing more', async () => {
     const messages = { 1: smsMessage('1'), 2: smsMessage('2') };
-    const at = page(CONNECT, smsList('1', '2'), sms({ messages }));
+    const at = await page(CONNECT, smsList('1', '2'), sms({ messages }));
     for (const box of at.boxes()) {
         box.click();
     }
@@ -933,7 +948,11 @@ test('refused messages are never sent, and a failure does not stop the others', 
         3: { status: 400, body: { message: 'The message is in <b>use</b>.' } },
         6: { isDown: true },
     };
-    const at = page(CONNECT, smsList('1', '2', '3', '4', '5', '6'), sms({ messages, deletes }));
+    const at = await page(
+        CONNECT,
+        smsList('1', '2', '3', '4', '5', '6'),
+        sms({ messages, deletes }),
+    );
     await at.choose('1', '2', '3', '4', '5', '6');
     assert.match(at.text(), /Will be deleted \(4\)/);
     assert.match(at.text(), /Will not be deleted \(2\)/);
@@ -1042,7 +1061,7 @@ test('an SMS message with the name of a definition but another definition id is 
  */
 async function refused(title, has, answer) {
     const messages = heldByOwner();
-    const at = page(CONNECT, smsList('1'), answer ?? sms({ messages, ...has }));
+    const at = await page(CONNECT, smsList('1'), answer ?? sms({ messages, ...has }));
     await at.choose('1');
     assert.match(at.text(), /Will not be deleted \(1\)/, title);
     assert.match(at.text(), /could not be read completely/, title);
@@ -1244,7 +1263,7 @@ test('a dialog that leaves the page while messages are deleted still loads the l
 
     // from the page of a message: to the overview
     const single = { 7: smsMessage('7') };
-    const details = page(`${CONNECT}#!/message/view/7`, DETAILS, sms({ messages: single }));
+    const details = await page(`${CONNECT}#!/message/view/7`, DETAILS, sms({ messages: single }));
     details.detailsButton().click();
     await tick();
     details.dialog().querySelector('.sfmc-ux-tools-mobile-delete-delete').click();
@@ -1274,7 +1293,7 @@ test('push messages: one of a transactional definition, a journey’s and an act
         e: pushMessage('e', { status: 2 }),
         f: pushMessage('f', { sendInitiator: 1 }),
     };
-    const at = page(
+    const at = await page(
         PUSH,
         pushList('a', 'b', 'c', 'd', 'e', 'f'),
         push({
@@ -1315,7 +1334,7 @@ test('a push message triggered by the API is refused when the definitions cannot
     ]) {
         const messages = { a: pushMessage('a', { sendInitiator: 1 }), b: pushMessage('b') };
         const rest = push({ messages });
-        const at = page(PUSH, pushList('a', 'b'), (path, method) =>
+        const at = await page(PUSH, pushList('a', 'b'), (path, method) =>
             path.startsWith(`${PUSH_DEFINITIONS}?`) ? list : rest(path, method),
         );
         await at.choose('a', 'b');
@@ -1329,7 +1348,7 @@ test('a push message triggered by the API is refused when the definitions cannot
 test('an id is sent as one part of the address, and only a delete of a message changes anything', async () => {
     const id = 'MTo3/../x?y';
     const messages = { [id]: smsMessage(id) };
-    const at = page(
+    const at = await page(
         CONNECT,
         smsList().replace('<tbody>', '<tbody><tr><td><a data-status="1"></a></td></tr>'),
         sms({ messages }),
@@ -1348,7 +1367,7 @@ test('an id is sent as one part of the address, and only a delete of a message c
     assert.doesNotMatch(script, /innerHTML|outerHTML|insertAdjacentHTML/);
 });
 
-test('the manifest runs the script in the frames of both apps, in the extension’s own world', () => {
+test('the manifest runs the script in the frames of both apps, in the extension’s own world', async () => {
     const manifest = JSON.parse(read('../src/manifest.json'));
     const entries = manifest.content_scripts.filter((entry) =>
         entry.js.includes('mobile-delete.js'),
@@ -1438,8 +1457,8 @@ const settle = async () => {
     }
 };
 
-test('the judgement of a journey’s push message follows what the journeys say, once they were read', () => {
-    const { judge } = page(PUSH, '');
+test('the judgement of a journey’s push message follows what the journeys say, once they were read', async () => {
+    const { judge } = await page(PUSH, '');
     const made = pushMessage('5', { sendInitiator: 3, status: 2 });
     const user = { name: 'journey 1', version: 2, status: 'Published', href: 'https://x' };
 
@@ -1522,8 +1541,8 @@ test('the judgement of a journey’s push message follows what the journeys say,
     assert.match(smsVerdict.reason, /could not be read completely/);
 });
 
-test('a push message of a transactional message names the keys of the definitions with its name', () => {
-    const { judge } = page(PUSH, '');
+test('a push message of a transactional message names the keys of the definitions with its name', async () => {
+    const { judge } = await page(PUSH, '');
     const read = {
         isComplete: true,
         names: new Set(['name of 5']),
@@ -1543,7 +1562,7 @@ test('the link of a refused transactional push message opens the panel on it and
         a: pushMessage('a', { sendInitiator: 1 }),
         b: pushMessage('b', { sendInitiator: 1 }),
     };
-    const at = page(
+    const at = await page(
         PUSH,
         pushList('a', 'b'),
         push({
@@ -1590,7 +1609,7 @@ test('"Find the journey" reads the journeys once for the dialog and links the ve
     // 51 versions, so that there are two pages
     const versions = Array.from({ length: 49 }, (item, index) => journey(index + 10, 1));
     versions.push(journey(1, 1, 'a'), journey(1, 2, 'a', 'other'));
-    const at = page(PUSH, pushList('a', 'b', 'c'), push({ messages }), journeys(versions));
+    const at = await page(PUSH, pushList('a', 'b', 'c'), push({ messages }), journeys(versions));
     await at.choose('a', 'b', 'c');
     // nothing is read of the journeys before the click
     assert.deepEqual(at.sent, []);
@@ -1643,7 +1662,7 @@ test('"Find the journey" reads the journeys once for the dialog and links the ve
 test('a journey’s message that a journey uses by the time of the delete is not deleted', async () => {
     const messages = { b: pushMessage('b', { sendInitiator: 3, status: 2 }) };
     let versions = [journey(1, 1, 'x')];
-    const at = page(PUSH, pushList('b'), push({ messages }), (message) =>
+    const at = await page(PUSH, pushList('b'), push({ messages }), (message) =>
         journeys(versions)(message),
     );
     await at.choose('b');
@@ -1697,7 +1716,7 @@ test('journeys that were not read completely allow nothing', async () => {
     };
     for (const [name, shell] of Object.entries(cases)) {
         const messages = { b: pushMessage('b', { sendInitiator: 3, status: 2 }) };
-        const at = page(PUSH, pushList('b'), push({ messages }), shell);
+        const at = await page(PUSH, pushList('b'), push({ messages }), shell);
         await at.choose('b');
         at.dialog().querySelector(FIND).click();
         await settle();
@@ -1713,7 +1732,7 @@ test('journeys that were not read completely allow nothing', async () => {
         const messages = { b: pushMessage('b', { sendInitiator: 3, status: 2 }) };
         let reads = 0;
         const answer = push({ messages });
-        const at = page(
+        const at = await page(
             PUSH,
             pushList('b'),
             (path, method) =>
@@ -1733,7 +1752,7 @@ test('a search that is closed stops asking, and no journeys at all let a journey
     const messages = { b: pushMessage('b', { sendInitiator: 3, status: 2 }) };
     const many = Array.from({ length: 120 }, (item, index) => journey(index + 1, 1));
     // the Marketing Cloud page takes its time, so that the dialog is closed while it reads
-    const closed = page(PUSH, pushList('b'), push({ messages }), async (message) => {
+    const closed = await page(PUSH, pushList('b'), push({ messages }), async (message) => {
         await tick();
         return journeys(many)(message);
     });
@@ -1745,7 +1764,7 @@ test('a search that is closed stops asking, and no journeys at all let a journey
     assert.deepEqual(pagesAsked(closed), [1]);
     assert.deepEqual(closed.left, []);
 
-    const none = page(PUSH, pushList('b'), push({ messages }), journeys([]));
+    const none = await page(PUSH, pushList('b'), push({ messages }), journeys([]));
     await none.choose('b');
     none.dialog().querySelector(FIND).click();
     await settle();
@@ -1767,7 +1786,7 @@ test('a list of journeys that moves between its pages is read again until no ver
     all[50] = journey(51, 1, 'a');
     const moved = [...all.slice(0, 50), all[0]];
     let reads = 0;
-    const at = page(PUSH, pushList('a', 'b'), push({ messages }), (message) =>
+    const at = await page(PUSH, pushList('a', 'b'), push({ messages }), (message) =>
         journeys(reads++ < 2 ? moved : all)(message),
     );
     await at.choose('a', 'b');
@@ -1781,14 +1800,14 @@ test('a list of journeys that moves between its pages is read again until no ver
     assert.deepEqual(at.written, []);
 
     // a list that never comes whole is given up, and a version that differs between two reads too
-    const never = page(PUSH, pushList('b'), push({ messages }), journeys(moved));
+    const never = await page(PUSH, pushList('b'), push({ messages }), journeys(moved));
     await never.choose('b');
     never.dialog().querySelector(FIND).click();
     await settle();
     await settle();
     assert.deepEqual(pagesAsked(never), [1, 2, 1, 2, 1, 2]);
     assert.match(never.text(), /journeys could not be read completely/);
-    const changed = page(PUSH, pushList('b'), push({ messages }), (message) =>
+    const changed = await page(PUSH, pushList('b'), push({ messages }), (message) =>
         journeys([...all.slice(0, 50), message.page === 1 ? all[0] : journey(1, 1, 'x')])(message),
     );
     await changed.choose('b');
@@ -1801,7 +1820,7 @@ test('journeys that cannot be read again before the delete leave a journey’s m
     for (const later of [() => ({ isOk: false }), journeys([], { mid: '8' })]) {
         const messages = { b: pushMessage('b', { sendInitiator: 3, status: 2 }) };
         let shell = journeys([]);
-        const at = page(PUSH, pushList('b'), push({ messages }), (message) => shell(message));
+        const at = await page(PUSH, pushList('b'), push({ messages }), (message) => shell(message));
         await at.choose('b');
         at.dialog().querySelector(FIND).click();
         await settle();
@@ -1817,7 +1836,12 @@ test('journeys that cannot be read again before the delete leave a journey’s m
 test('what was read for the question is not used for the delete', async () => {
     // a was sent by hand when the question was asked, and is a journey's by the time of the delete
     const messages = { a: pushMessage('a'), b: pushMessage('b', { sendInitiator: 3, status: 2 }) };
-    const at = page(PUSH, pushList('a', 'b'), push({ messages }), journeys([journey(1, 1, 'b')]));
+    const at = await page(
+        PUSH,
+        pushList('a', 'b'),
+        push({ messages }),
+        journeys([journey(1, 1, 'b')]),
+    );
     await at.choose('a', 'b');
     at.dialog().querySelector(FIND).click();
     await settle();
@@ -1836,7 +1860,7 @@ test('what was read for the question is not used for the delete', async () => {
 
 test('the list is loaded again when the panel was closed after a delete of its channel', async () => {
     const closedPush = { type: PANEL_CLOSED, kind: 'push' };
-    const at = page(PUSH, pushList('a'), push({ messages: { a: pushMessage('a') } }));
+    const at = await page(PUSH, pushList('a'), push({ messages: { a: pushMessage('a') } }));
     // another channel, another extension, another message
     at.hear({ type: PANEL_CLOSED, kind: 'sms' });
     at.hear(closedPush, { id: 'another-extension' });
@@ -1852,12 +1876,12 @@ test('the list is loaded again when the panel was closed after a delete of its c
     assert.deepEqual(at.left, ['reload']);
 
     // MobileConnect's list for SMS; the page of one message has no list
-    const connect = page(CONNECT, smsList('1'));
+    const connect = await page(CONNECT, smsList('1'));
     connect.hear(closedPush);
     assert.deepEqual(connect.left, []);
     connect.hear({ type: PANEL_CLOSED, kind: 'sms' });
     assert.deepEqual(connect.left, ['reload']);
-    const one = page(`${HOST}/mobile/#!/message/view/1`, DETAILS);
+    const one = await page(`${HOST}/mobile/#!/message/view/1`, DETAILS);
     one.hear({ type: PANEL_CLOSED, kind: 'sms' });
     assert.deepEqual(one.left, []);
 });
@@ -1884,8 +1908,8 @@ const journeySms = (number) =>
         smsTriggeredSendDefinitionId: OWNER,
     });
 
-test('the judgement of a journey’s SMS message follows what the journeys say, by the number in its id', () => {
-    const { judge } = page(CONNECT, '');
+test('the judgement of a journey’s SMS message follows what the journeys say, by the number in its id', async () => {
+    const { judge } = await page(CONNECT, '');
     const made = journeySms(54);
     const user = { name: 'journey 1', version: 1, status: 'Published', href: 'https://x' };
     const read = (smsUsers) => ({ isComplete: true, users: new Map(), smsUsers });
@@ -1969,7 +1993,7 @@ test('MobileConnect: "Find the journey" links the journey of an SMS message and 
         // a push message with the number of the free one is another thing
         journey(2, 1, smsId(55)),
     ];
-    const at = page(CONNECT, smsList(used, free), sms({ messages }), journeys(versions));
+    const at = await page(CONNECT, smsList(used, free), sms({ messages }), journeys(versions));
     await at.choose(used, free);
     assert.match(at.text(), /Will not be deleted \(2\)/);
     assert.deepEqual(at.sent, []);
@@ -1999,7 +2023,7 @@ test('MobileConnect: "Find the journey" links the journey of an SMS message and 
     assert.deepEqual(at.written, [`DELETE ${SMS_MESSAGE}${free}`]);
 
     // an activity that names its SMS message in another form leaves the journeys unread
-    const odd = page(
+    const odd = await page(
         CONNECT,
         smsList(free),
         sms({ messages: { [free]: journeySms(55) } }),
@@ -2010,7 +2034,7 @@ test('MobileConnect: "Find the journey" links the journey of an SMS message and 
     await settle();
     assert.match(odd.text(), /journeys could not be read completely/);
     // and so do journeys that say nothing of SMS messages at all
-    const silent = page(
+    const silent = await page(
         CONNECT,
         smsList(free),
         sms({ messages: { [free]: journeySms(55) } }),
@@ -2045,7 +2069,7 @@ test('MobileConnect: the link of a refused transactional SMS message opens the p
 test('MobileConnect: a journey’s SMS message that no journey uses is refused when a transactional message owns it', async () => {
     const id = smsId(55);
     const one = definition('welcome', OWNER);
-    const at = page(
+    const at = await page(
         CONNECT,
         smsList(id),
         sms({
@@ -2062,4 +2086,27 @@ test('MobileConnect: a journey’s SMS message that no journey uses is refused w
     assert.match(at.text(), /It belongs to a transactional SMS message/);
     assert.ok(at.dialog().querySelector(OPEN));
     assert.deepEqual(at.written, []);
+});
+
+test('in German, the button, the dialog and its result are drawn in German', async () => {
+    const messages = { 1: smsMessage('1'), 2: smsMessage('2') };
+    const at = await page(CONNECT, smsList('1', '2', '3'), sms({ messages }), () => {}, 'de-DE');
+    const button = at.selectedButton();
+    assert.equal(button.textContent, 'Ausgewählte löschen (0)');
+    // the name of the extension is not translated
+    assert.equal(button.querySelector('img').alt, 'SFMC UX Tools');
+    assert.match(button.querySelector('img').title, /^SFMC UX Tools: hat diese Schaltfläche/);
+    assert.equal(at.boxes()[0].getAttribute('aria-label'), 'Diese Nachricht zum Löschen auswählen');
+    await at.choose('1', '2');
+    assert.match(at.text(), /^Nachrichten löschen/);
+    assert.match(at.text(), /Wird gelöscht \(2\)/);
+    assert.match(at.text(), /Marketing Cloud kann eine gelöschte Nachricht nicht wiederherstellen/);
+    assert.equal(
+        at.dialog().querySelector('.sfmc-ux-tools-mobile-delete-delete').textContent,
+        '2 Nachrichten löschen',
+    );
+    await at.press('delete');
+    assert.match(at.text(), /2 gelöscht, 0 fehlgeschlagen\./);
+    // nothing of the extension is left in English
+    assert.doesNotMatch(at.text(), /\b(?:Delete|deleted|messages?|Cancel|Close)\b/);
 });

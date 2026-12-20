@@ -25,7 +25,14 @@
 (() => {
     'use strict';
 
-    // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
+    // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own;
+    // the name of the extension is the same in every language
     const MADE_BY = 'SFMC UX Tools';
     const NAME = 'sfmc-ux-tools-mobile-delete';
     const MARK = 'data-sfmc-ux-tools-mobile-delete';
@@ -41,8 +48,7 @@
     const GUTTER_CELL = `${NAME}-gutter-cell`;
     const GUTTER_HEAD = `${NAME}-gutter-head`;
     const HEAD_ROWS = ':scope > thead > tr';
-    // where the extension lists the transactional messages, and deletes them safely
-    const PANEL = 'Mobile Studio → Transactional Messages';
+
     // the largest page the API hands out of the definitions
     const LARGEST_PAGE = 100;
     // pages of definitions that are read at most; a list that is longer is taken as not read
@@ -66,27 +72,51 @@
     // the status of a transactional definition that was deleted
     const DELETED = 'deleted';
 
-    const MISSING =
-        'Marketing Cloud’s answer lacks what is needed to tell whether it is safe to delete.';
-    const NOT_THE_ONE = 'Marketing Cloud answered with another message than the one asked for.';
-    const JOURNEY =
-        'A journey made it. The journey would lose its message, and deleting such a message was never tried.';
-    const SMS_OWNED = `It belongs to a transactional SMS message. Deleting it here would leave that one broken for good: listed, but impossible to open or delete. Delete the transactional message under ${PANEL} instead.`;
-    const SMS_UNREAD =
-        'The transactional SMS messages could not be read completely, so it cannot be ruled out that it belongs to one of them.';
-    const PUSH_OWNED = `A transactional push message has the same name, so it is taken to belong to it. Delete the transactional message under ${PANEL} instead.`;
-    const PUSH_UNREAD =
-        'The transactional push messages could not be read completely, so it cannot be ruled out that it belongs to one of them.';
-    const PUSH_IN_USE = 'It is active. Make it inactive first.';
-    const JOURNEY_USED =
-        'A journey uses it. The journey would lose its message, and deleting such a message was never tried.';
-    const JOURNEY_UNREAD =
-        'A journey made it, and the journeys could not be read completely, so it cannot be ruled out that one of them still uses it.';
-    const JOURNEY_FREE = 'A journey made it, but no journey that still exists uses it.';
-    const JOURNEY_SHAPE =
-        'A journey made it, and its id has another form than the one a journey names its message by, so it cannot be ruled out that one still uses it.';
-    const JOURNEY_KIND =
-        'A journey made it, and for this kind of push message nobody has seen how a journey names its message, so it cannot be ruled out that one still uses it.';
+    // why a message is not deleted, or what is said of one that is; each is read when it is said,
+    // which is after the language of the user is known. "Mobile Studio → Transactional Messages"
+    // is where the extension lists the transactional messages, and deletes them safely
+    const MISSING = () =>
+        t('Marketing Cloud’s answer lacks what is needed to tell whether it is safe to delete.');
+    const NOT_THE_ONE = () =>
+        t('Marketing Cloud answered with another message than the one asked for.');
+    const JOURNEY = () =>
+        t(
+            'A journey made it. The journey would lose its message, and deleting such a message was never tried.',
+        );
+    const SMS_OWNED = () =>
+        t(
+            'It belongs to a transactional SMS message. Deleting it here would leave that one broken for good: listed, but impossible to open or delete. Delete the transactional message under Mobile Studio → Transactional Messages instead.',
+        );
+    const SMS_UNREAD = () =>
+        t(
+            'The transactional SMS messages could not be read completely, so it cannot be ruled out that it belongs to one of them.',
+        );
+    const PUSH_OWNED = () =>
+        t(
+            'A transactional push message has the same name, so it is taken to belong to it. Delete the transactional message under Mobile Studio → Transactional Messages instead.',
+        );
+    const PUSH_UNREAD = () =>
+        t(
+            'The transactional push messages could not be read completely, so it cannot be ruled out that it belongs to one of them.',
+        );
+    const PUSH_IN_USE = () => t('It is active. Make it inactive first.');
+    const JOURNEY_USED = () =>
+        t(
+            'A journey uses it. The journey would lose its message, and deleting such a message was never tried.',
+        );
+    const JOURNEY_UNREAD = () =>
+        t(
+            'A journey made it, and the journeys could not be read completely, so it cannot be ruled out that one of them still uses it.',
+        );
+    const JOURNEY_FREE = () => t('A journey made it, but no journey that still exists uses it.');
+    const JOURNEY_SHAPE = () =>
+        t(
+            'A journey made it, and its id has another form than the one a journey names its message by, so it cannot be ruled out that one still uses it.',
+        );
+    const JOURNEY_KIND = () =>
+        t(
+            'A journey made it, and for this kind of push message nobody has seen how a journey names its message, so it cannot be ruled out that one still uses it.',
+        );
 
     /**
      * Says whether a value can be an id: text that is not empty, or a number.
@@ -163,48 +193,48 @@
      */
     function judge(kind, id, message, definitions, journeys) {
         if (typeof message !== 'object' || message === null || Array.isArray(message)) {
-            return { isAllowed: false, reason: MISSING };
+            return { isAllowed: false, reason: MISSING() };
         }
         if (!isId(id) || !isId(message.id) || String(message.id) !== String(id)) {
-            return { isAllowed: false, reason: NOT_THE_ONE };
+            return { isAllowed: false, reason: NOT_THE_ONE() };
         }
         if (typeof message.name !== 'string' || message.name.trim() === '') {
-            return { isAllowed: false, reason: MISSING };
+            return { isAllowed: false, reason: MISSING() };
         }
         const { name } = message;
         const refuse = (reason, more) => ({ isAllowed: false, reason, name, ...more });
         if (kind === 'sms') {
             const { sendMethod, smsTriggeredSendDefinitionId: held } = message;
             if (typeof sendMethod !== 'string' || sendMethod.trim() === '') {
-                return refuse(MISSING);
+                return refuse(MISSING());
             }
             // a field that is not there is not a zero
             if (!isNone(held) && !isId(held)) {
-                return refuse(MISSING);
+                return refuse(MISSING());
             }
             // what the judgement says when nothing below refuses the message
             let allowed = { isAllowed: true, name };
             if (sendMethod.trim().toUpperCase() === SMS_JOURNEY) {
                 // the message does not name its journey; the journeys name their messages
                 if (!journeys) {
-                    return refuse(JOURNEY, { isFindable: true });
+                    return refuse(JOURNEY(), { isFindable: true });
                 }
                 if (journeys.isComplete !== true || typeof journeys.smsUsers?.get !== 'function') {
-                    return refuse(JOURNEY_UNREAD, { isFindable: true });
+                    return refuse(JOURNEY_UNREAD(), { isFindable: true });
                 }
                 // a journey names the message by the number in its id, see numberOf()
                 const number = numberOf(id);
                 if (number === undefined) {
-                    return refuse(JOURNEY_SHAPE);
+                    return refuse(JOURNEY_SHAPE());
                 }
                 const users = journeys.smsUsers.get(number);
                 if (users !== undefined) {
-                    return refuse(JOURNEY_USED, { users });
+                    return refuse(JOURNEY_USED(), { users });
                 }
                 // seen live: such a message stays active when its journey is deleted, and is
                 // deleted cleanly then. It holds the id of a triggered send definition, which is
                 // held against the transactional definitions below like any other
-                allowed = { ...allowed, isJourneyMade: true, note: JOURNEY_FREE };
+                allowed = { ...allowed, isJourneyMade: true, note: JOURNEY_FREE() };
             }
             if (isNone(held)) {
                 return allowed;
@@ -212,62 +242,62 @@
             // the id alone proves nothing: a message activated in MobileConnect has one too.
             // Only a definition with that id does, whatever its name
             if (!definitions) {
-                return refuse(SMS_UNREAD, { needs: true });
+                return refuse(SMS_UNREAD(), { needs: true });
             }
             if (definitions.isComplete !== true || typeof definitions.ids?.has !== 'function') {
-                return refuse(SMS_UNREAD);
+                return refuse(SMS_UNREAD());
             }
             if (!definitions.ids.has(same(held))) {
                 return allowed;
             }
             const key = definitions.keys?.get?.(same(held));
-            return refuse(SMS_OWNED, { keys: typeof key === 'string' ? [key] : [] });
+            return refuse(SMS_OWNED(), { keys: typeof key === 'string' ? [key] : [] });
         }
         if (kind === 'push') {
             const initiator = code(message.sendInitiator);
             const status = code(message.status);
             if (initiator === undefined || status === undefined) {
-                return refuse(MISSING);
+                return refuse(MISSING());
             }
             if (initiator === PUSH_JOURNEY) {
                 // the message does not name its journey; the journeys name their messages
                 if (!journeys) {
-                    return refuse(JOURNEY, { isFindable: true });
+                    return refuse(JOURNEY(), { isFindable: true });
                 }
                 if (journeys.isComplete !== true || typeof journeys.users?.get !== 'function') {
-                    return refuse(JOURNEY_UNREAD, { isFindable: true });
+                    return refuse(JOURNEY_UNREAD(), { isFindable: true });
                 }
                 const users = journeys.users.get(same(id));
                 if (users !== undefined) {
-                    return refuse(JOURNEY_USED, { users });
+                    return refuse(JOURNEY_USED(), { users });
                 }
                 // seen live for a plain notification only: such a message stays active when its
                 // journey is deleted, and is deleted cleanly then
                 return code(message.messageType) === PUSH_OUTBOUND
-                    ? { isAllowed: true, name, isJourneyMade: true, note: JOURNEY_FREE }
-                    : refuse(JOURNEY_KIND);
+                    ? { isAllowed: true, name, isJourneyMade: true, note: JOURNEY_FREE() }
+                    : refuse(JOURNEY_KIND());
             }
             if (initiator === PUSH_API) {
                 // no id links a push message to its transactional definition; the name does
                 if (!definitions) {
-                    return refuse(PUSH_UNREAD, { needs: true });
+                    return refuse(PUSH_UNREAD(), { needs: true });
                 }
                 if (
                     definitions.isComplete !== true ||
                     typeof definitions.names?.has !== 'function'
                 ) {
-                    return refuse(PUSH_UNREAD);
+                    return refuse(PUSH_UNREAD());
                 }
                 if (definitions.names.has(same(name))) {
                     const keys = definitions.keys?.get?.(same(name));
-                    return refuse(PUSH_OWNED, { keys: Array.isArray(keys) ? keys : [] });
+                    return refuse(PUSH_OWNED(), { keys: Array.isArray(keys) ? keys : [] });
                 }
             }
             // MobilePush's own delete button refuses active messages, also those by location
             // and of a CloudPage, which the message does not tell from one sent by hand
-            return status === PUSH_ACTIVE ? refuse(PUSH_IN_USE) : { isAllowed: true, name };
+            return status === PUSH_ACTIVE ? refuse(PUSH_IN_USE()) : { isAllowed: true, name };
         }
-        return refuse(MISSING);
+        return refuse(MISSING());
     }
 
     // what the script hands out: the judgement, for the tests, and the two ways it leaves a
@@ -377,14 +407,14 @@
      * Creates the icon of the extension, which says what the extension added at that place when
      * the mouse rests on it.
      *
-     * @param {string} says what the extension added there, in one sentence
+     * @param {string} says the name of the extension and what it added there, in one sentence
      * @returns {HTMLImageElement} the icon
      */
     function icon(says) {
         const image = make('img', 'icon');
         image.src = ICON;
         image.alt = MADE_BY;
-        image.title = `${MADE_BY}: ${says}`;
+        image.title = says;
         image.width = 16;
         image.height = 16;
         return image;
@@ -395,14 +425,14 @@
      *
      * @param {string} mark what it is, by which it is found again
      * @param {string} text what it says
-     * @param {string} says what its icon says under the mouse: what the extension added, in one sentence
+     * @param {string} says what its icon says under the mouse: the name of the extension and what it added, in one sentence
      * @returns {{button: HTMLButtonElement, label: HTMLElement}} the button, and the part of it that holds its text
      */
     function marked(mark, text, says) {
         const button = make('button', 'button');
         button.type = 'button';
         button.setAttribute(MARK, mark);
-        button.title = `Added by ${MADE_BY}`;
+        button.title = t('Added by SFMC UX Tools');
         const label = make('span', undefined, text);
         button.append(icon(says), label);
         return { button, label };
@@ -431,7 +461,7 @@
             return {
                 isOk: false,
                 isUnanswered: true,
-                message: 'Marketing Cloud did not answer. Are you still logged in?',
+                message: t('Marketing Cloud did not answer. Are you still logged in?'),
             };
         }
         let body;
@@ -449,7 +479,7 @@
                 body: isObject ? body : undefined,
                 message:
                     (isObject && typeof body.message === 'string' && body.message) ||
-                    `Marketing Cloud answered with ${response.status}.`,
+                    t('Marketing Cloud answered with {status}.', { status: response.status }),
             };
         }
         return { isOk: true, body: isObject ? body : {} };
@@ -665,13 +695,15 @@
          * @returns {Promise.<boolean>} false when it was given up
          */
         const hasReadAll = async (pass) => {
-            const again = pass === 1 ? '' : ' again, because the list moved meanwhile';
             for (let page = 1; page <= MOST_JOURNEY_PAGES && isWanted(); page++) {
-                say(
-                    count === undefined
-                        ? 'Reading the journeys …'
-                        : `Reading the journeys${again}, page ${page} of ${Math.ceil(count / JOURNEY_PAGE)} …`,
+                const pages = Math.ceil(count / JOURNEY_PAGE);
+                const progress = t(
+                    pass === 1
+                        ? 'Reading the journeys, page {page} of {pages} …'
+                        : 'Reading the journeys again, because the list moved meanwhile, page {page} of {pages} …',
+                    { page, pages },
                 );
+                say(count === undefined ? t('Reading the journeys …') : progress);
                 if (!hasTaken(await askPage({ type: JOURNEYS, page }), page)) {
                     return false;
                 }
@@ -732,7 +764,9 @@
             return {
                 id,
                 isAllowed: false,
-                reason: `It could not be read again, so nothing is known about it: ${answer.message}`,
+                reason: t('It could not be read again, so nothing is known about it: {message}', {
+                    message: answer.message,
+                }),
             };
         }
         let verdict = judge(app.kind, id, answer.body, undefined, run.journeys);
@@ -742,16 +776,6 @@
         }
         // a judgement that was handed the definitions no longer asks for them
         return { id, ...verdict };
-    }
-
-    /**
-     * Writes how many messages something is about.
-     *
-     * @param {number} count how many
-     * @returns {string} "1 message" or "n messages"
-     */
-    function messages(count) {
-        return count === 1 ? '1 message' : `${count} messages`;
     }
 
     /**
@@ -770,19 +794,26 @@
             const link = make(
                 'a',
                 'link',
-                `Open journey “${user.name}” (version ${user.version}${user.status ? `, ${user.status}` : ''})`,
+                t(
+                    user.status
+                        ? 'Open journey “{name}” (version {version}, {status})'
+                        : 'Open journey “{name}” (version {version})',
+                    user,
+                ),
             );
             link.href = user.href;
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
-            link.title = `${MADE_BY}: opens this journey in a new tab.`;
+            link.title = t('SFMC UX Tools: opens this journey in a new tab.');
             links.push(link);
         }
         if (item.isFindable) {
-            const find = make('button', 'link', 'Find the journey');
+            const find = make('button', 'link', t('Find the journey'));
             find.type = 'button';
             find.setAttribute(MARK, 'find');
-            find.title = `${MADE_BY}: reads all journeys of this business unit to find the one that uses this message. That can take a while.`;
+            find.title = t(
+                'SFMC UX Tools: reads all journeys of this business unit to find the one that uses this message. That can take a while.',
+            );
             find.addEventListener('click', act.find);
             links.push(find);
         }
@@ -792,13 +823,15 @@
                 'button',
                 'link',
                 keys.length === 1
-                    ? 'Open the transactional message'
-                    : `Open the transactional message “${key}”`,
+                    ? t('Open the transactional message')
+                    : t('Open the transactional message “{key}”', { key }),
             );
             open.type = 'button';
             open.setAttribute(MARK, 'open');
             open.value = key;
-            open.title = `${MADE_BY}: closes this dialog and opens the transactional message in the panel Transactional Messages.`;
+            open.title = t(
+                'SFMC UX Tools: closes this dialog and opens the transactional message in the panel Transactional Messages.',
+            );
             open.addEventListener('click', () => act.open(key));
             links.push(open);
         }
@@ -817,8 +850,8 @@
         for (const item of items) {
             const entry = make('li');
             // a message that could not be read has no name
-            const name = make('strong', undefined, item.name ?? `Message ${item.id}`);
-            name.title = `ID ${item.id}`;
+            const name = make('strong', undefined, item.name ?? t('Message {id}', { id: item.id }));
+            name.title = t('ID {id}', { id: item.id });
             entry.append(name);
             if (item.said) {
                 entry.append(make('span', 'said', ` — ${item.said}`));
@@ -861,26 +894,39 @@
             };
             // without the dialog nobody sees what happens: nothing more is sent
             if (!run.dialog.isConnected) {
-                done('skipped', 'The dialog was closed.');
+                done('skipped', t('The dialog was closed.'));
                 continue;
             }
-            progress.textContent = `Deleting ${index + 1} of ${allowed.length} …`;
+            progress.textContent = t('Deleting {at} of {count} …', {
+                at: index + 1,
+                count: allowed.length,
+            });
             const again = await inspect(run, item.id);
             if (!again.isAllowed) {
-                done('skipped', `Not deleted, because it changed meanwhile. ${again.reason}`);
+                done(
+                    'skipped',
+                    t('Not deleted, because it changed meanwhile. {reason}', {
+                        reason: again.reason,
+                    }),
+                );
                 continue;
             }
             if (again.name !== item.name) {
-                done('skipped', 'Not deleted, because it has another name now.');
+                done('skipped', t('Not deleted, because it has another name now.'));
                 continue;
             }
             const answer = await ask(app.message + encodeURIComponent(item.id), 'DELETE');
             if (answer.isOk) {
                 done('deleted');
             } else if (answer.isUnanswered) {
-                done('unknown', `It is not known whether it was deleted: ${answer.message}`);
+                done(
+                    'unknown',
+                    t('It is not known whether it was deleted: {message}', {
+                        message: answer.message,
+                    }),
+                );
             } else {
-                done('failed', `Not deleted: ${answer.message}`);
+                done('failed', t('Not deleted: {message}', { message: answer.message }));
             }
         }
         return results;
@@ -903,8 +949,8 @@
         run.dialog = box;
         const head = make('div', 'head');
         head.append(
-            make('h2', undefined, 'Delete messages'),
-            icon('added this dialog, which asks before messages are deleted.'),
+            make('h2', undefined, t('Delete messages')),
+            icon(t('SFMC UX Tools: added this dialog, which asks before messages are deleted.')),
             make('span', 'by', MADE_BY),
         );
         const body = make('div', 'body');
@@ -936,14 +982,12 @@
             box.remove();
             run.after?.();
         });
-        body.append(
-            make(
-                'p',
-                undefined,
-                `Reading ${messages(ids.length)} again before anything is deleted …`,
-            ),
+        const reading = t(
+            'Reading {count, plural, one {# message} other {# messages}} again before anything is deleted …',
+            { count: ids.length },
         );
-        buttons.append(button('cancel', 'Cancel', close));
+        body.append(make('p', undefined, reading));
+        buttons.append(button('cancel', t('Cancel'), close));
         document.body.append(box);
         box.showModal();
 
@@ -973,7 +1017,7 @@
                 const progress = make('p', 'progress');
                 progress.setAttribute('role', 'status');
                 body.replaceChildren(progress);
-                buttons.replaceChildren(button('cancel', 'Cancel', close));
+                buttons.replaceChildren(button('cancel', t('Cancel'), close));
                 run.journeys = await readJourneys(
                     (text) => {
                         progress.textContent = text;
@@ -983,7 +1027,10 @@
                 if (run.isOver) {
                     return;
                 }
-                progress.textContent = `Reading ${messages(ids.length)} again …`;
+                progress.textContent = t(
+                    'Reading {count, plural, one {# message} other {# messages}} again …',
+                    { count: ids.length },
+                );
                 const again = await check();
                 if (again) {
                     draw(again);
@@ -1005,28 +1052,41 @@
             body.replaceChildren();
             if (allowed.length) {
                 body.append(
-                    make('h3', undefined, `Will be deleted (${allowed.length})`),
+                    make(
+                        'h3',
+                        undefined,
+                        t('Will be deleted ({count})', { count: allowed.length }),
+                    ),
                     listed(allowed),
                     make(
                         'p',
                         'warning',
-                        'Marketing Cloud cannot bring a deleted message back. Whatever still sends with it will fail.',
+                        t(
+                            'Marketing Cloud cannot bring a deleted message back. Whatever still sends with it will fail.',
+                        ),
                     ),
                 );
             }
             if (refused.length) {
                 body.append(
-                    make('h3', undefined, `Will not be deleted (${refused.length})`),
+                    make(
+                        'h3',
+                        undefined,
+                        t('Will not be deleted ({count})', { count: refused.length }),
+                    ),
                     listed(refused, act),
                 );
             }
             if (allowed.length === 0) {
-                buttons.replaceChildren(button('cancel', 'Close', close));
+                buttons.replaceChildren(button('cancel', t('Close'), close));
                 return;
             }
+            const deletes = t('Delete {count, plural, one {# message} other {# messages}}', {
+                count: allowed.length,
+            });
             buttons.replaceChildren(
-                button('delete', `Delete ${messages(allowed.length)}`, () => carry(allowed)),
-                button('cancel', 'Cancel', close),
+                button('delete', deletes, () => carry(allowed)),
+                button('cancel', t('Cancel'), close),
             );
         }
         /**
@@ -1042,14 +1102,17 @@
             const results = await carryOut(run, allowed, progress);
             run.isBusy = false;
             const count = (state) => results.filter((item) => item.state === state).length;
-            const summary = [`${count('deleted')} deleted`, `${count('failed')} failed`];
-            if (count('skipped')) {
-                summary.push(`${count('skipped')} not deleted because they changed`);
-            }
-            if (count('unknown')) {
-                summary.push(`${count('unknown')} unknown`);
-            }
-            body.replaceChildren(make('p', 'result', `${summary.join(', ')}.`));
+            // one sentence, so that each language can order it its way; what did not occur is left out
+            const summary = t(
+                '{deleted} deleted, {failed} failed{skipped, plural, =0 {} other {, # not deleted because they changed}}{unknown, plural, =0 {} other {, # unknown}}.',
+                {
+                    deleted: count('deleted'),
+                    failed: count('failed'),
+                    skipped: count('skipped'),
+                    unknown: count('unknown'),
+                },
+            );
+            body.replaceChildren(make('p', 'result', summary));
             const others = results.filter((item) => item.state !== 'deleted');
             if (others.length) {
                 body.append(listed(others));
@@ -1073,7 +1136,7 @@
                 run.after?.();
                 return;
             }
-            buttons.replaceChildren(button('cancel', 'Close', close));
+            buttons.replaceChildren(button('cancel', t('Close'), close));
         }
         const checked = await check();
         if (checked) {
@@ -1116,8 +1179,8 @@
         }
         const { button } = marked(
             'details',
-            'Delete',
-            'added this button, which deletes this message.',
+            t('Delete'),
+            t('SFMC UX Tools: added this button, which deletes this message.'),
         );
         button.value = id;
         button.addEventListener('click', () => {
@@ -1185,8 +1248,8 @@
         const box = make('input', 'check');
         box.type = 'checkbox';
         box.setAttribute(MARK, 'row');
-        box.title = `Select for “Delete selected” (${MADE_BY})`;
-        box.setAttribute('aria-label', 'Select this message for deleting');
+        box.title = t('Select for “Delete selected” (SFMC UX Tools)');
+        box.setAttribute('aria-label', t('Select this message for deleting'));
         gutter.append(box);
         cell.prepend(gutter);
         return box;
@@ -1222,7 +1285,9 @@
             ({ button } = marked(
                 'selected',
                 '',
-                'added this button, which deletes the messages you ticked in the list.',
+                t(
+                    'SFMC UX Tools: added this button, which deletes the messages you ticked in the list.',
+                ),
             ));
             button.addEventListener('click', () => {
                 const list = document.querySelector(app.repeater);
@@ -1264,7 +1329,7 @@
         }
         const count = [...selected].filter((id) => present.has(id)).length;
         const label = button.querySelector('span');
-        const text = `Delete selected (${count})`;
+        const text = t('Delete selected ({count})', { count });
         if (label.textContent !== text) {
             label.textContent = text;
         }
@@ -1326,11 +1391,19 @@
         }
         return false;
     });
-    // both apps draw their pages without loading them: the route changes, and so does the page
-    new MutationObserver(sync).observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-    });
-    addEventListener('hashchange', sync);
-    sync();
+    /**
+     * Starts to add to the page, once the language of the user is known: nothing is drawn before.
+     */
+    async function begin() {
+        await ready;
+        // both apps draw their pages without loading them: the route changes, and so does the page
+        new MutationObserver(sync).observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+        });
+        addEventListener('hashchange', sync);
+        sync();
+    }
+
+    begin();
 })();

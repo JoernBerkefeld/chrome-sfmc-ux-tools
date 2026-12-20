@@ -7,6 +7,9 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 // in the order of the manifest
 const script = read('../src/key-rule.js') + read('../src/journey-builder.js');
 const settings = read('../src/journey-settings.js');
+// the texts of the page's world, as the build ships them: the first script of the manifest entry
+const textPageScript = read('../dist/extension/text-page.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 // stands in for the bubble of a field's message, which jsdom does not draw
 const showNothing = () => {};
@@ -36,9 +39,10 @@ const EVENT_PANEL =
  *
  * @param {string} [html] content of the page
  * @param {string} [hash] route of the page
+ * @param {string} [language] the language of the Marketing Cloud user, as text.js of the frame announces it; none to run without the texts of the extension
  * @returns {{window: Window, document: Document, post: (url: string, body: object | string, method?: string) => object | string, sent: unknown[]}} the page, a way to send a request as the page would, and what was sent
  */
-function page(html = '', hash = '') {
+function page(html = '', hash = '', language) {
     const { window } = new JSDOM(`<!doctype html><body>${html}</body>`, {
         runScripts: 'outside-only',
         url: `https://jbinteractions.s7.marketingcloudapps.com/${hash}`,
@@ -66,6 +70,17 @@ function page(html = '', hash = '') {
             json: () => Promise.resolve({ key: found, eventDefinitionKey: found }),
         });
     };
+    if (language) {
+        // text.js of the extension's world answers the question of text-page.js
+        window.document.addEventListener('sfmc-ux-tools:text:ask', () => {
+            window.document.dispatchEvent(
+                new window.CustomEvent('sfmc-ux-tools:text:announce', {
+                    detail: JSON.stringify({ language, table: german }),
+                }),
+            );
+        });
+        window.eval(textPageScript);
+    }
     window.eval(script);
     return {
         window,
@@ -650,5 +665,22 @@ test('the settings reach the page, and the manifest runs both scripts on Journey
                 true,
             ],
         ],
+    );
+});
+
+test('in German, the key of a journey is labelled and explained in German', async () => {
+    const { document } = page('<div id="app"></div>', UNSAVED, 'de-DE');
+    await tick();
+    document.querySelector('#app').innerHTML = CANVAS.replace('NAME', 'Welcome series') + DETAILS;
+    await tick();
+    const entry = document.querySelector('.sfmc-ux-tools-journey-key');
+    assert.equal(entry.querySelector('p').textContent, 'Schlüssel');
+    const field = entry.querySelector('input');
+    assert.equal(field.value, 'Welcome_series');
+    assert.equal(field.getAttribute('aria-label'), 'Schlüssel der Journey');
+    // the name of the extension is not translated
+    assert.match(
+        field.title,
+        /^SFMC UX Tools: der Schlüssel, mit dem diese Journey gespeichert wird/,
     );
 });

@@ -6,6 +6,9 @@ import { JSDOM } from 'jsdom';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 // in the order of the manifest
 const script = read('../src/key-rule.js') + read('../src/transactional-messages.js');
+// the texts, as the build ships them: the first script of the manifest entry
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 // what makes the code editor of a message, as the build ships it; "npm test" builds first
 const EDITOR_FILES = [
@@ -55,13 +58,19 @@ const DEFINITION = {
  * @param {(path: string, method: string) => {status?: number, body?: unknown, isDown?: boolean}} [has.answer] what the API answers to a path below the API of transactional messages; isDown lets the request fail without an answer
  * @param {Object.<string, string>} [has.stored] saved settings of the extension
  * @param {object} [has.kept] what the extension's local storage holds; changed by the script
+ * @param {string} [has.language] the language of the Marketing Cloud user, as its page says it; none for a page that says none
  * @returns {{window: Window, document: Document, asked: string[], looked: string[], written: string[], calls: object[], entry: () => Element, open: () => Promise.<void>, panel: () => Element, text: () => string}} the page, what was read of the messages, what was read for the lists of a form, what was sent to change something, and every request as it was made
  */
 function page(
     html,
-    { answer = () => ({ body: { definitions: [], count: 0 } }), stored = {}, kept = {} } = {},
+    {
+        answer = () => ({ body: { definitions: [], count: 0 } }),
+        stored = {},
+        kept = {},
+        language = '',
+    } = {},
 ) {
-    const { window } = new JSDOM(`<!doctype html><body>${html}</body>`, {
+    const { window } = new JSDOM(`<!doctype html><html lang="${language}"><body>${html}</body>`, {
         runScripts: 'outside-only',
         url: 'https://mc.s7.exacttarget.com/cloud/',
     });
@@ -139,6 +148,9 @@ function page(
     const written = [];
     const calls = [];
     window.fetch = async (url, options) => {
+        if (url === 'chrome-extension://id/lang/de.json') {
+            return { json: async () => german };
+        }
         calls.push({ url, ...options });
         const prefix = '/cloud/fuelapi/';
         assert.ok(url.startsWith(prefix), url);
@@ -169,6 +181,7 @@ function page(
             },
         };
     };
+    window.eval(textScript);
     window.eval(script);
     const { document } = window;
     const entry = () => document.querySelector('[data-sfmc-ux-tools-transactional] a');
@@ -286,7 +299,8 @@ test('the entry is there without any setting: it is no preview feature and canno
     // a setting left over from when the entry was a preview feature is not looked at
     for (const stored of [{}, { transactionalMessages: 'off' }, { isBroken: true }]) {
         const at = page(MENU, { stored });
-        // at once, without waiting for anything
+        // as soon as the language of the user is known, without waiting for any setting
+        await tick();
         assert.ok(at.entry());
         await tick();
         assert.ok(at.entry());
@@ -726,6 +740,22 @@ test('the panel closes with its button and opens again on the first tab', async 
         'sms/definitions?$page=1&$pageSize=100',
         'push/definitions?$page=1&$pageSize=100',
     ]);
+});
+
+test('in German, the entry and the panel are drawn in German', async () => {
+    const at = page(MENU, { language: 'de-DE' });
+    await tick();
+    const items = [...at.document.querySelector('#mobile').children];
+    assert.equal(items[2].querySelector('.mc-app-name').textContent, 'Transaktionsnachrichten');
+    await at.open();
+    assert.equal(at.panel().querySelector('[role="tab"][aria-selected="true"]').textContent, 'SMS');
+    assert.match(at.text(), /Diese Business Unit hat keine SMS-Transaktionsnachrichten\./);
+    assert.equal(at.panel().querySelector('.sfmc-ux-tools-transactional-close').title, 'Schließen');
+    // the name of the extension is not translated
+    const icon = at.panel().querySelector('img[alt="SFMC UX Tools"]');
+    assert.match(icon.title, /^SFMC UX Tools: hat diesen Bereich hinzugefügt/);
+    // nothing of the extension is left in English
+    assert.doesNotMatch(at.text(), /\b(?:transactional|messages?|read|New)\b/i);
 });
 
 test('Escape does not close the panel, wherever the focus is', async () => {

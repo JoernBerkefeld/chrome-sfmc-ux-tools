@@ -29,6 +29,69 @@ import { baselineOf, readLanguages } from './languages.js';
 const TEXT_FUNCTIONS = new Set(['t', 'parts']);
 // never translated
 const PRODUCT = 'SFMC UX Tools';
+// the user's decision: Marketing Cloud's metadata type names and product names are never
+// translated, in any language. A translation of an English text that names one of them holds the
+// name in Latin script; its plural and capitals may follow the language ("Assets", "gli asset").
+const UNTRANSLATED_NAMES = [
+    'Asset',
+    'Content Block',
+    'Data Extension',
+    'Data Filter',
+    'Attribute Group',
+    'Attribute Set',
+    'Automation',
+    'Campaign',
+    'Content Area',
+    'Data Extract',
+    'Delivery Profile',
+    'Domain Verification',
+    'Email Send Definition',
+    'Entry Event',
+    'Event Definition',
+    'File Location',
+    'File Transfer',
+    'Filter Activity',
+    'Import File',
+    'Journey',
+    'Mobile Code',
+    'Mobile Keyword',
+    'MobileConnect',
+    'MobilePush',
+    'Query Activity',
+    'SQL Query',
+    'Script Activity',
+    'Send Classification',
+    'Sender Profile',
+    'Transactional Email',
+    'Transactional Push',
+    'Transactional SMS',
+    'Triggered Send',
+    'Verification Activity',
+    'Content Builder',
+    'Email Studio',
+    'Automation Studio',
+    'Journey Builder',
+    'Contact Builder',
+    'Mobile Studio',
+];
+
+/**
+ * Finds the untranslated names an English text holds that its translation lacks.
+ *
+ * @param {string} english the English text
+ * @param {string} translated its translation
+ * @returns {string[]} the names missing in the translation
+ */
+export function missingNamesOf(english, translated) {
+    return UNTRANSLATED_NAMES.filter((name) => {
+        // the names hold letters only
+        const words = name.split(' ');
+        return (
+            new RegExp(String.raw`\b${words.join(String.raw`\s+`)}s?\b`, 'i').test(english) &&
+            !new RegExp(words.join(String.raw`[\s-]+`), 'i').test(translated)
+        );
+    });
+}
 // folders of src whose files hold no texts of the extension's own scripts
 const SKIPPED = new Set(['lang', 'icons']);
 // the files that are read: scripts, and the pages of the extension itself
@@ -256,6 +319,10 @@ export function mismatchOf(english, translated) {
     }
     if (english.includes(PRODUCT) !== translated.includes(PRODUCT)) {
         return `the name ${PRODUCT} must stay as it is`;
+    }
+    const missing = missingNamesOf(english, translated);
+    if (missing.length > 0) {
+        return `Marketing Cloud's names stay in English: ${missing.join(', ')}`;
     }
 }
 

@@ -604,18 +604,18 @@ test('in German, the calendar, its buttons and the lines below are in German', a
     await say(APP);
     assert.equal(
         document.querySelector('.sfmc-ux-tools-calendar-panel h2').textContent,
-        'Automatisierungskalender',
+        'Automation-Kalender',
     );
     assert.deepEqual(texts('view').slice(0, 3), ['Tag', 'Woche', 'Monat']);
     assert.ok(texts('step').includes('Heute'));
     assert.ok(texts('step').includes('Neu lesen'));
     assert.deepEqual(texts('line'), [
-        `2 von 6 Automatisierungen haben einen aktiven Zeitplan, der dargestellt wird. Die Zeiten stehen in ${USER.timeZone.name}.`,
-        '⚠ Werden öfter als einmal pro Stunde ausgeführt (1): quarter. Sie können die Automatisierungsausführungen des Accounts schnell aufbrauchen.',
+        `2 von 6 Automations haben einen aktiven Zeitplan, der dargestellt wird. Die Zeiten stehen in ${USER.timeZone.name}.`,
+        '⚠ Werden öfter als einmal pro Stunde ausgeführt (1): quarter. Sie können die Automation-Ausführungen des Accounts schnell aufbrauchen.',
         'Pausiert, nichts geplant (1): paused',
         'Zeitplan oder Zeitzone nicht verstanden, nicht dargestellt (1): yearly',
         'Konnten nicht gelesen werden (1): broken',
-        'Vor dem jetzigen Zeitpunkt zeigt der Kalender die Ausführungen, wie sie stattgefunden haben, mit ihrer tatsächlichen Dauer. Danach zeigt er den Plan; eine geplante Ausführung ist so lang, wie die Automatisierung bisher im Durchschnitt gedauert hat.',
+        'Vor dem jetzigen Zeitpunkt zeigt der Kalender die Ausführungen, wie sie stattgefunden haben, mit ihrer tatsächlichen Dauer. Danach zeigt er den Plan; eine geplante Ausführung ist so lang, wie die Automation bisher im Durchschnitt gedauert hat.',
     ]);
 });
 

@@ -28,7 +28,7 @@
     "Keep them out: your browser does not fill a saved login into a new or existing user": "Mantenerlos fuera: su navegador no completa un inicio de sesión guardado en un usuario nuevo o existente",
     "Leave it to the browser": "Dejarlo al navegador",
     "Without this, a browser's password manager takes the page for a login form and fills a saved username and password into the user you are creating or editing, and into its external key.": "Sin esto, el administrador de contraseñas del navegador toma la página por un formulario de inicio de sesión y completa un nombre de usuario y una contraseña guardados en el usuario que está creando o editando, y en su clave externa.",
-    "Links to a Content Builder asset": "Enlaces a un activo de Content Builder",
+    "Links to a Content Builder asset": "Enlaces a un Asset de Content Builder",
     "Forget the business units this browser has seen": "Olvidar las unidades de negocio que ha visto este navegador",
     "The extension keeps the numbers and names of the business units of the accounts you opened, on this computer only, to tell you where a link from another account belongs.": "La extensión guarda los números y nombres de las unidades de negocio de las cuentas que abrió, solo en este equipo, para indicarle a qué pertenece un enlace de otra cuenta.",
     "Preview features": "Funciones en vista previa",

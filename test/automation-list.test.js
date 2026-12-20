@@ -1404,14 +1404,14 @@ test('in German, the bar and the dialog to pause are in German', async () => {
     assert.ok(buttons.every((button) => button.title.startsWith('SFMC UX Tools: ')));
     assert.equal(at.find('count').textContent, '0 ausgewählt');
     await at.act('Pausieren', '1', '2', '3');
-    assert.match(at.text(), /^Automatisierungen pausieren/);
+    assert.match(at.text(), /^Automations pausieren/);
     assert.match(at.text(), /Business Unit: Test unit \(MID 7\)/);
     assert.match(at.text(), /Wird pausiert \(1\)name of 1Bereits pausiert \(1\)name of 2/);
     assert.match(
         at.text(),
         /Kann hier nicht pausiert werden \(1\)name of 3Sie hat keinen Zeitplan\./,
     );
-    await at.press('1 Automatisierung pausieren');
+    await at.press('1 Automation pausieren');
     assert.match(at.text(), /1 pausiert\.name of 1Pausiert\.Laden Sie die Liste neu/);
 });
 

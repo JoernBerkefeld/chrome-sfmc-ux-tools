@@ -101,6 +101,27 @@ test('text check: the name of the extension stays as it is', () => {
     assert.match(mismatchOf('Added this.', 'SFMC UX Tools: hat dies hinzugefügt.'), /must stay/);
 });
 
+test("text check: Marketing Cloud's names stay in English in every language", () => {
+    // plural and capitals may follow the language; words may be joined by a hyphen
+    assert.equal(mismatchOf('Delete assets', 'Assets löschen'), undefined);
+    assert.equal(mismatchOf('Delete this asset', 'Elimina gli asset'), undefined);
+    assert.equal(mismatchOf('Pause the journey', 'Journeyを一時停止'), undefined);
+    assert.equal(mismatchOf('Data extension fields', 'Data-Extension-Felder'), undefined);
+    // a word that only starts like a name is no name
+    assert.equal(mismatchOf('Automated runs', 'Ausführungen'), undefined);
+    assert.match(
+        mismatchOf('Pause automations', 'Automatisierungen pausieren'),
+        /^Marketing Cloud's names stay in English: Automation$/,
+    );
+    assert.match(
+        mismatchOf(
+            'Copy the data extension of the journey',
+            'Copier l’extension de données du parcours',
+        ),
+        /: Data Extension, Journey$/,
+    );
+});
+
 test('text check: what is wrong in a source and its translations is reported', () => {
     // some texts as they should be written, and two that have to be reported
     const code = [

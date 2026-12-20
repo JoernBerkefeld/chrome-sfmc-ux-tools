@@ -10,7 +10,10 @@
  * The TypeScript script is too large to run in every frame of Content Builder and Automation
  * Studio. A document with a code editor asks for it through editor-typescript-loader.js; it then
  * runs in the page's own script world, next to the language script that uses it.
+ *
+ * The build bundles this file to write the list of languages into it, as for text.js.
  */
+/* global __SFMC_UX_TOOLS_LANGUAGES__ -- replaced by the build with the folders of src/lang */
 (() => {
     'use strict';
 
@@ -747,10 +750,28 @@
     });
 
     /**
+     * Finds the table of a language among those the extension ships: of the full tag, else of the
+     * language alone, as in text.js.
+     *
+     * @param {string} tag the language of the user, for example "de-DE"
+     * @returns {string|undefined} the name of the table; nothing when the extension has none, which means English
+     */
+    function tableNameOf(tag) {
+        // read here, not when the script starts: the build writes the list in, the tests give it
+        const languages = __SFMC_UX_TOOLS_LANGUAGES__;
+        const wanted = tag.toLowerCase();
+        const [alone] = wanted.split('-', 1);
+        return (
+            languages.find((name) => name.toLowerCase() === wanted) ??
+            languages.find((name) => name.toLowerCase() === alone)
+        );
+    }
+
+    /**
      * Reads the table of the texts of a language.
      *
      * @param {string} name the name of the table, for example "de"
-     * @returns {Promise.<Object.<string, string>|undefined>} the table; nothing when the extension has none of that name
+     * @returns {Promise.<Object.<string, string>|undefined>} the table; nothing when it cannot be read
      */
     function tableOf(name) {
         if (!tables.has(name)) {
@@ -761,7 +782,7 @@
                         const response = await fetch(chrome.runtime.getURL(`lang/${name}.json`));
                         return await response.json();
                     } catch {
-                        // no table of that name: the next one, or English
+                        // the table cannot be read: English
                     }
                 })(),
             );
@@ -785,9 +806,9 @@
             if (typeof tag !== 'string' || !LANGUAGE_TAG.test(tag)) {
                 return;
             }
-            // of the full tag, else of the language alone, as in text.js
-            const [alone] = tag.toLowerCase().split('-', 1);
-            const table = (await tableOf(tag)) ?? (await tableOf(alone)) ?? {};
+            // only a table the extension ships is asked for: none means English
+            const name = tableNameOf(tag);
+            const table = (name && (await tableOf(name))) || {};
             /**
              * Gives a text in that language.
              *

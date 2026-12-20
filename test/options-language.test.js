@@ -138,6 +138,7 @@ test('the options stay in English when no language was seen', async () => {
 function background(local) {
     const listeners = [];
     const titles = [];
+    const fetched = [];
     const chrome = {
         runtime: {
             id: EXTENSION,
@@ -156,12 +157,22 @@ function background(local) {
             },
         },
     };
-    vm.runInNewContext(backgroundScript, { chrome, URL, fetch: fetchTable });
+    const fetch = (address) => {
+        fetched.push(address);
+        return fetchTable(address);
+    };
+    // the list of languages the build writes in
+    vm.runInNewContext(backgroundScript, {
+        chrome,
+        URL,
+        fetch,
+        __SFMC_UX_TOOLS_LANGUAGES__: Object.keys(TABLES),
+    });
     const tell = async (sender) => {
         listeners[0]({ type: SEEN }, sender, () => {});
         await settle();
     };
-    return { tell, titles };
+    return { tell, titles, fetched };
 }
 
 /**
@@ -192,4 +203,17 @@ test('the hover of the icon is said in the language of the stack of each tab', a
     await tell({ ...shell(5, 's7'), url: 'https://mc.s7.exacttarget.com/other/' });
     await tell({ ...shell(6, 's7'), id: 'another-extension' });
     assert.equal(titles.length, 2);
+});
+
+test('the hover of the icon only asks for tables the build ships', async () => {
+    const { tell, titles, fetched } = background({ [STORED]: { s7: 'de-DE', s50: 'xx-YY' } });
+    await tell(shell(1, 's7'));
+    assert.deepEqual(fetched, [`chrome-extension://${EXTENSION}/lang/de.json`]);
+    // a language without a table asks for nothing and keeps the English hover
+    await tell(shell(2, 's50'));
+    assert.equal(fetched.length, 1);
+    assert.deepEqual(titles, [
+        { tabId: 1, title: 'SFMC UX Tools: Optionen' },
+        { tabId: 2, title: 'SFMC UX Tools: options' },
+    ]);
 });

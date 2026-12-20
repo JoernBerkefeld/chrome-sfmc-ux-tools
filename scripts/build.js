@@ -6,7 +6,8 @@
  *   prettier-plugin-sfmc, and editor-typescript.js by a minified bundle of that file, TypeScript,
  *   the SSJS service of sfmc-language-lsp and the declarations of the SSJS globals of ssjs-data,
  *   editor-codemirror.js and editor-codemirror.css by bundles of those files and CodeMirror 5,
- *   text.js and text-page.js by bundles of those files and text-reader.js, the raw translations
+ *   text.js and text-page.js by bundles of those files and text-reader.js, background.js by a
+ *   bundle that knows the languages, the raw translations
  *   in src/lang by one merged table per language (lang/<tag>.json),
  *   and to which key-rule-page.js is added, a copy of key-rule.js;
  * - dist/chrome-sfmc-ux-tools-v<version>.zip is the same folder packed for the Chrome Web Store.
@@ -28,7 +29,8 @@ const extensionDirectory = path.join(outputDirectory, 'extension');
 // the translations of the extension's texts: one table per language, merged from its areas
 const LANGUAGE_DIRECTORY = 'lang/';
 const tables = mergeLanguages(readLanguages(path.join(sourceDirectory, LANGUAGE_DIRECTORY)));
-// what the two scripts of the texts need to know: the languages that have a table
+// what the two scripts of the texts and the background script need to know: the languages that
+// have a table
 const textDefine = { __SFMC_UX_TOOLS_LANGUAGES__: JSON.stringify(Object.keys(tables)) };
 // scripts that are bundled: what they are for, and the package they are built around, if any
 const BUNDLES = {
@@ -43,6 +45,8 @@ const BUNDLES = {
         title: 'texts in the language of the user, for the scripts of the page',
         define: textDefine,
     },
+    // which asks only for the tables that ship, for the hover of the extension's icon
+    'background.js': { title: 'background script', define: textDefine },
     // the one editor the extension brings itself; everywhere else it works on the page's own
     'editor-codemirror.js': {
         title: 'code editor of the panel Transactional Messages',

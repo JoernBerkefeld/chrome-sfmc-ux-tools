@@ -12,6 +12,9 @@
     'use strict';
 
     const zones = globalThis.sfmcUxToolsAutomationZones;
+    // settles once the language of the user is known (text.js, the first script of the manifest
+    // entry). Dates are written at once; their mouse-overs are said again then
+    const { ready } = globalThis.sfmcUxToolsText ?? { ready: Promise.resolve() };
     // a moment that says itself how far from UTC it is written
     const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/;
     // on each element whose date was written anew
@@ -173,6 +176,21 @@
             }
         }
     }
+
+    /**
+     * Says the mouse-over of each element with a date written anew again once the language is
+     * known: a date written before that would keep an English one.
+     */
+    async function relabel() {
+        await ready;
+        for (const element of document.querySelectorAll(MARKED)) {
+            const mark = marks.get(element);
+            if (mark) {
+                label(element, mark);
+            }
+        }
+    }
+    relabel();
 
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- content scripts of one world share nothing but their global object
     globalThis.sfmcUxToolsDates = {

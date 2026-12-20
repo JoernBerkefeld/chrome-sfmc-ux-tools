@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
+import { mergeLanguages, readLanguages } from '../scripts/languages.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const FILES = ['automation-schedule-zones.js', 'dates-write.js', 'dates-rule.js', 'dates-show.js'];
@@ -30,6 +32,9 @@ const BERLIN = {
 };
 const AMERICAN = { ...BERLIN, locale: 'en-US' };
 const TOKYO = { timeZone: { key: 'Tokyo Standard Time' }, locale: 'en-GB', utcOffset: '+09:00' };
+// the German table, as the build ships it
+const LANGUAGE_DIRECTORY = fileURLToPath(new URL('../src/lang', import.meta.url));
+const GERMAN = mergeLanguages(readLanguages(LANGUAGE_DIRECTORY)).de;
 const hover = (original) =>
     `SFMC UX Tools: wrote this date the way your Marketing Cloud user is set up. Marketing Cloud wrote: ${original}`;
 
@@ -50,6 +55,7 @@ async function settle() {
  * @param {object} [around] what is around it
  * @param {object|null} [around.user] the signed-in user; null when the page around has no answer
  * @param {string} [around.parent] the origin of the frame it is in
+ * @param {object} [around.text] the texts in the language of the user, as text.js offers them
  * @returns {Promise.<object>} the frame, what it asked, and a way to answer a request of the page
  */
 async function frame(url, html, around = {}) {
@@ -88,6 +94,9 @@ async function frame(url, html, around = {}) {
             );
         },
     };
+    if (around.text) {
+        window.sfmcUxToolsText = around.text;
+    }
     // run as in a frame below the Marketing Cloud page, whose top is another window
     for (const script of scripts) {
         window.eval(`((top) => {${script}})(shell);`);
@@ -146,6 +155,36 @@ test('Contact Builder list: a summer date gets its hour back, a winter date stay
     // the winter date was checked against what Marketing Cloud holds, and says so
     assert.equal(winter.title, CHECKED);
     assert.equal(winter.textContent, '14/12/2026, 12:37');
+});
+
+test('a date written before the language is known gets its mouse-over in that language once it is', async () => {
+    let words = {};
+    const { promise: ready, resolve: settleLanguage } = Promise.withResolvers();
+    const text = { t: (english) => words[english] ?? english, ready };
+    const { document, answer } = await frame(
+        LIST,
+        table(deRow(ONE, '13/04/2026, 12:37'), deRow(TWO, '14/12/2026, 12:37')),
+        { text },
+    );
+    await answer(DE_LIST, {
+        items: [
+            { id: ONE, modifiedDate: '2026-04-13T11:37:41Z' },
+            { id: TWO, modifiedDate: '2026-12-14T11:37:41Z' },
+        ],
+    });
+    // the date is written at once, with the English mouse-over of that moment
+    assert.deepEqual(shown(document), ['13/04/2026, 13:37', '14/12/2026, 12:37']);
+    const [summer, winter] = document.querySelectorAll('.date');
+    assert.equal(summer.title, hover('13/04/2026, 12:37'));
+    words = GERMAN;
+    settleLanguage('de-DE');
+    await settle();
+    const wrote = GERMAN[hover('').trimEnd()];
+    assert.ok(wrote);
+    assert.equal(summer.title, `${wrote} 13/04/2026, 12:37`);
+    assert.equal(winter.title, GERMAN[CHECKED]);
+    assert.ok(GERMAN[CHECKED]);
+    assert.deepEqual(shown(document), ['13/04/2026, 13:37', '14/12/2026, 12:37']);
 });
 
 test('Contact Builder: with the distance of summer, a winter date gets its hour back, over New Year', async () => {

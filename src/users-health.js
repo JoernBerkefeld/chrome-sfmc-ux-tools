@@ -26,8 +26,13 @@
         mfa: 'MFAState',
     };
     // the values the grid's data holds
-    const ENABLED = 'Enabled';
-    const NOT_ENROLLED = 'Not Enrolled';
+    // the names Marketing Cloud gives the texts of these columns, the same in every language, and
+    // the English text for a page that hands over none
+    const WORDS = {
+        enabled: ['ENABLED', 'Enabled'],
+        disabled: ['DISABLED', 'Disabled'],
+        notEnrolled: ['NOT_ENROLLED', 'Not Enrolled'],
+    };
     const MARK = 'sfmc-ux-tools-health';
     const DISABLED = 'sfmc-ux-tools-user--disabled';
     const LEVEL_CLASSES = Object.values(rules.LEVELS).map((level) => `${MARK}--${level}`);
@@ -91,6 +96,35 @@
         const advice =
             level === rules.LEVELS.bad ? ' Check whether this user still needs access.' : '';
         return `${MADE_BY}: Last login on ${shown}.${advice}`;
+    }
+
+    /**
+     * Looks up a text of the page in the language of the user. Marketing Cloud hands the page its
+     * own texts under names that are the same in every language.
+     *
+     * @param {string} name the name of the text, as Marketing Cloud calls it
+     * @returns {string|undefined} the text; nothing when the page has none of that name
+     */
+    function wordOf(name) {
+        const given = globalThis._clientResourceSet;
+        const sets = Array.isArray(given) ? given : [];
+        for (const set of sets) {
+            const text = set?.Items?.[name];
+            if (typeof text === 'string' && text !== '') {
+                return text;
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * Gives a text of the list in the language of the user.
+     *
+     * @param {string[]} word its name at Marketing Cloud, and the English text
+     * @returns {string} the text
+     */
+    function textOf([name, english]) {
+        return wordOf(name) ?? english;
     }
 
     /**
@@ -158,11 +192,12 @@
      */
     function paintRow(row, record, at, now) {
         const cells = row.children;
-        const isEnabled = record[at.status.data] === ENABLED;
-        row.classList.toggle(DISABLED, !isEnabled);
+        const isEnabled = record[at.status.data] === textOf(WORDS.enabled);
+        const isDisabled = record[at.status.data] === textOf(WORDS.disabled);
+        row.classList.toggle(DISABLED, isDisabled);
         setTitle(
             cells[at.status.cell]?.firstElementChild,
-            isEnabled ? '' : `${MADE_BY}: greyed out because this user is disabled.`,
+            isDisabled ? `${MADE_BY}: greyed out because this user is disabled.` : '',
         );
         if (at.lastLogin) {
             const value = record[at.lastLogin.data];
@@ -173,7 +208,7 @@
         if (!at.mfa) {
             return;
         }
-        const isMissing = isEnabled && record[at.mfa.data] === NOT_ENROLLED;
+        const isMissing = isEnabled && record[at.mfa.data] === textOf(WORDS.notEnrolled);
         paint(
             cells[at.mfa.cell],
             isMissing ? rules.LEVELS.expired : null,

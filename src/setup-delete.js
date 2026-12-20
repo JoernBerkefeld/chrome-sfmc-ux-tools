@@ -36,9 +36,10 @@
     const WAS = 'data-sfmc-ux-tools-setup-delete-was';
     const NOTE = 'notification';
     const ROWS = 'tr[id^="grid1_row_"]';
-    // what the toolbar's button says in English. In another language it is not found, and
-    // Marketing Cloud refuses a business unit with users as it always did
-    const DELETE = 'Delete';
+    // the toolbar of the list, and the picture of its button that deletes: the button's text
+    // follows the language of the user, the picture does not
+    const TOOLBAR = '#toolbar1';
+    const DELETE_ICON = /(?:^|\/)delete\.png(?:[?#]|$)/i;
     // the business units with users that were unticked for the question that is open
     let left = [];
 
@@ -290,13 +291,17 @@
      * @param {Event} event a press on the page
      */
     function leaveOut(event) {
-        const label = event.target.closest?.('nobr');
-        if (
-            isRoles ||
-            !label ||
-            label.closest('[id^="grid1"]') ||
-            label.textContent.replaceAll(/\s+/g, ' ').trim() !== DELETE
-        ) {
+        const bar = event.target.closest?.(TOOLBAR);
+        if (isRoles || !bar) {
+            return;
+        }
+        // the pressed button: the smallest part of the toolbar around the press with a picture
+        let item = event.target;
+        while (item !== bar && item.localName !== 'img' && !item.querySelector('img')) {
+            item = item.parentElement;
+        }
+        const icons = item.localName === 'img' ? [item] : [...item.querySelectorAll('img')];
+        if (item === bar || icons.length !== 1 || !DELETE_ICON.test(icons[0].getAttribute('src'))) {
             return;
         }
         const ticks = [...document.querySelectorAll(ROWS)]

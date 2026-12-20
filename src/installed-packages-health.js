@@ -32,8 +32,9 @@
     const TABLE_SELECTOR = 'table.mc-packages--package-list_table';
     // the package id at the end of the link of a package's name
     const PACKAGE_ID = /\/([\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12})\/?$/i;
-    // what Marketing Cloud writes for a value it does not show
-    const NO_VALUE = 'N/A';
+    // a value that Marketing Cloud does show has a number in it, in every language ("1 year
+    // ago", a date). What it writes for no value ("N/A", "N/V" in German) has none
+    const SHOWN_VALUE = /\d/;
     // the column headers name their column in aria-label; their position is the fallback
     const COLUMNS = {
         lastUse: { label: 'Last Auth Call', position: 3 },
@@ -287,6 +288,16 @@
     }
 
     /**
+     * Tells whether a cell says that there is no value.
+     *
+     * @param {string|undefined} shown what Marketing Cloud wrote in the cell
+     * @returns {boolean} whether it is a text without any number
+     */
+    function isNoValue(shown) {
+        return typeof shown === 'string' && shown.trim() !== '' && !SHOWN_VALUE.test(shown);
+    }
+
+    /**
      * Paints the cell of a package's last auth call.
      *
      * @param {Element|undefined} cell the cell
@@ -299,7 +310,7 @@
         const text = cell?.firstElementChild;
         const shown = text ? originalOf(text) : undefined;
         // Marketing Cloud writes N/A for web and public apps even when it knows the time
-        const isHidden = shown === NO_VALUE && lastUse !== null;
+        const isHidden = isNoValue(shown) && lastUse !== null;
         const level = rules.lastUseLevel(lastUse, now);
         paint(
             cell,
@@ -323,7 +334,7 @@
         const text = cell?.firstElementChild;
         const shown = text ? originalOf(text) : undefined;
         const staged = rules.stagedExpiry(record.Secrets, expiry, now);
-        let level = shown === NO_VALUE ? rules.LEVELS.none : rules.secretLevel(expiry, now);
+        let level = isNoValue(shown) ? rules.LEVELS.none : rules.secretLevel(expiry, now);
         // the package still has a valid secret, which has yet to be activated: red, no alert sign
         if (staged && level === rules.LEVELS.expired) {
             level = rules.LEVELS.bad;

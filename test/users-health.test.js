@@ -62,7 +62,12 @@ function record(name, daysAgo, status, mfa) {
     ];
 }
 
-const DATA = [
+const ENGLISH = {
+    ENABLED: 'Enabled',
+    DISABLED: 'Disabled',
+    NOT_ENROLLED: 'Not Enrolled',
+};
+const RECORDS = [
     record('fresh', 50, 'Enabled', 'Enrolled'),
     record('quiet', 100, 'Enabled', 'Not Enrolled'),
     record('stale', 200, 'Enabled', 'Enrolled'),
@@ -72,9 +77,17 @@ const DATA = [
 /**
  * Opens the users list with the script running in the page's world.
  *
+ * @param {Object.<string, string>} [words] the texts Marketing Cloud hands the page in another language: each text of the list is written with them
  * @returns {Promise.<Window>} the page
  */
-async function page() {
+async function page(words) {
+    const said = (text) =>
+        (words &&
+            Object.values(words)[
+                Object.keys(ENGLISH).findIndex((name) => ENGLISH[name] === text)
+            ]) ??
+        text;
+    const DATA = RECORDS.map((values) => values.map((value) => said(value)));
     const visible = COLUMNS.filter((column) => column.Visible);
     const rows = DATA.map(
         (values, index) =>
@@ -90,6 +103,9 @@ async function page() {
         runScripts: 'outside-only',
         url: 'https://members.s7.exacttarget.com/Content/Administration/Users/UserListing.aspx',
     });
+    if (words) {
+        window._clientResourceSet = [{ Items: {} }, { Items: words }];
+    }
     window.grid1 = { Table: { Columns: COLUMNS }, Data: DATA };
     window.eval(ruleScript);
     window.eval(script);
@@ -157,6 +173,21 @@ test('disabled users are greyed out and get no bubbles', async () => {
             .querySelector('#grid1_row_0')
             .classList.contains('sfmc-ux-tools-user--disabled'),
     );
+});
+
+test('in another language the list is read with the texts Marketing Cloud hands the page', async () => {
+    const window = await page({
+        ENABLED: 'Aktiviert',
+        DISABLED: 'Deaktiviert',
+        NOT_ENROLLED: 'Nicht registriert',
+    });
+    const rows = [...window.document.querySelectorAll('tr[id^="grid1_row_"]')];
+    assert.deepEqual(
+        rows.map((row) => row.classList.contains('sfmc-ux-tools-user--disabled')),
+        [false, false, false, true],
+    );
+    assert.notEqual(textOf(window, 1, 'MFAState').className, '');
+    assert.equal(textOf(window, 0, 'MFAState').className, '');
 });
 
 test('MFA not enrolled is flagged only for enabled users', async () => {

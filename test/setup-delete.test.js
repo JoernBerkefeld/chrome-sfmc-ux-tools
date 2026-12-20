@@ -365,10 +365,14 @@ test('setup delete: pressing Delete unticks the business units with users, and C
         [...document.querySelectorAll('tr[id^="grid1_row_"] input[type="checkbox"]')].map(
             (tick) => tick.checked,
         );
-    const button = document.createElement('nobr');
-    button.textContent = 'Delete';
-    document.body.append(button);
-    const press = () => button.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    // the toolbar in German: the button is known by its picture, not by its text
+    document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="toolbar1"><table><tr><td class="ToolbarItemHover"><table><tr><td><img src="/images/toolbar/delete.png"></td><td class="ca_tb_txt"><nobr>Löschen</nobr></td></tr></table></td><td class="ToolbarItem"><table><tr><td><img src="/images/toolbar/manage_roles.png"></td><td class="ca_tb_txt"><nobr>Delete</nobr></td></tr></table></td></tr></table></div>',
+    );
+    const [button, other] = document.querySelectorAll('#toolbar1 nobr');
+    const press = (on = button) =>
+        on.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
     press();
     assert.deepEqual(ticks(), [false, true]);
     // Marketing Cloud asks about the one that is left
@@ -384,17 +388,19 @@ test('setup delete: pressing Delete unticks the business units with users, and C
 
     // each ticked one has users: all stay ticked, and the question has no confirming button
     const full = await open(UNITS, grid(UNIT_HEADINGS, [unitRow(UNIT, 'Unit North', '8', true)]));
-    const other = full.document.createElement('nobr');
-    other.textContent = 'Delete';
-    full.document.body.append(other);
-    other.dispatchEvent(new full.window.Event('pointerdown', { bubbles: true }));
+    full.document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="toolbar1"><table><tr><td><img src="delete.png"></td><td><nobr>Delete</nobr></td></tr></table></div>',
+    );
+    full.document
+        .querySelector(':scope #toolbar1 nobr')
+        .dispatchEvent(new full.window.Event('pointerdown', { bubbles: true }));
     assert.equal(
         full.document.querySelector(':scope tr[id^="grid1_row_"] input[type="checkbox"]').checked,
         true,
     );
     // another button of the toolbar unticks nothing
-    button.textContent = 'Manage Roles';
-    press();
+    press(other);
     assert.deepEqual(ticks(), [true, true]);
 });
 

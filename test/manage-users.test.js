@@ -478,6 +478,20 @@ test('the lists say Manage instead of View, also when the toolbar is drawn again
         '<nobr>View Users</nobr>',
     );
     assert.equal(units.document.querySelector('nobr').textContent, 'Manage Users');
+    // in another language the button is known by its picture
+    const german = await open(
+        'BusinessUnits/BusinessUnitsListing.aspx',
+        of,
+        '<div id="toolbar1"><table><tr><td class="ToolbarItem"><table><tr><td><img src="/images/delete.png"></td><td><nobr>Löschen</nobr></td></tr></table></td><td class="ToolbarItem"><table><tr><td><img src="/images/view_assignments.png"></td><td><nobr>Benutzer anzeigen</nobr></td></tr></table></td></tr></table></div>',
+    );
+    assert.deepEqual(
+        [...german.document.querySelectorAll('nobr')].map((label) => label.textContent),
+        ['Löschen', 'Manage Users'],
+    );
+    assert.match(
+        german.document.querySelectorAll('.ToolbarItem')[1].title,
+        /renamed from “Benutzer anzeigen”/,
+    );
 });
 
 const follow = (link) => open('Roles/RoleListing.aspx', { ...account([]), link }, '<p></p>');

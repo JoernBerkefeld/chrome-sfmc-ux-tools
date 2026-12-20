@@ -41,6 +41,8 @@
     const NUMBER = /^[1-9]\d{0,14}$/;
     // the id of a node: that of the business unit, in the tree of the default one after "p_"
     const NODE = /^(?:p_)?([1-9]\d{0,14})$/;
+    // the status of a user that is not disabled, as the pages of the extension expect it
+    const ENABLED = 'Enabled';
     const FIELDS = {
         id: 'ID',
         name: 'Name',
@@ -151,6 +153,25 @@
     }
 
     /**
+     * Writes the status of a user in English, whatever the language of the user of the page.
+     * Marketing Cloud hands the page its own texts under names that are the same in every
+     * language: the one named ENABLED is what the list writes for a user that is not disabled.
+     *
+     * @param {string} shown the status as the list has it
+     * @returns {string} Enabled for a user that is not disabled, else the status as it is
+     */
+    function statusOf(shown) {
+        const given = globalThis._clientResourceSet;
+        const sets = Array.isArray(given) ? given : [];
+        for (const set of sets) {
+            if (set?.Items?.ENABLED === shown) {
+                return ENABLED;
+            }
+        }
+        return shown;
+    }
+
+    /**
      * Reads the users that this page of the list holds.
      *
      * @returns {object|undefined} the users, which page it is, and how many pages and users there are; nothing when the grid is not as expected
@@ -177,7 +198,11 @@
                 Object.fromEntries(
                     Object.entries(at).map(([name, index]) => [
                         name,
-                        index === -1 ? '' : plain(row?.[index]),
+                        index === -1
+                            ? ''
+                            : name === 'status'
+                              ? statusOf(plain(row?.[index]))
+                              : plain(row?.[index]),
                     ]),
                 ),
             ),

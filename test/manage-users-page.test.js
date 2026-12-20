@@ -246,6 +246,8 @@ test('the script listens to nobody but the page that made its frame', async () =
 test('the list of users is read, and its pages are turned', async () => {
     const turned = [];
     const frame = await hidden('Users/UserListing.aspx', (window) => {
+        // the user of the page is German: Marketing Cloud hands over its own texts by name
+        window._clientResourceSet = [{ Items: { ENABLED: 'Aktiviert' } }];
         window.grid1 = {
             Table: {
                 Columns: ['Checked', 'ID', 'Name', 'Email', 'UserID', 'ActiveFlag'].map(
@@ -258,7 +260,7 @@ test('the list of users is read, and its pages are turned', async () => {
                 'Z&amp;#246;e &amp; Co',
                 'alex@example.com',
                 'alex',
-                'Enabled',
+                'Aktiviert',
             ]),
             RecordCount: 26,
             PageSize: 25,

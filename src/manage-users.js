@@ -64,6 +64,9 @@
     const ICON = chrome.runtime.getURL('icons/icon.svg');
     const SHELL = location.hostname.replace(/^members\./i, 'mc.');
     const isShellKnown = top !== globalThis && SHELL !== location.hostname;
+    // the picture of the toolbar's button that opens the page, on both lists: its text follows
+    // the language of the user, the picture does not
+    const OPEN_ICON = '#toolbar1 img[src*="view_assignments." i]';
     const LABELS = {
         roles: { from: 'View Assignments', to: 'Manage Assignments', detail: 'role' },
         units: { from: 'View Users', to: 'Manage Users', detail: 'unit' },
@@ -186,10 +189,41 @@
     }
 
     /**
+     * Writes the hover of the renamed button.
+     *
+     * @param {string} was the name Marketing Cloud gave it
+     * @returns {string} the hover
+     */
+    function explain(was) {
+        return `${MADE_BY}: renamed from “${was}”, because the page it opens now also lets you add and remove users.`;
+    }
+
+    /**
      * On a list: gives the button of the toolbar its new name, whenever the page draws it.
      */
     function rename() {
         const { from, to } = LABELS[here.page];
+        for (const icon of document.querySelectorAll(OPEN_ICON)) {
+            // the button: the smallest part around the picture that also holds its text
+            let item = icon.parentElement;
+            while (item && clean(item.textContent) === '') {
+                item = item.parentElement;
+            }
+            if (!item || item.querySelectorAll('img').length !== 1) {
+                continue;
+            }
+            const walk = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+            while (walk.nextNode()) {
+                const was = clean(walk.currentNode.data);
+                if (was === '' || was === to) {
+                    continue;
+                }
+
+                walk.currentNode.data = to;
+                (item.closest('.ToolbarItem') ?? item).title = explain(was);
+            }
+        }
+        // a button without its picture, as in the menu "More": found by its English text
         const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         while (texts.nextNode()) {
             const text = texts.currentNode;
@@ -204,7 +238,7 @@
             }
             text.data = to;
             const item = holder.closest('.ToolbarItem') ?? holder;
-            item.title = `${MADE_BY}: renamed from “${from}”, because the page it opens now also lets you add and remove users.`;
+            item.title = explain(from);
         }
     }
 

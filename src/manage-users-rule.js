@@ -32,7 +32,13 @@
         units: /^business units in role\s*(?:\(\d+\))?:?$/i,
         inUnit: /^users in role \(in a specific business unit\)\s*(?:\(\d+\))?:?$/i,
     };
-    // the order of those lists, for a page in another language
+    // the same lists by the id of their heading, which is the same in every language
+    const SECTIONS = {
+        UsersSection_heading: 'direct',
+        BusinessUnitSection_heading: 'units',
+        BusinessUnitUsersSection_heading: 'inUnit',
+    };
+    // the order of those lists, for a page in another language without those ids
     const ORDER = ['direct', 'units', 'inUnit'];
     // what the extension adds to the pages is not part of them
     const OWN = '[data-sfmc-ux-tools-manage-users]';
@@ -42,6 +48,8 @@
     const APP_ENTRY = /\bapp user(?: \(.*\))?$/i;
     // names of the administrator roles, also in other languages: rather one role too many
     const ADMINISTRATOR = /admin|amministr|管理/i;
+    // what a user that is not disabled has as its status: the page that reads the list of users
+    // writes it so, whatever the language of the user
     const ENABLED = 'Enabled';
     // a node of the two trees on the page with the business units of a user, as the page's own
     // script writes it: the id, and the properties that differ from the tree's
@@ -154,6 +162,10 @@
                 continue;
             }
             if (kind !== 'role' || element.closest('li')) {
+                continue;
+            }
+            if (Object.hasOwn(SECTIONS, element.id)) {
+                section = SECTIONS[element.id];
                 continue;
             }
             const heading = clean(element.textContent);

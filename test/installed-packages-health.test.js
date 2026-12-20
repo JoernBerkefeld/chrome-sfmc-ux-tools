@@ -384,7 +384,7 @@ test('a row whose package is missing from the data is asked for once, then left 
     const stranger = '0a1b2c3d-0000-4000-8000-0000000000ff';
     const { window, fetched } = await page();
     const body = window.document.querySelector('tbody');
-    body.insertAdjacentHTML('beforeend', row(stranger, '1 year ago', 'N/A'));
+    body.insertAdjacentHTML('beforeend', row(stranger, '1 year ago', 'N/V'));
     await settle();
     body.insertAdjacentHTML('beforeend', row(stranger, '1 year ago', 'N/A'));
     await settle();

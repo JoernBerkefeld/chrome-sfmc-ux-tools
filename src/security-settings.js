@@ -90,6 +90,8 @@
         { path: '/Content/Administration/NetworkAccessListing.aspx' },
     ];
     const MORE = 'More';
+    // the picture of that item, for a page in another language
+    const MORE_ICON = 'img[src*="more." i]';
     const MEMBERS_HOST = /^members\.([a-z\d-]+)\.exacttarget\.com$/i;
     const INIT_PAGE = /\/init\.aspx$/i;
 
@@ -685,7 +687,7 @@
         );
         const edit =
             (after && items.find((item) => toolbarText(item) === after)) ??
-            items.findLast((item) => toolbarText(item) !== MORE);
+            items.findLast((item) => toolbarText(item) !== MORE && !item.querySelector(MORE_ICON));
         if (!edit || document.querySelector(`[${CSS.escape(MARK)}]`)) {
             return;
         }

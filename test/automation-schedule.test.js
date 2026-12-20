@@ -7,6 +7,9 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const zonesScript = read('../src/automation-schedule-zones.js');
 const ruleScript = read('../src/automation-schedule-rule.js');
 const script = read('../src/automation-schedule.js');
+// the texts, as the build ships them: the first script of the manifest entries
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const manifest = JSON.parse(read('../src/manifest.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const LINE = '.sfmc-ux-tools-automation-schedule';
@@ -185,12 +188,39 @@ const OTHER = 'Ym9LVjN4RWVLMEtuZXZwZUJjdzlHUToyNTow';
 const PLAIN = 'Y1haeUZabU1la0N2MWNxQzVIQ09QQToyNTow';
 
 /**
+ * Runs the texts of the extension on a page, before its other scripts.
+ *
+ * @param {Window} window the page
+ * @param {string} [language] the language of the Marketing Cloud user, as its page stored it; none for a page that stored nothing, which gets the English texts
+ */
+function withTexts(window, language) {
+    if (language) {
+        window.chrome ??= {};
+        window.chrome.runtime ??= {};
+        window.chrome.runtime.getURL ??= (path) => `chrome-extension://id/${path}`;
+        window.chrome.storage = {
+            local: {
+                get: () => Promise.resolve({ sfmcUxToolsLanguage: { s7: language } }),
+                set: () => Promise.resolve(),
+            },
+        };
+        const own = window.fetch;
+        window.fetch = (address, ...rest) =>
+            address === 'chrome-extension://id/lang/de.json'
+                ? Promise.resolve({ json: () => Promise.resolve(german) })
+                : own(address, ...rest);
+    }
+    window.eval(textScript);
+}
+
+/**
  * Loads the time zones and the rules the way a page does.
  *
  * @returns {{zones: object, rules: object}} what the two scripts offer
  */
 function load() {
     const { window } = new JSDOM('', { runScripts: 'outside-only' });
+    withTexts(window);
     window.eval(zonesScript);
     window.eval(ruleScript);
     return { zones: window.sfmcUxToolsAutomationZones, rules: window.sfmcUxToolsAutomationRule };
@@ -265,9 +295,10 @@ const row = (id, name, description = '') =>
  * @param {object} [options] what Marketing Cloud answers
  * @param {Object.<string, object>} [options.automations] the automations by id; a missing one fails
  * @param {object} [options.user] the user; none fails
+ * @param {string} [options.language] the language of the Marketing Cloud user, see withTexts()
  * @returns {Promise.<{document: Document, asked: string[], fill: (rows: string[]) => Promise.<void>}>} the page, what was asked, and a way to fill the list again
  */
-async function page(rows, { automations = {}, user = USER } = {}) {
+async function page(rows, { automations = {}, user = USER, language } = {}) {
     const { window } = new JSDOM(
         '<div class="repeater-list"><table><tbody></tbody></table></div>',
         {
@@ -290,6 +321,7 @@ async function page(rows, { automations = {}, user = USER } = {}) {
         await tick();
         await tick();
     };
+    withTexts(window, language);
     window.eval(zonesScript);
     window.eval(ruleScript);
     window.eval(script);
@@ -623,6 +655,22 @@ test("without the user's time zone the times are in the browser's, and the mouse
     const [line] = document.querySelectorAll(LINE);
     assert.match(line.textContent, /^Daily at \d{1,2}:\d{2} [AP]M · next /);
     assert.ok(line.title.includes("Times shown in: your browser's time zone"));
+});
+
+test('in German, the schedule lines and their mouse-overs are in German', async () => {
+    const rows = [row(ID, 'JourneyTools_NotSent', 'Copies the skipped sends'), row(OTHER, 'daily')];
+    const { document, fill } = await page(rows, {
+        automations: { [ID]: PAUSED_HOURLY, [OTHER]: LATER },
+        language: 'de-DE',
+    });
+    await fill(rows);
+    assert.deepEqual(lines(document), [
+        'Pausiert · Jede Stunde',
+        'Täglich um 6:15 AM · nächste Ausführung Jun 1, 2099 6:15 AM',
+    ]);
+    const [first] = document.querySelectorAll(LINE);
+    assert.ok(first.title.includes('Regel: FREQ=HOURLY'));
+    assert.ok(first.title.includes('SFMC UX Tools: hat diese Zeile hinzugefügt.'));
 });
 
 test('after another page of Automation Studio was open, the automations are read again', async () => {

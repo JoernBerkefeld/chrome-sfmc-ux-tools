@@ -7,6 +7,9 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const loadScript = read('../src/automation-schedule-load.js');
 const ruleScript = read('../src/automation-list-rule.js');
 const script = read('../src/automation-list.js');
+// the texts, as the build ships them: the first script of the manifest entries
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const manifest = JSON.parse(read('../src/manifest.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const NAME = 'sfmc-ux-tools-automation-list';
@@ -61,12 +64,39 @@ const entry = (...kinds) => ({
 });
 
 /**
+ * Runs the texts of the extension on a page, before its other scripts.
+ *
+ * @param {Window} window the page
+ * @param {string} [language] the language of the Marketing Cloud user, as its page stored it; none for a page that stored nothing, which gets the English texts
+ */
+function withTexts(window, language) {
+    if (language) {
+        window.chrome ??= {};
+        window.chrome.runtime ??= {};
+        window.chrome.runtime.getURL ??= (path) => `chrome-extension://id/${path}`;
+        window.chrome.storage = {
+            local: {
+                get: () => Promise.resolve({ sfmcUxToolsLanguage: { s7: language } }),
+                set: () => Promise.resolve(),
+            },
+        };
+        const own = window.fetch;
+        window.fetch = (address, ...rest) =>
+            address === 'chrome-extension://id/lang/de.json'
+                ? Promise.resolve({ json: () => Promise.resolve(german) })
+                : own(address, ...rest);
+    }
+    window.eval(textScript);
+}
+
+/**
  * Loads the rules the way a page does.
  *
  * @returns {object} the rules, whose answers are copies, because objects of the page are none of the test
  */
 function load() {
     const { window } = new JSDOM('', { runScripts: 'outside-only' });
+    withTexts(window);
     window.eval(loadScript);
     window.eval(ruleScript);
     const { isSystem } = window.sfmcUxToolsAutomationLoad;
@@ -378,9 +408,10 @@ const row = (id) =>
  * @param {(path: string, method: string, asked: string[], sent?: object) => object|undefined} [options.answer] an answer instead of the usual one: {status, body}, or {isDown: true} for none
  * @param {Object.<string, number[]>} [options.kinds] the kinds of the activities by automation
  * @param {Object.<string, object>} [options.details] by automation what Marketing Cloud answers for it alone, with its status and schedule
+ * @param {string} [options.language] the language of the Marketing Cloud user, see withTexts()
  * @returns {Promise.<object>} the page and helpers
  */
-async function page(account, { answer = () => {}, kinds = {}, details = {} } = {}) {
+async function page(account, { answer = () => {}, kinds = {}, details = {}, language } = {}) {
     const { window } = new JSDOM(
         '<!doctype html><body><div id="overview" class="repeater"><div class="repeater-header"><div class="repeater-header-left"></div></div><div class="repeater-list"><table><thead><tr><th>Name</th><th>Last Run</th></tr></thead><tbody></tbody></table></div></div></body>',
         {
@@ -481,6 +512,7 @@ async function page(account, { answer = () => {}, kinds = {}, details = {} } = {
         document.querySelector('tbody').innerHTML = ids.map((id) => row(id)).join('');
         await settle();
     };
+    withTexts(window, language);
     window.eval(loadScript);
     window.eval(ruleScript);
     window.eval(script);
@@ -1357,6 +1389,30 @@ test('the bar has a button to pause, to activate and to delete, each with a hove
     assert.match(buttons[3].title, /cannot be undone/);
     at.boxes()[0].click();
     assert.ok(buttons.every((button) => !button.disabled));
+});
+
+test('in German, the bar and the dialog to pause are in German', async () => {
+    const at = await listOf(
+        { 1: scheduled('1', 'active'), 2: scheduled('2', 'paused'), 3: unscheduled('3') },
+        { language: 'de-DE' },
+    );
+    const buttons = [...at.find('bar').querySelectorAll('button')];
+    assert.deepEqual(
+        buttons.map((button) => button.textContent),
+        ['Benachrichtigungen bearbeiten', 'Pausieren', 'Aktivieren', 'Löschen'],
+    );
+    assert.ok(buttons.every((button) => button.title.startsWith('SFMC UX Tools: ')));
+    assert.equal(at.find('count').textContent, '0 ausgewählt');
+    await at.act('Pausieren', '1', '2', '3');
+    assert.match(at.text(), /^Automatisierungen pausieren/);
+    assert.match(at.text(), /Business Unit: Test unit \(MID 7\)/);
+    assert.match(at.text(), /Wird pausiert \(1\)name of 1Bereits pausiert \(1\)name of 2/);
+    assert.match(
+        at.text(),
+        /Kann hier nicht pausiert werden \(1\)name of 3Sie hat keinen Zeitplan\./,
+    );
+    await at.press('1 Automatisierung pausieren');
+    assert.match(at.text(), /1 pausiert\.name of 1Pausiert\.Laden Sie die Liste neu/);
 });
 
 test('pausing shows first what it will do, then pauses and clears the selection', async () => {

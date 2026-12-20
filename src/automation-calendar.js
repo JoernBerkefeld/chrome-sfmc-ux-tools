@@ -37,6 +37,13 @@
     if (!stack || window.top !== globalThis) {
         return;
     }
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
+    // the name of the extension is the same in every language
     const MADE_BY = 'SFMC UX Tools';
     const APP = `https://mc.${stack}.marketingcloudapps.com`;
     const APP_PATH = '/AutomationStudioFuel3';
@@ -45,7 +52,6 @@
     const OPEN = 'sfmc-ux-tools:automation-calendar:open';
     const SHOW = 'sfmc-ux-tools:automation-calendar:show';
     const NAME = 'sfmc-ux-tools-calendar';
-    const TITLE = 'Automation calendar';
     // the links to this panel, kept by deep-link-shell.js, and its name in them
     const links = globalThis.sfmcUxToolsDeepLink?.panels;
     const LINK = 'automation-calendar';
@@ -53,27 +59,30 @@
     const ALL_VIEWS = 'all-';
     const ACTIVE = 'active';
     const PAUSED = 'paused';
-    const BROWSER_ZONE = "your browser's time zone";
     // marks an automation that runs more often than once an hour
     const OFTEN_MARK = '⚠ ';
-    const OFTEN_NOTE =
-        'Runs more often than once an hour. That can use up the automation runs of the account quickly.';
+
+    /**
+     * What the mark says of an automation that runs more often than once an hour.
+     *
+     * @returns {string} the sentences
+     */
+    const oftenNote = () =>
+        t(
+            'Runs more often than once an hour. That can use up the automation runs of the account quickly.',
+        );
     // the status of a run that went through, as Marketing Cloud names it
     const COMPLETE = 'Complete';
-    const OPEN_IT = 'Click to open the automation.';
     // the run over all business units: its kind, and where it and what it read are kept, in the
     // tab's session storage
     const ALL_KIND = 'automations';
     const ALL_RUN = 'sfmcUxToolsCalendarRun';
     const ALL_RESULT = 'sfmcUxToolsCalendarAll';
-    const NOT_READ = 'The automations could not be read.';
     // with more automations than this, the day and the week view count the runs per start time
     // in place of drawing each automation; and a start time with more runs than this is marked.
     // Both numbers are the user's choice
     const MANY_AUTOMATIONS = 10;
     const MANY_STARTS = 10;
-    const COUNTED_NOTE =
-        'The day and the week view count the runs per start time: the longer the bar, the more runs. Click a count to see the automations.';
     // how many automations the day view names beside a count, and how many lines a day of the
     // month view has; the rest is one click away
     const NAMES_OF_COUNT = 4;
@@ -86,9 +95,16 @@
         ['Enterprise', 100_000],
     ];
     const DAYS_OF_YEAR = 365;
-    const number = new Intl.NumberFormat('en-US');
-    const OFTEN_LEFT_OUT =
-        'Automations that run more often than once an hour are not counted: they start all the time.';
+    // numbers are written the way of the language the texts are in; in English as Automation
+    // Studio writes them
+    const number = {
+        format: (value) => {
+            const { language = 'en' } = globalThis.sfmcUxToolsText ?? {};
+            return new Intl.NumberFormat(language.startsWith('en') ? 'en-US' : language).format(
+                value,
+            );
+        },
+    };
     const DAY = 86_400_000;
     const MINUTE = 60_000;
     const SECOND = 1000;
@@ -107,11 +123,30 @@
     const LINE_HEIGHT = 18;
     // the time a block of one line covers at that scale
     const BLOCK = (LINE_HEIGHT / HOUR_HEIGHT) * (DAY / HOURS_OF_DAY);
-    const VIEWS = new Map([
-        ['day', 'Day'],
-        ['week', 'Week'],
-        ['month', 'Month'],
-    ]);
+    const VIEWS = ['day', 'week', 'month'];
+
+    /**
+     * The words of the button of a view.
+     *
+     * @param {string} id day, week or month
+     * @returns {{title: string, hover: string}} what it says, and its mouse-over
+     */
+    function viewWords(id) {
+        if (id === 'day') {
+            return { title: t('Day'), hover: t('Shows one day') };
+        }
+        return id === 'week'
+            ? { title: t('Week'), hover: t('Shows one week') }
+            : { title: t('Month'), hover: t('Shows one month') };
+    }
+
+    /**
+     * Writes how many runs there are.
+     *
+     * @param {number} count how many
+     * @returns {string} "1 run" or "n runs"
+     */
+    const runsOf = (count) => t('{count, plural, one {# run} other {# runs}}', { count });
     // without a locale of the user, dates are written as Automation Studio writes them
     const OWN_LOCALE = 'en-US';
     // dates are calculated as days since 1970 and written as if they were UTC
@@ -408,7 +443,7 @@
         if (!frame) {
             // the calendar is still open after the run over all business units ended on
             // Marketing Cloud's first page
-            note.textContent = 'Open Automation Studio first: the automation opens there.';
+            note.textContent = t('Open Automation Studio first: the automation opens there.');
             return;
         }
         frame.contentWindow.postMessage({ type: SHOW, id }, APP);
@@ -455,11 +490,17 @@
                 words: rules.cadence(rule),
                 hover: [
                     ...titleOf(automation),
-                    ...(often ? [OFTEN_MARK + OFTEN_NOTE] : []),
+                    ...(often ? [OFTEN_MARK + oftenNote()] : []),
                     line.text,
                     ...(automation.average
                         ? [
-                              `Takes about ${lasted(automation.average)} (average of ${automation.runCount} ${automation.runCount === 1 ? 'run' : 'runs'}).`,
+                              t(
+                                  'Takes about {time} (average of {count, plural, one {# run} other {# runs}}).',
+                                  {
+                                      time: lasted(automation.average),
+                                      count: automation.runCount,
+                                  },
+                              ),
                           ]
                         : []),
                     ...opens(),
@@ -478,7 +519,9 @@
      */
     const titleOf = ({ name, unit }) => [
         name,
-        ...(unit ? [`Business unit: ${unit.name} (MID ${unit.mid})`] : []),
+        ...(unit
+            ? [t('Business unit: {name} (MID {mid})', { name: unit.name, mid: unit.mid })]
+            : []),
     ];
 
     /**
@@ -495,7 +538,7 @@
      *
      * @returns {string[]} the line, if there is one
      */
-    const opens = () => (isAll ? [] : [OPEN_IT]);
+    const opens = () => (isAll ? [] : [t('Click to open the automation.')]);
 
     /**
      * Writes how long something took.
@@ -557,20 +600,29 @@
     function told(run) {
         const lines = [
             run.end
-                ? `Ran ${exact(run.start)} – ${exact(run.end)} (${lasted(run.end - run.start)})`
-                : `Started ${exact(run.start)}, no end yet`,
+                ? t('Ran {start} – {end} ({time})', {
+                      start: exact(run.start),
+                      end: exact(run.end),
+                      time: lasted(run.end - run.start),
+                  })
+                : t('Started {start}, no end yet', { start: exact(run.start) }),
         ];
         const isFailed = Boolean(run.end && run.status !== COMPLETE);
         if (isFailed) {
-            lines.push(`Status: ${run.status}`);
+            lines.push(t('Status: {status}', { status: run.status }));
         }
         const isByHand = wasByHand(run);
         const isLate =
             !isByHand && Math.floor(run.planned / MINUTE) < Math.floor(run.start / MINUTE);
         if (isByHand) {
-            lines.push('Started by hand, not by the schedule.');
+            lines.push(t('Started by hand, not by the schedule.'));
         } else if (isLate) {
-            lines.push(`Planned for ${clock(run.planned)}, started ${exact(run.start)}.`);
+            lines.push(
+                t('Planned for {planned}, started {start}.', {
+                    planned: clock(run.planned),
+                    start: exact(run.start),
+                }),
+            );
         }
         return { lines, isFailed, isByHand, isLate };
     }
@@ -661,7 +713,7 @@
             const edge = isPlanOnly ? from : edgeOf(day);
             const head = [
                 ...titleOf(automation),
-                ...(isOften(automation) ? [OFTEN_MARK + OFTEN_NOTE] : []),
+                ...(isOften(automation) ? [OFTEN_MARK + oftenNote()] : []),
             ];
             const { happened, first, kept } = factsOf(automation.id);
             const runs = [];
@@ -714,7 +766,10 @@
                         end: time,
                         hover: [
                             ...head,
-                            `Expected at ${clock(time)} by the schedule of today, but no run was found.`,
+                            t(
+                                'Expected at {time} by the schedule of today, but no run was found.',
+                                { time: clock(time) },
+                            ),
                             ...opens(),
                         ].join('\n'),
                     });
@@ -921,15 +976,17 @@
         const failed = runs.filter(({ run }) => run.isFailed).length;
         const count = runs.length - missing;
         const isBusy = count > MANY_STARTS;
-        const counted = count && `${count} ${count === 1 ? 'run' : 'runs'}`;
-        const incomplete = failed && `${failed} did not complete`;
-        const absent = missing && `${missing} no run found`;
+        const counted = count && runsOf(count);
+        const incomplete = failed && t('{count} did not complete', { count: failed });
+        const absent = missing && t('{count} no run found', { count: missing });
         const isDay = view === 'day';
         const words = [counted, incomplete, absent].filter(Boolean).join(' · ');
         return {
             lead: (isBusy ? OFTEN_MARK : '') + (counted || absent),
             // a week has no room for the whole sentence, which the mouse-over and the panel say
-            failure: failed ? ` · ${isDay ? incomplete : `${failed} failed`}` : '',
+            failure: failed
+                ? ` · ${isDay ? incomplete : t('{count} failed', { count: failed })}`
+                : '',
             // nor for the time, which the place of the block and its mouse-over say
             rest: [counted && absent, isDay && clock(start)]
                 .filter(Boolean)
@@ -940,9 +997,14 @@
             hover: [
                 `${clock(start)}: ${words}`,
                 ...(isBusy
-                    ? [`${OFTEN_MARK}More than ${MANY_STARTS} automations start at this time.`]
+                    ? [
+                          OFTEN_MARK +
+                              t('More than {count} automations start at this time.', {
+                                  count: MANY_STARTS,
+                              }),
+                      ]
                     : []),
-                'Click to see the automations.',
+                t('Click to see the automations.'),
             ].join('\n'),
             isBusy,
             failed,
@@ -987,8 +1049,8 @@
         const { words, isBusy } = countText(block);
         const title = `${dayText('longDay', day)}, ${clock(block.start)}`;
         detail.setAttribute('aria-label', `${title} · ${words}`);
-        const close = button('close', '×', 'Close', dismissDetail);
-        close.setAttribute('aria-label', 'Close');
+        const close = button('close', '×', t('Close'), dismissDetail);
+        close.setAttribute('aria-label', t('Close'));
         const head = make('div', 'detail-head');
         head.append(make('strong', undefined, title), close);
         const list = make('div', 'detail-list');
@@ -1001,7 +1063,7 @@
                 list.append(make('strong', 'detail-unit', unit));
             }
             for (const { automation, label, run } of units.get(unit)) {
-                const tail = run.kind === 'missing' ? 'no run found' : run.status;
+                const tail = run.kind === 'missing' ? t('no run found') : run.status;
                 const text = [label, tail].filter(Boolean).join(' · ');
                 const line = runButton('chip', text, run.hover, automation);
                 line.classList.toggle(`${NAME}-is-missing`, run.kind === 'missing');
@@ -1027,24 +1089,35 @@
             // says the time
             const text = `${label} · ${clock(start)}`;
             if (kind === 'missing') {
-                return { text: `${text} · no run found`, hover: block.hover };
+                return { text: `${text} · ${t('no run found')}`, hover: block.hover };
             }
             return { text: block.status ? `${text} · ${block.status}` : text, hover: block.hover };
         }
         if (kind === 'plan') {
             return { text: `${label} · ${words} (${count}×)`, hover: block.hover };
         }
-        const what = kind === 'missing' ? 'no run found' : 'runs';
+        const what = kind === 'missing' ? t('{count} no run found', { count }) : runsOf(count);
         return {
-            text: `${label} · ${count} ${what}`,
+            text: `${label} · ${what}`,
             hover: [
                 ...titleOf(automation),
                 kind === 'missing'
-                    ? `${count} runs expected from ${clock(start)} by the schedule of today, but none was found.`
-                    : `${count} runs from ${exact(start)} to ${exact(block.until)}`,
-                ...(failed ? [`${failed} did not complete.`] : []),
-                ...(late ? [`${late} started in another minute than planned.`] : []),
-                ...(hand ? [`${hand} started by hand, not by the schedule.`] : []),
+                    ? t(
+                          '{count} runs expected from {time} by the schedule of today, but none was found.',
+                          { count, time: clock(start) },
+                      )
+                    : t('{count} runs from {start} to {end}', {
+                          count,
+                          start: exact(start),
+                          end: exact(block.until),
+                      }),
+                ...(failed ? [t('{count} did not complete.', { count: failed })] : []),
+                ...(late
+                    ? [t('{count} started in another minute than planned.', { count: late })]
+                    : []),
+                ...(hand
+                    ? [t('{count} started by hand, not by the schedule.', { count: hand })]
+                    : []),
                 ...opens(),
             ].join('\n'),
         };
@@ -1111,7 +1184,13 @@
                 names.append(name);
             }
             if (block.runs.length > NAMES_OF_COUNT) {
-                names.append(make('span', 'more', `+${block.runs.length - NAMES_OF_COUNT} more`));
+                names.append(
+                    make(
+                        'span',
+                        'more',
+                        t('+{count} more', { count: block.runs.length - NAMES_OF_COUNT }),
+                    ),
+                );
             }
             item.append(names);
         }
@@ -1168,7 +1247,7 @@
               )
             : 0;
         for (let day = first; day < after; day++) {
-            const title = button('day-title', dayText('day', day), 'Shows this day', () =>
+            const title = button('day-title', dayText('day', day), t('Shows this day'), () =>
                 showDay(day),
             );
             title.classList.toggle(`${NAME}-is-today`, day === today());
@@ -1179,7 +1258,7 @@
             const edge = edgeOf(day);
             if (edge > from && edge < to) {
                 const now = make('span', 'now');
-                now.title = 'Above this line: the runs as they happened. Below it: the plan.';
+                now.title = t('Above this line: the runs as they happened. Below it: the plan.');
                 now.style.top = `${place(edge)}%`;
                 column.append(now);
             }
@@ -1221,15 +1300,17 @@
         const failed = runs.filter(({ isFailed }) => isFailed).length;
         if (count === 1) {
             const text = `${clock(first.time)} ${label}`;
-            const tail = isMissing ? 'no run found' : first.status;
+            const tail = isMissing ? t('no run found') : first.status;
             return { text: tail ? `${text} · ${tail}` : text, hover: first.hover, failed };
         }
         if (isMissing) {
             return {
-                text: `${count}× ${label} · no run found`,
+                text: `${count}× ${label} · ${t('no run found')}`,
                 hover: [
                     ...titleOf(automation),
-                    `${count} runs expected by the schedule of today, but none was found.`,
+                    t('{count} runs expected by the schedule of today, but none was found.', {
+                        count,
+                    }),
                     ...opens(),
                 ].join('\n'),
                 failed,
@@ -1242,8 +1323,15 @@
             hover: real
                 ? [
                       ...titleOf(automation),
-                      `${real} ${real === 1 ? 'run' : 'runs'} happened${count > real ? `, ${count - real} more planned` : ''}.`,
-                      ...(failed ? [`${failed} did not complete.`] : []),
+                      count > real
+                          ? t(
+                                '{count, plural, one {# run} other {# runs}} happened, {more} more planned.',
+                                { count: real, more: count - real },
+                            )
+                          : t('{count, plural, one {# run} other {# runs}} happened.', {
+                                count: real,
+                            }),
+                      ...(failed ? [t('{count} did not complete.', { count: failed })] : []),
                       ...opens(),
                   ].join('\n')
                 : first.hover,
@@ -1275,7 +1363,7 @@
         if (everyDay.length) {
             const row = make('div', 'every-day');
             row.append(
-                make('strong', undefined, 'Several times every day:'),
+                make('strong', undefined, t('Several times every day:')),
                 ...everyDay.map(({ automation, label, words, hover }) =>
                     runButton('chip', `${label} · ${words}`, hover, automation),
                 ),
@@ -1293,7 +1381,9 @@
             cell.classList.toggle(`${NAME}-is-today`, day === today());
             const { day: number } = dateOf(day);
             const head = make('div', 'cell-head');
-            head.append(button('day-number', String(number), 'Shows this day', () => showDay(day)));
+            head.append(
+                button('day-number', String(number), t('Shows this day'), () => showDay(day)),
+            );
             const lines = [];
             let failures = 0;
             for (const { automation, label, runs } of onDay(plans, day)) {
@@ -1315,8 +1405,11 @@
                 }
             }
             if (failures) {
-                const badge = make('span', 'badge', `${failures} failed`);
-                badge.title = `${failures} ${failures === 1 ? 'run' : 'runs'} did not complete on this day.`;
+                const badge = make('span', 'badge', t('{count} failed', { count: failures }));
+                badge.title = t(
+                    '{count, plural, one {# run} other {# runs}} did not complete on this day.',
+                    { count: failures },
+                );
                 head.append(badge);
             }
             cell.append(head);
@@ -1338,8 +1431,11 @@
             }
             if (lines.length > fitting) {
                 cell.append(
-                    button('more', `+${lines.length - fitting} more`, 'Shows this day', () =>
-                        showDay(day),
+                    button(
+                        'more',
+                        t('+{count} more', { count: lines.length - fitting }),
+                        t('Shows this day'),
+                        () => showDay(day),
                     ),
                 );
             }
@@ -1381,34 +1477,85 @@
             }
         }
         const system = data.automations.filter(({ isSystem }) => isSystem).length;
+        const drawnLine = isAll
+            ? t(
+                  '{active} of {total} automations of {units} business units have an active schedule that is drawn. Times are in {zone}.',
+                  {
+                      active,
+                      total: data.total,
+                      units: all.units.length,
+                      zone: shown.zoneLabel,
+                  },
+              )
+            : t(
+                  '{active} of {total} automations have an active schedule that is drawn. Times are in {zone}.',
+                  { active, total: data.total, zone: shown.zoneLabel },
+              );
         const lines = [
             problem,
-            `${active} of ${data.total} automations ${isAll ? `of ${all.units.length} business units ` : ''}have an active schedule that is drawn. Times are in ${shown.zoneLabel}.`,
+            drawnLine,
             ...(isAll ? allLines() : []),
             often.length &&
-                `${OFTEN_MARK}Run more often than once an hour (${often.length}): ${often.join(', ')}. They can use up the automation runs of the account quickly.`,
+                OFTEN_MARK +
+                    t(
+                        'Run more often than once an hour ({count}): {names}. They can use up the automation runs of the account quickly.',
+                        { count: often.length, names: often.join(', ') },
+                    ),
             !isSystemShown &&
                 system > 0 &&
-                `System automations, not shown (${system}): tick "System automations" to show them.`,
-            paused.length && `Paused, nothing planned (${paused.length}): ${paused.join(', ')}`,
+                t(
+                    'System automations, not shown ({count}): tick "System automations" to show them.',
+                    { count: system },
+                ),
+            paused.length &&
+                t('Paused, nothing planned ({count}): {names}', {
+                    count: paused.length,
+                    names: paused.join(', '),
+                }),
             unclear.length &&
-                `Schedule or time zone not understood, not drawn (${unclear.length}): ${unclear.join(', ')}`,
+                t('Schedule or time zone not understood, not drawn ({count}): {names}', {
+                    count: unclear.length,
+                    names: unclear.join(', '),
+                }),
             data.unread.length &&
-                `Could not be read (${data.unread.length}): ${data.unread.join(', ')}`,
+                t('Could not be read ({count}): {names}', {
+                    count: data.unread.length,
+                    names: data.unread.join(', '),
+                }),
             !isAll &&
-                'Before now, the calendar shows the runs as they happened, with their real length. After now, it shows the plan; a planned run is as long as the automation took on average so far.',
+                t(
+                    'Before now, the calendar shows the runs as they happened, with their real length. After now, it shows the plan; a planned run is as long as the automation took on average so far.',
+                ),
             !isAll &&
                 view === 'month' &&
                 often.length &&
-                'The month view shows the plan for automations that run more often than once an hour, also before now. The day and the week view show their real runs.',
+                t(
+                    'The month view shows the plan for automations that run more often than once an hour, also before now. The day and the week view show their real runs.',
+                ),
             view !== 'month' &&
                 isCounted() &&
-                COUNTED_NOTE + (often.length ? ` ${OFTEN_LEFT_OUT}` : ''),
+                [
+                    t(
+                        'The day and the week view count the runs per start time: the longer the bar, the more runs. Click a count to see the automations.',
+                    ),
+                    ...(often.length
+                        ? [
+                              t(
+                                  'Automations that run more often than once an hour are not counted: they start all the time.',
+                              ),
+                          ]
+                        : []),
+                ].join(' '),
             isAll &&
                 often.length &&
-                'Automations that run more often than once an hour show the plan, also before that moment.',
+                t(
+                    'Automations that run more often than once an hour show the plan, also before that moment.',
+                ),
             unreadRuns.size &&
-                `Runs could not be read (${unreadRuns.size}): ${[...unreadRuns].toSorted((a, b) => a.localeCompare(b)).join(', ')}`,
+                t('Runs could not be read ({count}): {names}', {
+                    count: unreadRuns.size,
+                    names: [...unreadRuns].toSorted((a, b) => a.localeCompare(b)).join(', '),
+                }),
         ];
         below.replaceChildren(...lines.filter(Boolean).map((line) => make('p', 'line', line)));
     }
@@ -1422,12 +1569,26 @@
         const at = zones.dateTime(all.at, shown.zone, shown.locale);
         const month = dayText('month', dayNumber(zones.wall(all.at, shown.zone)));
         return [
-            `All business units as read on ${at} (${all.units.length}): ${all.units.map(({ name }) => name).join(', ')}`,
+            t('All business units as read on {when} ({count}): {names}', {
+                when: at,
+                count: all.units.length,
+                names: all.units.map(({ name }) => name).join(', '),
+            }),
             all.failed.length &&
-                `Business units that could not be read (${all.failed.length}): ${all.failed.map(({ name, mid, reason }) => `${name} (MID ${mid}): ${reason}`).join('; ')}`,
+                t('Business units that could not be read ({count}): {names}', {
+                    count: all.failed.length,
+                    names: all.failed
+                        .map(({ name, mid, reason }) => `${name} (MID ${mid}): ${reason}`)
+                        .join('; '),
+                }),
             !all.isHome && engine.notHome(all),
-            `Up to that moment, the days of ${month} show the runs as they happened, with their real length; earlier days show nothing. After it, the calendar shows the plan; a planned run is as long as the automation took on average so far. "Read again" reads all business units anew.`,
-            'A run cannot be opened from here: an automation only opens in its own business unit.',
+            t(
+                'Up to that moment, the days of {month} show the runs as they happened, with their real length; earlier days show nothing. After it, the calendar shows the plan; a planned run is as long as the automation took on average so far. "Read again" reads all business units anew.',
+                { month },
+            ),
+            t(
+                'A run cannot be opened from here: an automation only opens in its own business unit.',
+            ),
         ].filter(Boolean);
     }
 
@@ -1540,7 +1701,10 @@
             until,
             (done, of) => {
                 if (mine === reading) {
-                    note.textContent = `Reading the runs that happened: ${done} of ${of} automations`;
+                    note.textContent = t(
+                        'Reading the runs that happened: {done} of {of} automations',
+                        { done, of },
+                    );
                 }
             },
         );
@@ -1597,7 +1761,7 @@
                 ? { zone, zoneLabel: user.timeZone.name ?? user.timeZone.key }
                 : {
                       zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
-                      zoneLabel: BROWSER_ZONE,
+                      zoneLabel: t("your browser's time zone"),
                   }),
             // dates and times are written in the way of the user's own setting in Marketing Cloud
             locale: zones.localeOf(user?.locale),
@@ -1628,7 +1792,7 @@
         }
         const result = kept && (await loader.load(ask));
         if (!result) {
-            throw new Error(NOT_READ);
+            throw new Error(t('The automations could not be read.'));
         }
         const rare = result.automations.filter((automation) => !isOften(automation));
         const found = await loader.history(ask, rare, kept.from, kept.at);
@@ -1722,6 +1886,17 @@
     }
 
     /**
+     * Shows what the run over all business units read, once the language of the user is known:
+     * nothing is drawn before.
+     *
+     * @param {object} result what it read, as all-bus-run.js keeps it
+     */
+    async function showAllOnceReady(result) {
+        await ready;
+        showAll(result);
+    }
+
+    /**
      * Estimates the automation runs of a year from what was read: the runs that happened from
      * the start of the month to the moment of the read, and for automations whose runs were
      * not read the runs their schedule plans in that time, scaled to a year. Salesforce does not
@@ -1773,17 +1948,16 @@
         const card = make('div', 'limit-card');
         card.classList.toggle(`${NAME}-is-over`, isOver);
         const head = make('div', 'limit-head');
-        head.append(
-            make('strong', undefined, name),
-            make('span', undefined, `${number.format(runs)} included`),
-        );
+        const included = t('{runs} included', { runs: number.format(runs) });
+        head.append(make('strong', undefined, name), make('span', undefined, included));
         const meter = make('div', 'limit-meter');
         const fill = make('span', 'limit-fill');
         fill.style.width = `${Math.min(1, share) * WHOLE}%`;
         // rounded away from the limit, so that 100% never stands for a little more or less
         const percent = isOver ? Math.ceil(share * WHOLE) : Math.floor(share * WHOLE);
         const times = number.format(Number(share.toFixed(1)));
-        const words = share < 2 ? `${percent}% used` : `${times}× the limit`;
+        const words =
+            share < 2 ? t('{percent}% used', { percent }) : t('{times}× the limit', { times });
         meter.append(fill, make('span', 'limit-share', words));
         card.append(head, meter);
         return card;
@@ -1802,32 +1976,80 @@
                 make(
                     'span',
                     'limit-text',
-                    `Automation runs per year: ${month} is less than a day old, which is too little to estimate from.`,
+                    t(
+                        'Automation runs per year: {month} is less than a day old, which is too little to estimate from.',
+                        { month },
+                    ),
                 ),
             );
             return;
         }
-        const text = `About ${number.format(perYear)} automation runs per year, estimated from the runs of ${month} so far`;
         const over = EDITIONS.filter(([, runs]) => perYear > runs).map(([name]) => name);
+        // the editions the estimate is above, as a sentence lists them
+        const overList =
+            over.length > 1
+                ? t('{names} and {last}', {
+                      names: over.slice(0, -1).join(', '),
+                      last: over.at(-1),
+                  })
+                : over[0];
         const hover = [
-            `${text}.`,
-            `This is an estimate, not a count by Salesforce: ${number.format(real + plan)} runs of scheduled automations from ${zones.dateTime(all.calendar.from, shown.zone, shown.locale)} to ${zones.dateTime(all.at, shown.zone, shown.locale)} (${days.toFixed(1)} days), scaled to ${DAYS_OF_YEAR} days.`,
-            `${number.format(real)} of them happened.${plan ? ` ${number.format(plan)} are runs planned by the schedule, for automations that run more often than once an hour or whose runs could not be read.` : ''}`,
+            t('About {runs} automation runs per year, estimated from the runs of {month} so far.', {
+                runs: number.format(perYear),
+                month,
+            }),
+            t(
+                'This is an estimate, not a count by Salesforce: {runs} runs of scheduled automations from {from} to {to} ({days} days), scaled to {year} days.',
+                {
+                    runs: number.format(real + plan),
+                    from: zones.dateTime(all.calendar.from, shown.zone, shown.locale),
+                    to: zones.dateTime(all.at, shown.zone, shown.locale),
+                    days: days.toFixed(1),
+                    year: DAYS_OF_YEAR,
+                },
+            ),
             [
-                'Not counted: automations started by a file drop or a trigger',
-                all.failed.length
-                    ? `, automations that could not be read, and business units that could not be read (${all.failed.length}).`
-                    : ', and automations that could not be read.',
-            ].join(''),
+                t('{count} of them happened.', { count: number.format(real) }),
+                ...(plan
+                    ? [
+                          t(
+                              '{count} are runs planned by the schedule, for automations that run more often than once an hour or whose runs could not be read.',
+                              { count: number.format(plan) },
+                          ),
+                      ]
+                    : []),
+            ].join(' '),
+            all.failed.length
+                ? t(
+                      'Not counted: automations started by a file drop or a trigger, automations that could not be read, and business units that could not be read ({count}).',
+                      { count: all.failed.length },
+                  )
+                : t(
+                      'Not counted: automations started by a file drop or a trigger, and automations that could not be read.',
+                  ),
             ...(system
                 ? [
-                      `Not counted either: ${number.format(system)} more runs, happened or planned, of system automations, which Marketing Cloud creates for its own features, such as Einstein Engagement Scoring and Data 360. Salesforce says that they do not count toward the limit.`,
+                      t(
+                          'Not counted either: {count} more runs, happened or planned, of system automations, which Marketing Cloud creates for its own features, such as Einstein Engagement Scoring and Data 360. Salesforce says that they do not count toward the limit.',
+                          { count: number.format(system) },
+                      ),
                   ]
                 : []),
-            `The cards show the automation runs per year that the editions include by the Salesforce product terms: ${EDITIONS.map(([name, runs]) => `${name} ${number.format(runs)}`).join(', ')}. They count the whole account, so the tick boxes do not change the estimate. Marketing Cloud does not say which edition an account has, and a contract can name other numbers.`,
+            t(
+                'The cards show the automation runs per year that the editions include by the Salesforce product terms: {editions}. They count the whole account, so the tick boxes do not change the estimate. Marketing Cloud does not say which edition an account has, and a contract can name other numbers.',
+                {
+                    editions: EDITIONS.map(([name, runs]) => `${name} ${number.format(runs)}`).join(
+                        ', ',
+                    ),
+                },
+            ),
             ...(over.length
                 ? [
-                      `${OFTEN_MARK}The estimate is more than ${new Intl.ListFormat('en-GB').format(over)} ${over.length === 1 ? 'includes' : 'include'}. Ask your customer success manager or account executive for the real count and, if needed, about a change of licence, to avoid an unexpected bill.`,
+                      OFTEN_MARK +
+                          t(
+                              'The estimate is more than {editions} {count, plural, one {includes} other {include}}. Ask your customer success manager or account executive for the real count and, if needed, about a change of licence, to avoid an unexpected bill.',
+                              { editions: overList, count: over.length },
+                          ),
                   ]
                 : []),
         ].join('\n');
@@ -1838,7 +2060,7 @@
         const isOverAll = over.length === EDITIONS.length;
         total.append(
             make('strong', 'limit-number', (isOverAll ? OFTEN_MARK : '') + number.format(perYear)),
-            make('span', 'limit-what', 'estimated automation runs per year'),
+            make('span', 'limit-what', t('estimated automation runs per year')),
         );
         limitBar.replaceChildren(
             total,
@@ -1871,10 +2093,12 @@
             render();
         };
         filterBar.replaceChildren(
-            make('strong', undefined, 'Business units:'),
+            make('strong', undefined, t('Business units:')),
             ...boxes.map(({ label }) => label),
-            button('step', 'All', 'Shows the runs of all business units', () => tick(true)),
-            button('step', 'None', 'Shows no business unit, to tick only a few', () => tick(false)),
+            button('step', t('All'), t('Shows the runs of all business units'), () => tick(true)),
+            button('step', t('None'), t('Shows no business unit, to tick only a few'), () =>
+                tick(false),
+            ),
         );
     }
 
@@ -1952,12 +2176,15 @@
         limitBar.hidden = true;
         body.replaceChildren();
         below.replaceChildren();
-        note.textContent = 'Reading the automations of this business unit …';
+        note.textContent = t('Reading the automations of this business unit …');
         const [user, result] = await Promise.all([
             ask(USER),
             loader.load(ask, (done, of) => {
                 if (mine === reading) {
-                    note.textContent = `Reading the scheduled automations: ${done} of ${of}`;
+                    note.textContent = t('Reading the scheduled automations: {done} of {of}', {
+                        done,
+                        of,
+                    });
                 }
             }),
         ]);
@@ -1965,8 +2192,9 @@
             return;
         }
         if (!result) {
-            note.textContent =
-                'The automations could not be read. Your session may have ended: reload the page and try again.';
+            note.textContent = t(
+                'The automations could not be read. Your session may have ended: reload the page and try again.',
+            );
             return;
         }
         reader = { timeZone: user?.timeZone, locale: user?.locale };
@@ -1982,7 +2210,7 @@
      */
     function build() {
         dialog = make('dialog', 'panel');
-        dialog.setAttribute('aria-label', TITLE);
+        dialog.setAttribute('aria-label', t('Automation calendar'));
         dialog.addEventListener('close', () => {
             closeDetail();
             links?.hide(LINK);
@@ -1999,12 +2227,14 @@
         const head = make('header', 'head');
         const madeBy = make('span', 'made-by', MADE_BY);
         const icon = make('span', 'icon');
-        icon.title = `${MADE_BY}: added this calendar. It shows the planned runs of every automation of this business unit that has an active schedule. It reads only.`;
+        icon.title = t(
+            'SFMC UX Tools: added this calendar. It shows the planned runs of every automation of this business unit that has an active schedule. It reads only.',
+        );
         madeBy.prepend(icon);
-        const close = button('close', '×', 'Close', () => dialog.close());
-        close.setAttribute('aria-label', 'Close');
+        const close = button('close', '×', t('Close'), () => dialog.close());
+        close.setAttribute('aria-label', t('Close'));
         head.append(
-            make('h2', undefined, TITLE),
+            make('h2', undefined, t('Automation calendar')),
             madeBy,
             ...(links ? [links.button()] : []),
             close,
@@ -2013,8 +2243,8 @@
         range = make('strong', 'range');
         dateField = make('input', 'date');
         dateField.type = 'date';
-        dateField.title = 'Go to a date';
-        dateField.setAttribute('aria-label', 'Go to a date');
+        dateField.title = t('Go to a date');
+        dateField.setAttribute('aria-label', t('Go to a date'));
         dateField.addEventListener('change', () => {
             const [year, month, day] = dateField.value.split('-').map(Number);
             if (!(data && year && month && day)) {
@@ -2026,8 +2256,9 @@
         });
         const views = make('span', 'views');
         viewButtons = new Map();
-        for (const [id, title] of VIEWS) {
-            const item = button('view', title, `Shows one ${id}`, () => {
+        for (const id of VIEWS) {
+            const { title, hover } = viewWords(id);
+            const item = button('view', title, hover, () => {
                 view = id;
                 render();
             });
@@ -2035,8 +2266,8 @@
             views.append(item);
         }
         bar.append(
-            button('step', '‹', 'Earlier', () => data && move(-1)),
-            button('step', 'Today', 'Goes to today', () => {
+            button('step', '‹', t('Earlier'), () => data && move(-1)),
+            button('step', t('Today'), t('Goes to today'), () => {
                 if (!data) {
                     return;
                 }
@@ -2044,12 +2275,15 @@
                 anchor = today();
                 render();
             }),
-            button('step', '›', 'Later', () => data && move(1)),
+            button('step', '›', t('Later'), () => data && move(1)),
             range,
             dateField,
             views,
-            button('step', 'Read again', 'Reads the automations and their schedules again', () =>
-                isAll ? startAll() : read(),
+            button(
+                'step',
+                t('Read again'),
+                t('Reads the automations and their schedules again'),
+                () => (isAll ? startAll() : read()),
             ),
         );
         if (engine) {
@@ -2059,8 +2293,8 @@
                     'one',
                     button(
                         'view',
-                        'This business unit',
-                        'Shows the automations of the business unit you are in',
+                        t('This business unit'),
+                        t('Shows the automations of the business unit you are in'),
                         () => setMode(false),
                     ),
                 ],
@@ -2068,8 +2302,10 @@
                     'all',
                     button(
                         'view',
-                        'All business units',
-                        `${MADE_BY}: shows the automations of every business unit you have access to. To read them, this tab switches to each business unit, one after another, and back; nothing switches before you click Start.`,
+                        t('All business units'),
+                        t(
+                            'SFMC UX Tools: shows the automations of every business unit you have access to. To read them, this tab switches to each business unit, one after another, and back; nothing switches before you click Start.',
+                        ),
                         () => setMode(true),
                     ),
                 ],
@@ -2078,7 +2314,9 @@
             bar.append(modes);
         }
         systemTick = make('label', 'filter-unit');
-        systemTick.title = `${MADE_BY}: shows or hides the automations that Marketing Cloud created for its own features, such as Einstein Engagement Scoring and Data 360. They never count in the estimate of the runs per year.`;
+        systemTick.title = t(
+            'SFMC UX Tools: shows or hides the automations that Marketing Cloud created for its own features, such as Einstein Engagement Scoring and Data 360. They never count in the estimate of the runs per year.',
+        );
         systemTick.hidden = true;
         const box = make('input');
         box.type = 'checkbox';
@@ -2087,7 +2325,7 @@
             isSystemShown = box.checked;
             render();
         });
-        systemTick.append(box, ' System automations');
+        systemTick.append(box, ` ${t('System automations')}`);
         bar.querySelector(`.${NAME}-views`).after(systemTick);
         filterBar = make('div', 'filter');
         filterBar.hidden = true;
@@ -2109,6 +2347,8 @@
      * all-day or all-week for all business units; the view it was at unless told otherwise
      */
     async function open(target) {
+        // nothing is drawn before the language of the user is known
+        await ready;
         if (!dialog) {
             build();
         }
@@ -2147,15 +2387,66 @@
 
     // the run over all business units; a run that this tab holds goes on here
     engine?.register(ALL_KIND, {
+        // in the language of the user once they are asked for: it is not known yet
         texts: {
-            running: 'Reading the automations of all business units',
-            about: 'reads the scheduled automations of all business units for the calendar.',
-            otherTab: 'Another tab is reading the automations of all business units.',
-            tooLarge:
-                'The automations of all business units are more than this browser tab can keep, so the calendar cannot show them.',
-            what: 'the scheduled automations and their runs of this month',
-            head: 'Read all business units',
-            done: 'read',
+            /**
+             * What the run says while it reads.
+             *
+             * @returns {string} the words
+             */
+            get running() {
+                return t('Reading the automations of all business units');
+            },
+            /**
+             * What the icon of the run says under the mouse, after the name of the extension.
+             *
+             * @returns {string} the words
+             */
+            get about() {
+                return t('reads the scheduled automations of all business units for the calendar.');
+            },
+            /**
+             * What is said while another tab holds the run.
+             *
+             * @returns {string} the sentence
+             */
+            get otherTab() {
+                return t('Another tab is reading the automations of all business units.');
+            },
+            /**
+             * What is said when the tab cannot keep what was read.
+             *
+             * @returns {string} the sentence
+             */
+            get tooLarge() {
+                return t(
+                    'The automations of all business units are more than this browser tab can keep, so the calendar cannot show them.',
+                );
+            },
+            /**
+             * What the run reads, inside a sentence.
+             *
+             * @returns {string} the words
+             */
+            get what() {
+                return t('the scheduled automations and their runs of this month');
+            },
+            /**
+             * The heading of the start of the run.
+             *
+             * @returns {string} the words
+             */
+            get head() {
+                return t('Read all business units');
+            },
+            /**
+             * What was done to a business unit, inside a sentence.
+             *
+             * @returns {string} the word
+             */
+            get done() {
+                return t('read');
+            },
         },
         keys: { run: ALL_RUN, result: ALL_RESULT },
         read: readUnit,
@@ -2163,11 +2454,12 @@
             run.extra.calendar ??= pending;
             run.results[mid] = read;
         },
-        onFinished: showAll,
+        // a calendar that was built knows the language of the user
+        onFinished: (result) => (dialog ? showAll(result) : showAllOnceReady(result)),
         onStartFailed: (message) => {
             dialog.showModal();
             leaveStart();
-            problem = `All business units were not read: ${message}`;
+            problem = t('All business units were not read: {message}', { message });
             renderBelow();
         },
     });

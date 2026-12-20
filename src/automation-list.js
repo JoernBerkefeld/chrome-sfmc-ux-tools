@@ -35,6 +35,12 @@
 
     const rules = globalThis.sfmcUxToolsAutomationListRule;
     const { list: readList, each, isSystem } = globalThis.sfmcUxToolsAutomationLoad;
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
     // said wherever this script adds something, so that nobody takes it for Marketing Cloud's own
     const MADE_BY = 'SFMC UX Tools';
     const NAME = 'sfmc-ux-tools-automation-list';
@@ -71,67 +77,88 @@
         Error: { left: 0.5, sign: 'M6.5 3.4v3.2M6.5 8.4v.1' },
         Complete: { left: 14.5, sign: 'M4.5 6l1.5 1.6 2.6-3.4' },
     };
-    const CLOSED = 'Not changed, because the run was stopped: the dialog was closed.';
-    const ELSEWHERE = 'Not changed, because its notifications were changed elsewhere meanwhile.';
-    const OTHERS =
-        'Not changed back, because it has other notifications now than this dialog gave it.';
-    const RESTORED = 'It has the notifications from before again.';
-    const STOPPED = 'Not changed, because the run was stopped.';
-    const HALTED =
-        'Not changed, because the run was stopped: an automation before it did not get what it was to have.';
     // what can come of an automation that stops the run
     const HALTING = new Set(['partly', 'unknown']);
-    const NO_UNIT =
-        'It could not be read which business unit you are in, so nothing can be changed here.';
-    const NO_LIST =
-        'The list of automations could not be read, so it cannot be ruled out that Marketing Cloud created it for a feature of its own.';
-    const NOT_UNDONE = 'This cannot be undone here.';
-    const DELETED = 'Deleted.';
-    const STILL_THERE = 'Not deleted: it is still there.';
-    const MAYBE_DELETED = 'It is not known whether it was deleted. Reload the list.';
-    const RELOAD = 'Reload the list to see the automations as they are now.';
-    // what the buttons next to "Edit notifications" do with the ticked automations, and the words
-    // of each: on its button, under the mouse, in its dialog and for what came of it
-    const ACTIONS = {
-        pause: {
-            button: 'Pause',
-            title: 'Pause automations',
-            hover: 'pauses the schedules of the selected automations. It shows which ones will be paused and asks first.',
-            says: 'added this dialog, which pauses the schedules of several automations at once. It shows which ones will be paused and asks before anything is changed.',
-            // what Marketing Cloud's API calls it
-            action: 'pauseSchedule',
-            will: 'Will be paused',
-            already: 'Already paused',
-            cannot: 'Cannot be paused here',
-            doing: 'Pausing',
-            done: 'paused',
-            ok: 'Paused.',
-        },
-        activate: {
-            button: 'Activate',
-            title: 'Activate automations',
-            hover: 'turns the schedules of the selected automations back on, as they are set. No new schedule is set. It shows which ones will be activated and asks first.',
-            says: 'added this dialog, which turns the schedules of several automations back on at once, as they are set. It shows which ones will be activated and asks before anything is changed.',
-            action: 'schedule',
-            will: 'Will be activated',
-            already: 'Already active',
-            cannot: 'Cannot be activated here',
-            doing: 'Activating',
-            done: 'activated',
-            ok: 'Activated.',
-        },
-        delete: {
-            button: 'Delete',
-            title: 'Delete automations',
-            hover: `deletes the selected automations. ${NOT_UNDONE} It shows which ones will be deleted and asks first.`,
-            says: `added this dialog, which deletes several automations at once. ${NOT_UNDONE} It shows which ones will be deleted and asks before anything is deleted.`,
-            will: 'Will be deleted',
-            cannot: 'Cannot be deleted here',
-            doing: 'Deleting',
-            done: 'deleted',
-            ok: DELETED,
-        },
-    };
+    // what the buttons next to "Edit notifications" do with the ticked automations, and what
+    // Marketing Cloud's API calls it where it has a name of its own
+    const MODES = ['pause', 'activate', 'delete'];
+    const API_ACTIONS = { pause: 'pauseSchedule', activate: 'schedule' };
+
+    /**
+     * The words of a button next to "Edit notifications": on it, under the mouse, in its dialog
+     * and for what came of it.
+     *
+     * @param {string} mode pause, activate or delete
+     * @returns {{button: string, title: string, hover: string, says: string, ok: string}} the words
+     */
+    function wordsOf(mode) {
+        if (mode === 'pause') {
+            return {
+                button: t('Pause'),
+                title: t('Pause automations'),
+                hover: t(
+                    'SFMC UX Tools: pauses the schedules of the selected automations. It shows which ones will be paused and asks first.',
+                ),
+                says: t(
+                    'SFMC UX Tools: added this dialog, which pauses the schedules of several automations at once. It shows which ones will be paused and asks before anything is changed.',
+                ),
+                ok: t('Paused.'),
+            };
+        }
+        if (mode === 'activate') {
+            return {
+                button: t('Activate'),
+                title: t('Activate automations'),
+                hover: t(
+                    'SFMC UX Tools: turns the schedules of the selected automations back on, as they are set. No new schedule is set. It shows which ones will be activated and asks first.',
+                ),
+                says: t(
+                    'SFMC UX Tools: added this dialog, which turns the schedules of several automations back on at once, as they are set. It shows which ones will be activated and asks before anything is changed.',
+                ),
+                ok: t('Activated.'),
+            };
+        }
+        return {
+            button: t('Delete'),
+            title: t('Delete automations'),
+            hover: t(
+                'SFMC UX Tools: deletes the selected automations. This cannot be undone here. It shows which ones will be deleted and asks first.',
+            ),
+            says: t(
+                'SFMC UX Tools: added this dialog, which deletes several automations at once. This cannot be undone here. It shows which ones will be deleted and asks before anything is deleted.',
+            ),
+            ok: t('Deleted.'),
+        };
+    }
+
+    /**
+     * Says that an automation was not paused, activated or deleted, to put the reason behind it.
+     *
+     * @param {string} mode pause, activate or delete
+     * @returns {string} the sentence
+     */
+    const notDone = (mode) =>
+        t('{mode, select, pause {Not paused.} activate {Not activated.} other {Not deleted.}}', {
+            mode,
+        });
+
+    /**
+     * Says that nothing can be changed without the business unit.
+     *
+     * @returns {string} the sentence
+     */
+    const noUnit = () =>
+        t('It could not be read which business unit you are in, so nothing can be changed here.');
+
+    /**
+     * Says that an automation is left alone because the list could not be read.
+     *
+     * @returns {string} the sentence
+     */
+    const noList = () =>
+        t(
+            'The list of automations could not be read, so it cannot be ruled out that Marketing Cloud created it for a feature of its own.',
+        );
 
     const ICON = chrome.runtime.getURL('icons/icon.svg');
     // the automations that are ticked, and the rows the list showed when they were
@@ -174,14 +201,14 @@
      * Creates the icon of the extension, which says what the extension added at that place when
      * the mouse rests on it.
      *
-     * @param {string} says what the extension added there, in one sentence
+     * @param {string} says what the extension added there, in one sentence that names the extension
      * @returns {HTMLImageElement} the icon
      */
     function icon(says) {
         const image = make('img', 'icon');
         image.src = ICON;
         image.alt = MADE_BY;
-        image.title = `${MADE_BY}: ${says}`;
+        image.title = says;
         image.width = 16;
         image.height = 16;
         return image;
@@ -201,14 +228,6 @@
         made.addEventListener('click', act);
         return made;
     }
-
-    /**
-     * Writes how many automations something is about.
-     *
-     * @param {number} count how many
-     * @returns {string} "1 automation" or "n automations"
-     */
-    const automations = (count) => (count === 1 ? '1 automation' : `${count} automations`);
 
     /**
      * Finds the text with which Marketing Cloud says what went wrong.
@@ -251,7 +270,7 @@
         } catch {
             return {
                 isOk: false,
-                message: 'Marketing Cloud did not answer. Are you still logged in?',
+                message: t('Marketing Cloud did not answer. Are you still logged in?'),
             };
         }
         let body;
@@ -265,7 +284,9 @@
         }
         return {
             isOk: false,
-            message: told(body) ?? `Marketing Cloud answered with ${response.status}.`,
+            message:
+                told(body) ??
+                t('Marketing Cloud answered with {status}.', { status: response.status }),
         };
     }
 
@@ -416,8 +437,8 @@
         const box = gutter.querySelector(ROW_BOX);
         if (box.value !== id) {
             box.value = id;
-            box.title = `${MADE_BY}: select this automation for the buttons above the list`;
-            box.setAttribute('aria-label', `Select ${name}`);
+            box.title = t('SFMC UX Tools: select this automation for the buttons above the list');
+            box.setAttribute('aria-label', t('Select {name}', { name }));
         }
         box.checked = selected.has(id);
         const symbol = gutter.querySelector(SYMBOL);
@@ -465,7 +486,9 @@
     function makeBar() {
         const element = make('div', 'bar');
         const label = make('label', 'all');
-        label.title = `${MADE_BY}: selects all automations the list shows now. The selection is cleared when the list shows others or another order.`;
+        label.title = t(
+            'SFMC UX Tools: selects all automations the list shows now. The selection is cleared when the list shows others or another order.',
+        );
         const box = make('input', 'check');
         box.type = 'checkbox';
         box.setAttribute(MARK, 'all');
@@ -482,7 +505,7 @@
         label.append(box, text);
         const count = make('span', 'count');
         count.setAttribute('role', 'status');
-        const edit = button('edit', 'Edit notifications', () => {
+        const edit = button('edit', t('Edit notifications'), () => {
             const items = rows()
                 .filter(({ id }) => selected.has(id))
                 .map(({ id, name }) => ({ id, name }));
@@ -490,8 +513,11 @@
                 editNotifications(items);
             }
         });
-        edit.title = `${MADE_BY}: changes who gets an email about errors and completed runs of the selected automations. It shows what will change and asks first.`;
-        const acts = Object.entries(ACTIONS).map(([mode, { button: text, hover }]) => {
+        edit.title = t(
+            'SFMC UX Tools: changes who gets an email about errors and completed runs of the selected automations. It shows what will change and asks first.',
+        );
+        const acts = MODES.map((mode) => {
+            const { button: text, hover } = wordsOf(mode);
             // the one that cannot be undone looks unlike the others
             const made = button(mode === 'delete' ? 'delete' : 'act', text, () => {
                 const items = rows()
@@ -501,12 +527,14 @@
                     openAction(items, mode);
                 }
             });
-            made.title = `${MADE_BY}: ${hover}`;
+            made.title = hover;
             return made;
         });
         element.append(
             icon(
-                'added this bar, the checkboxes and the symbols in the list. The left bell of a symbol is red with an exclamation mark when somebody gets an email about errors and skipped runs; the right bell is green with a tick when somebody gets one about completed runs. A grey bell means nobody does.',
+                t(
+                    'SFMC UX Tools: added this bar, the checkboxes and the symbols in the list. The left bell of a symbol is red with an exclamation mark when somebody gets an email about errors and skipped runs; the right bell is green with a tick when somebody gets one about completed runs. A grey bell means nobody does.',
+                ),
             ),
             label,
             count,
@@ -544,8 +572,8 @@
         if (left.nextElementSibling !== bar.element) {
             left.after(bar.element);
         }
-        say(bar.text, `Select all ${shown.length} shown`);
-        say(bar.count, `${selected.size} selected`);
+        say(bar.text, t('Select all {count} shown', { count: shown.length }));
+        say(bar.count, t('{count} selected', { count: selected.size }));
         bar.box.checked = selected.size === shown.length;
         bar.box.indeterminate = selected.size > 0 && selected.size < shown.length;
         bar.edit.disabled = selected.size === 0;
@@ -587,7 +615,7 @@
      * Opens an empty dialog of the script.
      *
      * @param {string} title its title
-     * @param {string} says what its icon says under the mouse: what the dialog does, in one sentence
+     * @param {string} says what its icon says under the mouse: what the dialog does, in one sentence that names the extension
      * @returns {{body: HTMLElement, buttons: HTMLElement, close: () => void, isOpen: () => boolean, isBusy: boolean, comeBack: () => void}} the parts to fill; isBusy, which keeps the dialog while it is true; and comeBack, which ends that and shows the dialog again if the browser closed it meanwhile
      */
     function openDialog(title, says) {
@@ -677,9 +705,7 @@
             id,
             // the page cuts long names short
             name: byId.get(id)?.name ?? name,
-            reason: entries
-                ? rules.refusal(byId.get(id), isSystem)
-                : 'The list of automations could not be read, so it cannot be ruled out that Marketing Cloud created it for a feature of its own.',
+            reason: entries ? rules.refusal(byId.get(id), isSystem) : noList(),
         }));
         await each([...inspected], async (item) => {
             if (item.reason || !isWanted()) {
@@ -719,13 +745,12 @@
     function makeField({ type, label }, now, total, changed) {
         const element = make('fieldset', 'field');
         element.dataset.type = type;
-        const all = total === 1 ? 'the automation' : `all ${total}`;
         // per address how many automations have it (none: a new one) and what is to become of it:
         // same, add (all are to have it) or remove (none is to have it)
         const rows = now.map(({ address, count }) => ({ address, count, state: 'same' }));
         const list = make('ul', 'rows');
-        const nobody = make('p', 'hint', 'Nobody gets this email now.');
-        const removeAll = button('remove-all', 'Remove all', () => {
+        const nobody = make('p', 'hint', t('Nobody gets this email now.'));
+        const removeAll = button('remove-all', t('Remove all'), () => {
             for (const row of rows) {
                 if (row.count) {
                     row.state = 'remove';
@@ -734,17 +759,23 @@
             draw();
             input.focus();
         });
-        removeAll.title = `Marks every address that ${total === 1 ? 'the automation has' : 'the selected automations have'} now as to be removed.`;
-        removeAll.setAttribute('aria-label', `${label}: remove all addresses`);
+        removeAll.title = t(
+            '{total, plural, one {Marks every address that the automation has now as to be removed.} other {Marks every address that the selected automations have now as to be removed.}}',
+            { total },
+        );
+        removeAll.setAttribute('aria-label', t('{label}: remove all addresses', { label }));
         const input = make('input', 'address');
         input.type = 'text';
-        input.placeholder = `Add an address to ${total === 1 ? all : `${all} automations`}`;
+        input.placeholder = t(
+            '{total, plural, one {Add an address to the automation} other {Add an address to all # automations}}',
+            { total },
+        );
         // the browser and password managers would lay their lists of own addresses over the window
         input.autocomplete = 'off';
         input.dataset['1pIgnore'] = '';
         input.dataset.lpignore = 'true';
         input.dataset.bwignore = 'true';
-        input.setAttribute('aria-label', `${label}: an address to add`);
+        input.setAttribute('aria-label', t('{label}: an address to add', { label }));
 
         /**
          * Says how many automations have an address, and what is to become of it.
@@ -754,14 +785,25 @@
          */
         function shareOf({ count, state }) {
             if (!count) {
-                return `new, will be added to ${all}`;
+                return t(
+                    '{total, plural, one {new, will be added to the automation} other {new, will be added to all #}}',
+                    { total },
+                );
             }
-            const has =
-                total === 1 ? 'has it' : `in ${count === total ? 'all' : `${count} of`} ${total}`;
+            let has = t('has it');
+            if (total !== 1) {
+                has =
+                    count === total
+                        ? t('in all {total}', { total })
+                        : t('in {count} of {total}', { count, total });
+            }
             if (state === 'add') {
-                return `${has}, will be added to the other ${total - count}`;
+                return t('{has}, will be added to the other {rest}', {
+                    has,
+                    rest: total - count,
+                });
             }
-            return state === 'remove' ? `${has}, will be removed` : has;
+            return state === 'remove' ? t('{has}, will be removed', { has }) : has;
         }
 
         /**
@@ -800,24 +842,30 @@
                     const isValid = rules.isAddress(address);
                     if (!count && !isValid) {
                         name.classList.add(`${NAME}-invalid`);
-                        name.title = 'This is not an email address.';
+                        name.title = t('This is not an email address.');
                         name.prepend('⚠ ');
                     }
                     item.append(name, make('span', 'share', shareOf(row)));
                     if (state !== 'same' || !count) {
                         item.append(
-                            rowButton(row, 'undo-row', 'Undo', `Undo for ${address}`, () => {
-                                if (count) {
-                                    row.state = 'same';
-                                } else {
-                                    rows.splice(rows.indexOf(row), 1);
-                                    // back into the field, to be corrected, unless something
-                                    // else is being typed there
-                                    if (!input.value.trim()) {
-                                        input.value = address;
+                            rowButton(
+                                row,
+                                'undo-row',
+                                t('Undo'),
+                                t('Undo for {address}', { address }),
+                                () => {
+                                    if (count) {
+                                        row.state = 'same';
+                                    } else {
+                                        rows.splice(rows.indexOf(row), 1);
+                                        // back into the field, to be corrected, unless something
+                                        // else is being typed there
+                                        if (!input.value.trim()) {
+                                            input.value = address;
+                                        }
                                     }
-                                }
-                            }),
+                                },
+                            ),
                         );
                         return item;
                     }
@@ -827,8 +875,8 @@
                             rowButton(
                                 row,
                                 'to-all',
-                                `Add to all ${total}`,
-                                `Add ${address} to all ${total} automations`,
+                                t('Add to all {total}', { total }),
+                                t('Add {address} to all {total} automations', { address, total }),
                                 () => {
                                     row.state = 'add';
                                 },
@@ -839,8 +887,11 @@
                         rowButton(
                             row,
                             'from-all',
-                            total === 1 ? 'Remove' : 'Remove from all',
-                            `Remove ${address} from ${total === 1 ? all : `${all} automations`}`,
+                            t(total === 1 ? 'Remove' : 'Remove from all'),
+                            t(
+                                '{total, plural, one {Remove {address} from the automation} other {Remove {address} from all # automations}}',
+                                { address, total },
+                            ),
                             () => {
                                 row.state = 'remove';
                             },
@@ -907,22 +958,28 @@
             takeTyped();
         });
         const adder = make('div', 'adder');
-        const add = button('add', 'Add', () => {
+        const add = button('add', t('Add'), () => {
             takeTyped();
             input.focus();
         });
-        add.setAttribute('aria-label', `${label}: add the address to ${all}`);
+        add.setAttribute(
+            'aria-label',
+            t(
+                '{total, plural, one {{label}: add the address to the automation} other {{label}: add the address to all #}}',
+                { label, total },
+            ),
+        );
         adder.append(input, add);
         const noteLabel = make('label', 'note-choice');
         const noteBox = make('input', 'check');
         noteBox.type = 'checkbox';
-        noteLabel.append(noteBox, 'Write a new note for everybody who gets this email');
-        noteLabel.title = 'Without the tick, the notes stay as they are.';
+        noteLabel.append(noteBox, t('Write a new note for everybody who gets this email'));
+        noteLabel.title = t('Without the tick, the notes stay as they are.');
         const note = make('textarea', 'note');
         note.rows = 2;
         note.hidden = true;
-        note.placeholder = 'Leave it empty to remove the note';
-        note.setAttribute('aria-label', `${label}: new note`);
+        note.placeholder = t('Leave it empty to remove the note');
+        note.setAttribute('aria-label', t('{label}: new note', { label }));
         noteBox.addEventListener('change', () => {
             note.hidden = !noteBox.checked;
         });
@@ -935,7 +992,7 @@
             make(
                 'p',
                 'hint',
-                'Separate several addresses with a comma, a semicolon, a space or Enter.',
+                t('Separate several addresses with a comma, a semicolon, a space or Enter.'),
             ),
             noteLabel,
             note,
@@ -955,6 +1012,20 @@
     }
 
     /**
+     * Says that an automation has again what it had.
+     *
+     * @returns {string} the sentence
+     */
+    const restored = () => t('It has the notifications from before again.');
+
+    /**
+     * Says that an automation was not changed because the dialog was closed.
+     *
+     * @returns {string} the sentence
+     */
+    const closed = () => t('Not changed, because the run was stopped: the dialog was closed.');
+
+    /**
      * Writes the notifications of one automation, if they still are what was shown, and reads
      * them back.
      *
@@ -965,10 +1036,13 @@
     async function write({ id, before, after }, isWanted) {
         const held = await readState(id);
         if (held.problem) {
-            return { state: 'skipped', said: `Not changed. ${held.problem}` };
+            return { state: 'skipped', said: `${t('Not changed.')} ${held.problem}` };
         }
         if (!rules.isSame(held.workers, before)) {
-            return { state: 'skipped', said: ELSEWHERE };
+            return {
+                state: 'skipped',
+                said: t('Not changed, because its notifications were changed elsewhere meanwhile.'),
+            };
         }
         return store({ id, before, after }, isWanted);
     }
@@ -986,17 +1060,27 @@
         sync();
         let result;
         if (held.problem) {
-            result = { state: 'skipped', said: `Not changed back. ${held.problem}` };
+            result = { state: 'skipped', said: `${t('Not changed back.')} ${held.problem}` };
         } else if (rules.isSame(held.workers, original)) {
-            return { state: 'changed', said: RESTORED };
+            return { state: 'changed', said: restored() };
         } else if (rules.isSame(held.workers, expected)) {
             result = await store({ id, before: expected, after: original }, isWanted);
         } else {
-            result = { state: 'skipped', said: OTHERS };
+            result = {
+                state: 'skipped',
+                said: t(
+                    'Not changed back, because it has other notifications now than this dialog gave it.',
+                ),
+            };
         }
         return result.state === 'changed'
-            ? { ...result, said: RESTORED }
-            : { ...result, had: `Before your change it had: ${rules.summary(original)}.` };
+            ? { ...result, said: restored() }
+            : {
+                  ...result,
+                  had: t('Before your change it had: {summary}.', {
+                      summary: rules.summary(original),
+                  }),
+              };
     }
 
     /**
@@ -1009,7 +1093,7 @@
     async function store({ id, before, after }, isWanted) {
         // without the dialog nobody sees what happens: nothing more is sent
         if (!isWanted()) {
-            return { state: 'skipped', said: CLOSED };
+            return { state: 'skipped', said: closed() };
         }
         const answer = await ask(NOTIFICATIONS + encodeURIComponent(id), rules.request(id, after));
         writes++;
@@ -1020,19 +1104,23 @@
         if (read.problem) {
             return {
                 state: 'unknown',
-                said: `It is not known which notifications it has now. ${read.problem}${why}`,
+                said: `${t('It is not known which notifications it has now.')} ${read.problem}${why}`,
             };
         }
         const now = read.workers;
         if (rules.isSame(now, after)) {
-            return { state: 'changed', said: 'Changed.', now };
+            return { state: 'changed', said: t('Changed.'), now };
         }
         if (rules.isSame(now, before)) {
-            return { state: 'failed', said: `Not changed: it still has what it had.${why}`, now };
+            return {
+                state: 'failed',
+                said: `${t('Not changed: it still has what it had.')}${why}`,
+                now,
+            };
         }
         return {
             state: 'partly',
-            said: `Only partly changed.${why} Now it has: ${rules.summary(now)}.`,
+            said: `${t('Only partly changed.')}${why} ${t('Now it has: {summary}.', { summary: rules.summary(now) })}`,
             now,
         };
     }
@@ -1044,40 +1132,48 @@
      */
     async function editNotifications(items) {
         const view = openDialog(
-            'Edit notifications',
-            'added this dialog, which changes who gets an email about several automations at once. It shows what will change and asks before anything is changed.',
+            t('Edit notifications'),
+            t(
+                'SFMC UX Tools: added this dialog, which changes who gets an email about several automations at once. It shows what will change and asks before anything is changed.',
+            ),
         );
         const { body, buttons } = view;
         const closeButton = (text) => button('cancel', text, view.close);
-        buttons.append(closeButton('Cancel'));
-        showProgress(view, `Reading ${automations(items.length)} …`);
+        buttons.append(closeButton(t('Cancel')));
+        showProgress(
+            view,
+            t('Reading {count, plural, one {# automation} other {# automations}} …', {
+                count: items.length,
+            }),
+        );
         const unit = await readUnit();
         if (!unit) {
-            body.replaceChildren(
-                make(
-                    'p',
-                    'warning',
-                    'It could not be read which business unit you are in, so nothing can be changed here.',
-                ),
-            );
-            buttons.replaceChildren(closeButton('Close'));
+            body.replaceChildren(make('p', 'warning', noUnit()));
+            buttons.replaceChildren(closeButton(t('Close')));
             return;
         }
         const inspected = await inspect(items, view.isOpen);
         if (!view.isOpen()) {
             return;
         }
-        const where = make('p', 'unit', `Business unit: ${unit.name}`);
+        const where = make('p', 'unit', t('Business unit: {name}', { name: unit.name }));
         const open = inspected.filter(({ reason }) => !reason);
         const refused = inspected
             .filter(({ reason }) => reason)
             .map(({ name, reason }) => ({ name, said: [reason] }));
         const refusedPart = refused.length
-            ? [make('h3', undefined, `Cannot be changed here (${refused.length})`), listed(refused)]
+            ? [
+                  make(
+                      'h3',
+                      undefined,
+                      t('Cannot be changed here ({count})', { count: refused.length }),
+                  ),
+                  listed(refused),
+              ]
             : [];
         if (!open.length) {
             body.replaceChildren(where, ...refusedPart);
-            buttons.replaceChildren(closeButton('Close'));
+            buttons.replaceChildren(closeButton(t('Close')));
             return;
         }
         const used = rules.used(open.map(({ before }) => before));
@@ -1102,14 +1198,20 @@
             mistake.textContent = '';
             body.replaceChildren(
                 where,
-                make('p', undefined, `For ${automations(open.length)}:`),
+                make(
+                    'p',
+                    undefined,
+                    t('For {count, plural, one {# automation} other {# automations}}:', {
+                        count: open.length,
+                    }),
+                ),
                 ...fields.map(({ element }) => element),
                 mistake,
                 ...refusedPart,
             );
             buttons.replaceChildren(
-                button('go', 'Show what will change', showPreview),
-                closeButton('Cancel'),
+                button('go', t('Show what will change'), showPreview),
+                closeButton(t('Cancel')),
             );
         }
 
@@ -1134,26 +1236,43 @@
                 }
                 const said = rules.TYPES.map(({ type, label }) => {
                     const [old, next] = [before, after].map((list) => rules.written(list, type));
-                    return old === next ? `${label}: stays ${old}` : `${label}: ${old} → ${next}`;
+                    return old === next
+                        ? t('{label}: stays {who}', { label, who: old })
+                        : `${label}: ${old} → ${next}`;
                 });
                 changing.push({ id, name, before, after, said });
             }
             body.replaceChildren(where);
-            buttons.replaceChildren(button('cancel', 'Back', showForm), closeButton('Cancel'));
+            buttons.replaceChildren(
+                button('cancel', t('Back'), showForm),
+                closeButton(t('Cancel')),
+            );
             if (changing.length) {
                 body.append(
-                    make('h3', undefined, `Will be changed (${changing.length})`),
+                    make(
+                        'h3',
+                        undefined,
+                        t('Will be changed ({count})', { count: changing.length }),
+                    ),
                     listed(changing),
                 );
                 buttons.prepend(
-                    button('go', `Change ${automations(changing.length)}`, () =>
-                        carryOut(changing),
+                    button(
+                        'go',
+                        t('Change {count, plural, one {# automation} other {# automations}}', {
+                            count: changing.length,
+                        }),
+                        () => carryOut(changing),
                     ),
                 );
             }
             if (staying.length) {
                 body.append(
-                    make('h3', undefined, `Already as wanted (${staying.length})`),
+                    make(
+                        'h3',
+                        undefined,
+                        t('Already as wanted ({count})', { count: staying.length }),
+                    ),
                     listed(staying),
                 );
             }
@@ -1193,15 +1312,18 @@
          * Offers to close the dialog, and to undo what is not undone yet.
          */
         function offerUndo() {
-            buttons.replaceChildren(closeButton('Close'));
+            buttons.replaceChildren(closeButton(t('Close')));
             if (!unrestored.size) {
                 return;
             }
-            const undo = button('cancel', wasUndone ? 'Try undo again' : 'Undo', () => {
+            const undo = button('cancel', t(wasUndone ? 'Try undo again' : 'Undo'), () => {
                 wasUndone = true;
                 carryOut(unrestored.values().toArray());
             });
-            undo.title = `Gives ${automations(unrestored.size)} the notifications from before back. One that was changed elsewhere meanwhile is left as it is. Possible until this dialog is closed.`;
+            undo.title = t(
+                'Gives {count, plural, one {# automation} other {# automations}} the notifications from before back. One that was changed elsewhere meanwhile is left as it is. Possible until this dialog is closed.',
+                { count: unrestored.size },
+            );
             buttons.prepend(undo);
         }
 
@@ -1217,12 +1339,12 @@
             view.isBusy = true;
             // why the automations that are left are not changed any more
             let halt;
-            const stop = button('cancel', 'Stop after this automation', () => {
-                halt ??= STOPPED;
+            const stop = button('cancel', t('Stop after this automation'), () => {
+                halt ??= t('Not changed, because the run was stopped.');
                 stop.disabled = true;
             });
             buttons.replaceChildren(stop);
-            const tell = showProgress(view, 'Checking the business unit …');
+            const tell = showProgress(view, t('Checking the business unit …'));
             const current = await readUnit();
             if (current?.mid !== unit.mid) {
                 body.replaceChildren(
@@ -1230,8 +1352,13 @@
                         'p',
                         'warning',
                         current
-                            ? `Nothing was changed: you are in another business unit now, ${current.name}. The selected automations are from ${unit.name}.`
-                            : 'Nothing was changed: it could not be read again which business unit you are in.',
+                            ? t(
+                                  'Nothing was changed: you are in another business unit now, {now}. The selected automations are from {unit}.',
+                                  { now: current.name, unit: unit.name },
+                              )
+                            : t(
+                                  'Nothing was changed: it could not be read again which business unit you are in.',
+                              ),
                     ),
                 );
                 offerUndo();
@@ -1240,9 +1367,15 @@
             }
             const results = [];
             for (const [index, item] of items.entries()) {
-                tell(`Changing ${index + 1} of ${items.length}: ${item.name} …`);
+                tell(
+                    t('Changing {index} of {count}: {name} …', {
+                        index: index + 1,
+                        count: items.length,
+                        name: item.name,
+                    }),
+                );
                 if (!view.isOpen()) {
-                    halt ??= CLOSED;
+                    halt ??= closed();
                 }
                 let result = { state: 'skipped', said: halt };
                 if (!halt) {
@@ -1250,23 +1383,28 @@
                     (wasUndone ? settle : remember)(item, result);
                 }
                 if (HALTING.has(result.state)) {
-                    halt ??= HALTED;
+                    halt ??= t(
+                        'Not changed, because the run was stopped: an automation before it did not get what it was to have.',
+                    );
                 }
                 results.push({ name: item.name, ...result });
             }
-            const summary = Object.entries({
-                changed: wasUndone ? 'changed back' : 'changed',
-                partly: 'only partly changed',
-                failed: 'failed',
-                skipped: 'skipped',
-                unknown: 'unknown',
-            })
+            const summary = [
+                [
+                    'changed',
+                    (count) => t(wasUndone ? '{count} changed back' : '{count} changed', { count }),
+                ],
+                ['partly', (count) => t('{count} only partly changed', { count })],
+                ['failed', (count) => t('{count} failed', { count })],
+                ['skipped', (count) => t('{count} skipped', { count })],
+                ['unknown', (count) => t('{count} unknown', { count })],
+            ]
                 .map(([state, text]) => ({
                     count: results.filter((result) => result.state === state).length,
                     text,
                 }))
                 .filter(({ count }) => count)
-                .map(({ count, text }) => `${count} ${text}`)
+                .map(({ count, text }) => text(count))
                 .join(', ');
             const outcome = make('p', 'result', `${summary}.`);
             outcome.setAttribute('role', 'status');
@@ -1338,7 +1476,7 @@
             id,
             // the page cuts long names short
             name: byId.get(id)?.name ?? name,
-            reason: entries ? rules.refusal(byId.get(id), isSystem) : NO_LIST,
+            reason: entries ? rules.refusal(byId.get(id), isSystem) : noList(),
         }));
         await each([...inspected], async (item) => {
             if (item.reason || !isWanted()) {
@@ -1354,19 +1492,24 @@
      * Reads an automation again right before it is changed.
      *
      * @param {{id: string, detail: object}} item the automation, with what the preview was made of
-     * @param {{mode: string, done: string}} act what is to be done, see ACTIONS
+     * @param {{mode: string}} act what is to be done: its mode and its words, see wordsOf()
      * @returns {Promise.<{now?: object, said?: string}>} the automation as it is now; or, without it, why it is left alone
      */
     async function recheck({ id, detail }, act) {
         const now = await readDetail(id);
         if (!rules.isDetail(now)) {
-            return { said: `Not ${act.done}. ${whyNot(now, act.mode)}` };
+            return { said: `${notDone(act.mode)} ${whyNot(now, act.mode)}` };
         }
         if (!rules.isAsShown(detail, now, act.mode)) {
-            return { said: `Not ${act.done}, because it was changed elsewhere meanwhile.` };
+            return {
+                said: t(
+                    '{mode, select, pause {Not paused} activate {Not activated} other {Not deleted}}, because it was changed elsewhere meanwhile.',
+                    { mode: act.mode },
+                ),
+            };
         }
         const reason = whyNot(now, act.mode);
-        return reason ? { said: `Not ${act.done}. ${reason}` } : { now };
+        return reason ? { said: `${notDone(act.mode)} ${reason}` } : { now };
     }
 
     /**
@@ -1374,7 +1517,7 @@
      * reads it back.
      *
      * @param {{id: string, detail: object}} item the automation, see recheck()
-     * @param {{mode: string, action: string, done: string, ok: string}} act what is to be done, see ACTIONS
+     * @param {{mode: string, action: string, ok: string}} act what is to be done: its mode, what Marketing Cloud's API calls it and its words, see wordsOf()
      * @returns {Promise.<{state: string, said: string}>} what came of it: done, failed (the schedule is not what it was to be), skipped (nothing was sent) or unknown
      */
     async function switchSchedule(item, act) {
@@ -1388,27 +1531,37 @@
         if (!rules.isDetail(read)) {
             return {
                 state: 'unknown',
-                said: `It is not known whether it was ${act.done}. ${whyNot(read, act.mode)}${why}`,
+                said: `${t('{mode, select, pause {It is not known whether it was paused.} other {It is not known whether it was activated.}}', { mode: act.mode })} ${whyNot(read, act.mode)}${why}`,
             };
         }
         if (rules.isDone(read, act.mode)) {
             return { state: 'done', said: act.ok };
         }
         const state = rules.scheduleState(read);
-        return {
-            state: 'failed',
-            said:
-                state === rules.scheduleState(now)
-                    ? `Not ${act.done}: its schedule is still as it was.${why}`
-                    : `Not ${act.done}: its schedule is ${state ? `“${state}”` : 'gone'} now.${why}`,
-        };
+        const { mode } = act;
+        let failure = t(
+            '{mode, select, pause {Not paused} other {Not activated}}: its schedule is gone now.',
+            { mode },
+        );
+        if (state === rules.scheduleState(now)) {
+            failure = t(
+                '{mode, select, pause {Not paused} other {Not activated}}: its schedule is still as it was.',
+                { mode },
+            );
+        } else if (state) {
+            failure = t(
+                '{mode, select, pause {Not paused} other {Not activated}}: its schedule is “{state}” now.',
+                { mode, state },
+            );
+        }
+        return { state: 'failed', said: failure + why };
     }
 
     /**
      * Asks Marketing Cloud to delete one automation, if it still is what was shown.
      *
      * @param {{id: string, detail: object}} item the automation, see recheck()
-     * @param {{mode: string, done: string}} act what is to be done, see ACTIONS
+     * @param {{mode: string}} act what is to be done: its mode and its words, see wordsOf()
      * @returns {Promise.<{state: string, said?: string, why?: string}>} skipped when nothing was sent; else sent, with what Marketing Cloud said: its answer proves nothing, see settleDeleted()
      */
     async function deleteOne(item, act) {
@@ -1441,11 +1594,19 @@
                 return result;
             }
             if (!left) {
-                return { ...result, state: 'unknown', said: MAYBE_DELETED };
+                return {
+                    ...result,
+                    state: 'unknown',
+                    said: t('It is not known whether it was deleted. Reload the list.'),
+                };
             }
             return left.has(result.id)
-                ? { ...result, state: 'failed', said: STILL_THERE + result.why }
-                : { ...result, state: 'done', said: DELETED };
+                ? {
+                      ...result,
+                      state: 'failed',
+                      said: t('Not deleted: it is still there.') + result.why,
+                  }
+                : { ...result, state: 'done', said: t('Deleted.') };
         });
     }
 
@@ -1457,19 +1618,23 @@
      * @param {object} view the dialog, see openDialog()
      * @param {{mid: string, name: string}} unit the business unit the preview was made in
      * @param {{id: string, name: string, detail: object}[]} items the automations, see recheck()
-     * @param {object} act what is to be done: its mode and its words, see ACTIONS
+     * @param {object} act what is to be done: its mode and its words, see wordsOf()
      */
     async function runAction(view, unit, items, act) {
         const { body, buttons } = view;
         view.isBusy = true;
         // why the automations that are left are not changed any more
         let halt;
-        const stop = button('cancel', 'Stop after this automation', () => {
-            halt ??= `Not ${act.done}, because the run was stopped.`;
+        const { mode } = act;
+        const stop = button('cancel', t('Stop after this automation'), () => {
+            halt ??= t(
+                '{mode, select, pause {Not paused} activate {Not activated} other {Not deleted}}, because the run was stopped.',
+                { mode },
+            );
             stop.disabled = true;
         });
         buttons.replaceChildren(stop);
-        const tell = showProgress(view, 'Checking the business unit …');
+        const tell = showProgress(view, t('Checking the business unit …'));
         /**
          * Shows what came of the run and lets the dialog be closed.
          *
@@ -1477,7 +1642,7 @@
          */
         const finish = (...shown) => {
             body.replaceChildren(...shown);
-            buttons.replaceChildren(button('cancel', 'Close', view.close));
+            buttons.replaceChildren(button('cancel', t('Close'), view.close));
             // what was ticked may be gone, or not be what it was
             selected.clear();
             sync();
@@ -1490,8 +1655,14 @@
                     'p',
                     'warning',
                     current
-                        ? `Nothing was ${act.done}: you are in another business unit now, ${current.name}. The selected automations are from ${unit.name}.`
-                        : `Nothing was ${act.done}: it could not be read again which business unit you are in.`,
+                        ? t(
+                              '{mode, select, pause {Nothing was paused} activate {Nothing was activated} other {Nothing was deleted}}: you are in another business unit now, {now}. The selected automations are from {unit}.',
+                              { mode, now: current.name, unit: unit.name },
+                          )
+                        : t(
+                              '{mode, select, pause {Nothing was paused} activate {Nothing was activated} other {Nothing was deleted}}: it could not be read again which business unit you are in.',
+                              { mode },
+                          ),
                 ),
             );
             return;
@@ -1499,16 +1670,19 @@
         /**
          * Reads again which business unit the session is in.
          *
-         * @returns {Promise.<string|undefined>} why nothing more can be done; nothing when it is still the one of the run
+         * @returns {Promise.<string|undefined>} why the automations that are left are not changed any more; nothing when it is still the one of the run
          */
         const whyLost = async () => {
             const now = await readUnit();
             if (now?.mid === unit.mid) {
                 return;
             }
-            return now
-                ? 'you are in another business unit now.'
-                : 'it could not be read again which business unit you are in.';
+            return t(
+                now
+                    ? '{mode, select, pause {Not paused} activate {Not activated} other {Not deleted}}, because the run was stopped: you are in another business unit now.'
+                    : '{mode, select, pause {Not paused} activate {Not activated} other {Not deleted}}, because the run was stopped: it could not be read again which business unit you are in.',
+                { mode },
+            );
         };
         let results = [];
         // the business unit was read just now for the first automation, and is read again
@@ -1517,45 +1691,60 @@
         for (const [index, item] of items.entries()) {
             // without the dialog nobody sees what happens: nothing more is sent
             if (!view.isOpen()) {
-                halt ??= `Not ${act.done}, because the run was stopped: the dialog was closed.`;
+                halt ??= t(
+                    '{mode, select, pause {Not paused} activate {Not activated} other {Not deleted}}, because the run was stopped: the dialog was closed.',
+                    { mode },
+                );
             }
             const lost = halt || isUnitRead ? undefined : await whyLost();
             isUnitRead = false;
-            if (lost) {
-                halt ??= `Not ${act.done}, because the run was stopped: ${lost}`;
-            }
+            halt ??= lost;
             let result = { state: 'skipped', said: halt };
             if (!halt) {
-                tell(`${act.doing} ${index + 1} of ${items.length}: ${item.name} …`);
-                result = await (act.mode === 'delete' ? deleteOne : switchSchedule)(item, act);
+                tell(
+                    t(
+                        '{mode, select, pause {Pausing} activate {Activating} other {Deleting}} {index} of {count}: {name} …',
+                        { mode, index: index + 1, count: items.length, name: item.name },
+                    ),
+                );
+                result = await (mode === 'delete' ? deleteOne : switchSchedule)(item, act);
             }
             results.push({ id: item.id, name: item.name, ...result });
         }
-        if (act.mode === 'delete') {
-            tell('Reading the list of automations …');
+        if (mode === 'delete') {
+            tell(t('Reading the list of automations …'));
             results = await settleDeleted(results, whyLost);
         }
-        const summary = Object.entries({
-            done: act.done,
-            failed: 'failed',
-            skipped: 'skipped',
-            unknown: 'unknown',
-        })
+        const summary = [
+            [
+                'done',
+                (count) =>
+                    t(
+                        '{mode, select, pause {{count} paused} activate {{count} activated} other {{count} deleted}}',
+                        { mode, count },
+                    ),
+            ],
+            ['failed', (count) => t('{count} failed', { count })],
+            ['skipped', (count) => t('{count} skipped', { count })],
+            ['unknown', (count) => t('{count} unknown', { count })],
+        ]
             .map(([state, text]) => ({
                 count: results.filter((result) => result.state === state).length,
                 text,
             }))
             .filter(({ count }) => count)
-            .map(({ count, text }) => `${count} ${text}`)
+            .map(({ count, text }) => text(count))
             .join(', ');
         const outcome = make('p', 'result', `${summary}.`);
         outcome.setAttribute('role', 'status');
         finish(
-            make('p', 'unit', `Business unit: ${unit.name}`),
+            make('p', 'unit', t('Business unit: {name}', { name: unit.name })),
             outcome,
             listed(results.map(({ name, said }) => ({ name, said: [said] }))),
             // the list of the page does not learn of it by itself
-            ...(results.some(({ state }) => state === 'done') ? [make('p', 'hint', RELOAD)] : []),
+            ...(results.some(({ state }) => state === 'done')
+                ? [make('p', 'hint', t('Reload the list to see the automations as they are now.'))]
+                : []),
         );
     }
 
@@ -1568,16 +1757,21 @@
      * @param {string} mode pause, activate or delete
      */
     async function openAction(items, mode) {
-        const act = { mode, ...ACTIONS[mode] };
+        const act = { mode, action: API_ACTIONS[mode], ...wordsOf(mode) };
         const view = openDialog(act.title, act.says);
         const { body, buttons } = view;
         const closeButton = (text) => button('cancel', text, view.close);
-        buttons.append(closeButton('Cancel'));
-        showProgress(view, `Reading ${automations(items.length)} …`);
+        buttons.append(closeButton(t('Cancel')));
+        showProgress(
+            view,
+            t('Reading {count, plural, one {# automation} other {# automations}} …', {
+                count: items.length,
+            }),
+        );
         const unit = await readUnit();
         if (!unit) {
-            body.replaceChildren(make('p', 'warning', NO_UNIT));
-            buttons.replaceChildren(closeButton('Close'));
+            body.replaceChildren(make('p', 'warning', noUnit()));
+            buttons.replaceChildren(closeButton(t('Close')));
             return;
         }
         const inspected = await inspectDetails(items, view.isOpen);
@@ -1597,31 +1791,57 @@
                 open.push(item);
             }
         }
-        body.replaceChildren(make('p', 'unit', `Business unit: ${unit.name}`));
-        buttons.replaceChildren(closeButton(open.length ? 'Cancel' : 'Close'));
+        body.replaceChildren(make('p', 'unit', t('Business unit: {name}', { name: unit.name })));
+        buttons.replaceChildren(closeButton(t(open.length ? 'Cancel' : 'Close')));
         if (open.length) {
             body.append(
-                make('h3', undefined, `${act.will} (${open.length})`),
+                make(
+                    'h3',
+                    undefined,
+                    t(
+                        '{mode, select, pause {Will be paused} activate {Will be activated} other {Will be deleted}} ({count})',
+                        { mode, count: open.length },
+                    ),
+                ),
                 listed(open),
-                ...(mode === 'delete' ? [make('p', 'warning', NOT_UNDONE)] : []),
+                ...(mode === 'delete'
+                    ? [make('p', 'warning', t('This cannot be undone here.'))]
+                    : []),
             );
             buttons.prepend(
                 button(
                     mode === 'delete' ? 'danger' : 'go',
-                    `${act.button} ${automations(open.length)}`,
+                    t(
+                        '{mode, select, pause {Pause} activate {Activate} other {Delete}} {count, plural, one {# automation} other {# automations}}',
+                        { mode, count: open.length },
+                    ),
                     () => runAction(view, unit, open, act),
                 ),
             );
         }
         if (already.length) {
             body.append(
-                make('h3', undefined, `${act.already} (${already.length})`),
+                make(
+                    'h3',
+                    undefined,
+                    t('{mode, select, pause {Already paused} other {Already active}} ({count})', {
+                        mode,
+                        count: already.length,
+                    }),
+                ),
                 listed(already),
             );
         }
         if (refused.length) {
             body.append(
-                make('h3', undefined, `${act.cannot} (${refused.length})`),
+                make(
+                    'h3',
+                    undefined,
+                    t(
+                        '{mode, select, pause {Cannot be paused here} activate {Cannot be activated here} other {Cannot be deleted here}} ({count})',
+                        { mode, count: refused.length },
+                    ),
+                ),
                 listed(refused),
             );
         }
@@ -1652,15 +1872,23 @@
         }
         sync();
     });
-    // an automation that was opened may come back with other notifications: all are read again
-    addEventListener('hashchange', () => {
-        states.clear();
+
+    /**
+     * Starts to add to the page, once the language of the user is known: nothing is drawn before.
+     */
+    async function start() {
+        await ready;
+        // an automation that was opened may come back with other notifications: all are read again
+        addEventListener('hashchange', () => {
+            states.clear();
+            sync();
+        });
+        // the list is filled, sorted, searched and paged without a new page
+        new MutationObserver(sync).observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+        });
         sync();
-    });
-    // the list is filled, sorted, searched and paged without a new page
-    new MutationObserver(sync).observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-    });
-    sync();
+    }
+    start();
 })();

@@ -16,41 +16,54 @@
 (() => {
     'use strict';
 
-    const MADE_BY = 'SFMC UX Tools';
-    // the units of a rule, as it names them, in one and in several
-    const UNITS = new Map([
-        ['MINUTELY', ['minute', 'minutes']],
-        ['HOURLY', ['hour', 'hours']],
-        ['DAILY', ['day', 'days']],
-        ['WEEKLY', ['week', 'weeks']],
-        ['MONTHLY', ['month', 'months']],
-    ]);
-    // what a rule that repeats once per unit is called
-    const EVERY_ONE = new Map([
-        ['MINUTELY', 'Every minute'],
-        ['HOURLY', 'Every hour'],
-        ['DAILY', 'Daily'],
-        ['WEEKLY', 'Weekly'],
-        ['MONTHLY', 'Monthly'],
-    ]);
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t } = globalThis.sfmcUxToolsText ?? { t: (english) => english };
+    // the units of a rule, as it names them
+    const UNITS = new Set(['MINUTELY', 'HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY']);
     // rules that run at one time of day
     const AT_A_TIME = new Set(['DAILY', 'WEEKLY', 'MONTHLY']);
-    const DAYS = new Map([
-        ['MO', 'Mon'],
-        ['TU', 'Tue'],
-        ['WE', 'Wed'],
-        ['TH', 'Thu'],
-        ['FR', 'Fri'],
-        ['SA', 'Sat'],
-        ['SU', 'Sun'],
-    ]);
+    // the days of the week, as a rule names them, from Monday
+    const DAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
+    /**
+     * The days of the week in a few letters, from Monday.
+     *
+     * @returns {string[]} their names
+     */
+    const dayNames = () => [t('Mon'), t('Tue'), t('Wed'), t('Thu'), t('Fri'), t('Sat'), t('Sun')];
+
+    /**
+     * Says how often a rule repeats, without its days.
+     *
+     * @param {string} freq the unit of the rule, as it names it
+     * @param {number} interval after how many units it repeats
+     * @returns {string} for example "Weekly" or "Every 2 weeks"
+     */
+    function everyOf(freq, interval) {
+        // what a rule that repeats once per unit is called
+        const one = {
+            MINUTELY: t('Every minute'),
+            HOURLY: t('Every hour'),
+            DAILY: t('Daily'),
+            WEEKLY: t('Weekly'),
+            MONTHLY: t('Monthly'),
+        };
+        const several = {
+            MINUTELY: t('Every {interval} minutes', { interval }),
+            HOURLY: t('Every {interval} hours', { interval }),
+            DAILY: t('Every {interval} days', { interval }),
+            WEEKLY: t('Every {interval} weeks', { interval }),
+            MONTHLY: t('Every {interval} months', { interval }),
+        };
+        return (interval === 1 ? one : several)[freq];
+    }
     const LAST_DAY_OF_MONTH = 31;
     const WHOLE = /^[1-9]\d*$/;
     const UNTIL = /^\d{8}(?:T\d{6}Z?)?$/;
     const ACTIVE = 'active';
     const PAUSED = 'paused';
     const SEPARATOR = ' · ';
-    const ELSEWHERE = " (in the schedule's time zone)";
     const MINUTE = 60_000;
     const HOUR = 3_600_000;
     const DAY = 86_400_000;
@@ -82,7 +95,7 @@
         INTERVAL: (text) => (WHOLE.test(text) ? Number(text) : undefined),
         COUNT: (text) => (WHOLE.test(text) ? Number(text) : undefined),
         UNTIL: (text) => (UNTIL.test(text) ? text : undefined),
-        BYDAY: (text) => list(text, (day) => (DAYS.has(day) ? day : undefined)),
+        BYDAY: (text) => list(text, (day) => (DAYS.includes(day) ? day : undefined)),
         BYMONTHDAY: (text) =>
             list(text, (day) =>
                 WHOLE.test(day) && Number(day) <= LAST_DAY_OF_MONTH ? Number(day) : undefined,
@@ -145,24 +158,27 @@
      */
     function cadence(rule, shift = 0) {
         if (isOnce(rule)) {
-            return 'Once';
+            return t('Once');
         }
         const { freq, interval, byDay, byMonthDay } = rule;
-        const every =
-            interval === 1 ? EVERY_ONE.get(freq) : `Every ${interval} ${UNITS.get(freq)[1]}`;
+        const every = everyOf(freq, interval);
         if (byDay) {
             // the days of the week as the reader's calendar has them
-            const names = DAYS.values().toArray();
-            const order = DAYS.keys().toArray();
+            const names = dayNames();
             const shown = byDay.map(
-                (day) => names[(order.indexOf(day) + shift + names.length) % names.length],
+                (day) => names[(DAYS.indexOf(day) + shift + names.length) % names.length],
             );
-            return `${every} on ${shown.join(', ')}`;
+            return t('{every} on {days}', { every, days: shown.join(', ') });
         }
         if (byMonthDay) {
             // a day of the month cannot be moved across the end of a month: it is named as it is
-            const days = `${byMonthDay.length === 1 ? 'day' : 'days'} ${byMonthDay.join(', ')}`;
-            return `${every} on ${days}${shift ? ELSEWHERE : ''}`;
+            const days = { every, count: byMonthDay.length, days: byMonthDay.join(', ') };
+            return t(
+                shift
+                    ? "{every} on {count, plural, one {day} other {days}} {days} (in the schedule's time zone)"
+                    : '{every} on {count, plural, one {day} other {days}} {days}',
+                days,
+            );
         }
         return every;
     }
@@ -216,31 +232,38 @@
         const rule = parse(schedule.iCalRecur);
         const words = [];
         if (status === PAUSED) {
-            words.push('Paused');
+            words.push(t('Paused'));
         }
         if (rule) {
             const at = AT_A_TIME.has(rule.freq) && !isOnce(rule) && timeOfDay(schedule, context);
-            words.push(at ? `${cadence(rule, at.shift)} at ${at.time}` : cadence(rule));
+            words.push(
+                at
+                    ? t('{cadence} at {time}', { cadence: cadence(rule, at.shift), time: at.time })
+                    : cadence(rule),
+            );
         } else if (schedule.description) {
             // not understood: Marketing Cloud's own sentence, never a guess
             words.push(schedule.description);
         } else {
-            words.push('Scheduled');
+            words.push(t('Scheduled'));
         }
         const next = Date.parse(automation.scheduledTime);
         const own = zones.zoneOf(schedule.timeZone);
         const start = zones.read(schedule.startDate);
         if (status === ACTIVE && next > now) {
-            words.push(`next ${zones.dateTime(next, zone, locale)}`);
+            words.push(t('next {when}', { when: zones.dateTime(next, zone, locale) }));
         } else if (own && start && rule && isOnce(rule)) {
             words.push(zones.dateTime(zones.instant(start, own), zone, locale));
         }
         const hover = [
             schedule.description,
-            `Rule: ${schedule.iCalRecur}`,
-            schedule.timeZone && `Time zone of the schedule: ${schedule.timeZone}`,
-            `Times shown in: ${zoneLabel}`,
-            `${MADE_BY}: added this line. The next run is the one Marketing Cloud itself plans.`,
+            t('Rule: {rule}', { rule: schedule.iCalRecur }),
+            schedule.timeZone &&
+                t('Time zone of the schedule: {zone}', { zone: schedule.timeZone }),
+            t('Times shown in: {zone}', { zone: zoneLabel }),
+            t(
+                'SFMC UX Tools: added this line. The next run is the one Marketing Cloud itself plans.',
+            ),
         ];
         return { text: words.join(SEPARATOR), hover: hover.filter(Boolean).join('\n') };
     }
@@ -289,9 +312,8 @@
         if (freq === 'WEEKLY') {
             // weeks start on Monday; 1970-01-01 was a Thursday
             const weekday = (((startDay + 3) % DAYS_OF_WEEK) + DAYS_OF_WEEK) % DAYS_OF_WEEK;
-            const order = DAYS.keys().toArray();
             const days = byDay
-                ? byDay.map((day) => order.indexOf(day)).toSorted((a, b) => a - b)
+                ? byDay.map((day) => DAYS.indexOf(day)).toSorted((a, b) => a - b)
                 : [weekday];
             const monday = startDay - weekday;
             const before = days.filter((day) => day < weekday).length;

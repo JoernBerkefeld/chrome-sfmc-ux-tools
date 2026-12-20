@@ -34,11 +34,14 @@
     const FIRST = `${MARK}-first`;
     const ICON = `${MARK}-icon`;
     const HIDDEN = `${MARK}-hidden`;
-    const PLACEHOLDER = 'Starts with… (% = any text)';
-    const INFO =
-        'SFMC UX Tools: search on every field. It finds values that start with your text. ' +
-        '% stands for any text, _ for one character. ' +
-        'Dates: 2026, 2026-01 or 2026-01-15. Booleans: true or false.';
+    // the texts in the language of the user, from text-page.js, the first script of the manifest
+    // entry. Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
+    // false until the language of the user is known: nothing is drawn before
+    let canDraw = false;
     const FOUND = 200;
     // the browser's own way to read an answer
     const nativeText = Object.getOwnPropertyDescriptor(
@@ -171,6 +174,9 @@
      * draws: every field in the menu, the search switched on, the hint and the icon in place.
      */
     function tend() {
+        if (!canDraw) {
+            return;
+        }
         const id = openId();
         const bar = document.querySelector(BAR);
         const search = bar?.querySelector(SEARCH);
@@ -202,8 +208,9 @@
         }
         enable(bar);
         const input = bar.querySelector(INPUT);
-        if (input && input.placeholder !== PLACEHOLDER) {
-            input.placeholder = PLACEHOLDER;
+        const placeholder = t('Starts with… (% = any text)');
+        if (input && input.placeholder !== placeholder) {
+            input.placeholder = placeholder;
         }
         if (bar.querySelector(`.${ICON}`)) {
             return;
@@ -211,8 +218,11 @@
         const icon = document.createElement('span');
         icon.className = ICON;
         icon.setAttribute('role', 'img');
-        icon.setAttribute('aria-label', INFO);
-        icon.title = INFO;
+        const info = t(
+            'SFMC UX Tools: search on every field. It finds values that start with your text. % stands for any text, _ for one character. Dates: 2026, 2026-01 or 2026-01-15. Booleans: true or false.',
+        );
+        icon.setAttribute('aria-label', info);
+        icon.title = info;
         search.after(icon);
     }
 
@@ -441,6 +451,16 @@
         }
         tend();
     });
+    /**
+     * Starts drawing once the language of the user is known.
+     */
+    async function start() {
+        await ready;
+        canDraw = true;
+        tend();
+    }
+
+    start();
     document.addEventListener('click', onClick, { capture: true });
     document.addEventListener('keydown', onKeyDown, { capture: true });
 })();

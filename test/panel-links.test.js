@@ -166,6 +166,8 @@ function page(address, { current = MID, loaded, storage = {}, remembered, isDown
             },
         },
     });
+    // the texts, the first script of the shell's manifest entry: the dialog names what it is about
+    window.eval(read('../dist/extension/text.js'));
     window.eval(shellScript);
     const went = [];
     const links = window.sfmcUxToolsDeepLink;

@@ -65,8 +65,12 @@
     const BOX = `${MARK}-box`;
     const SECTION = `${MARK}-section`;
     const ICON = `${MARK}-icon`;
-    const EDIT_TITLE =
-        "SFMC UX Tools: added this button; it opens Email Studio's Manage Policies, where the retention is changed.";
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
 
     // what was read, by the id of the data extension in small letters: a promise of the answer
     const read = new Map();
@@ -176,15 +180,17 @@
         const { rows, title } = rule.retentionRows(retention);
         const section = document.createElement('div');
         section.className = `${EMAIL_BOX} ${SECTION}`;
-        const heading = emailRow(['Data Retention', icon(title)]);
+        const heading = emailRow([t('Data Retention'), icon(title)]);
         heading.classList.add(`${SECTION}-title`);
         section.append(heading, ...rows.map(([label, value]) => emailRow(label, value)));
         if (policies()) {
             const edit = document.createElement('button');
             edit.type = 'button';
             edit.className = `${EMAIL_EDIT} ${SECTION}-edit`;
-            edit.title = EDIT_TITLE;
-            edit.textContent = 'Edit';
+            edit.title = t(
+                "SFMC UX Tools: added this button; it opens Email Studio's Manage Policies, where the retention is changed.",
+            );
+            edit.textContent = t('Edit');
             edit.addEventListener('click', () => policies()?.click());
             section.append(edit);
         }
@@ -201,8 +207,9 @@
         box.className = BOX;
         box.setAttribute('role', 'note');
         const head = document.createElement('strong');
-        head.title =
-            'SFMC UX Tools: what Marketing Cloud does not tell on a synchronized data extension';
+        head.title = t(
+            'SFMC UX Tools: what Marketing Cloud does not tell on a synchronized data extension',
+        );
         head.append(icon(), rule.SYNCHRONIZED_TITLE);
         const list = document.createElement('ul');
         list.append(
@@ -286,6 +293,8 @@
             return;
         }
         const answer = await infoOf(id);
+        // what is shown is written in the language of the user
+        await ready;
         if (current !== id) {
             return;
         }

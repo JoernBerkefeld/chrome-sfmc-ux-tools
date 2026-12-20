@@ -36,12 +36,14 @@
     const SENDABLE = `${MARK}-sendable`;
     const HIDDEN = `${MARK}-hidden`;
     const ICON = `${MARK}-icon`;
-    const PLACEHOLDER = 'Starts with… (% = any text)';
-    const INFO =
-        'SFMC UX Tools: pick any field in the menu to search on it. It finds values that start ' +
-        'with your text. % stands for any text, _ for one character. ' +
-        'Dates: 2026, 2026-01 or 2026-01-15. Booleans: true or false. ' +
-        'The newest rows come first.';
+    // the texts in the language of the user, from text-page.js, the first script of the manifest
+    // entry. Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
+    // false until the language of the user is known: nothing is drawn before
+    let canDraw = false;
     const FOUND = 200;
     // the browser's own way to read an answer
     const nativeText = Object.getOwnPropertyDescriptor(
@@ -461,6 +463,9 @@
      * hint and the icon in place; for a list the picker's own bar.
      */
     function tend() {
+        if (!canDraw) {
+            return;
+        }
         const grid = document.querySelector(GRID);
         const type = grid?.querySelector(TYPE);
         if (!type) {
@@ -486,9 +491,10 @@
             label.textContent = chosen.get(current);
         }
         const input = grid.querySelector(INPUT);
-        if (input && input.placeholder !== PLACEHOLDER) {
+        const placeholder = t('Starts with… (% = any text)');
+        if (input && input.placeholder !== placeholder) {
             input.dataset.sfmcUxToolsPlaceholder = input.placeholder;
-            input.placeholder = PLACEHOLDER;
+            input.placeholder = placeholder;
         }
         const group = grid.querySelector(GROUP);
         if (!group || grid.querySelector(`.${ICON}`)) {
@@ -497,8 +503,11 @@
         const icon = document.createElement('span');
         icon.className = ICON;
         icon.setAttribute('role', 'img');
-        icon.setAttribute('aria-label', INFO);
-        icon.title = INFO;
+        const info = t(
+            'SFMC UX Tools: pick any field in the menu to search on it. It finds values that start with your text. % stands for any text, _ for one character. Dates: 2026, 2026-01 or 2026-01-15. Booleans: true or false. The newest rows come first.',
+        );
+        icon.setAttribute('aria-label', info);
+        icon.title = info;
         group.after(icon);
     }
 
@@ -627,6 +636,16 @@
         attributes: true,
         attributeFilter: ['class', 'placeholder'],
     });
+    /**
+     * Starts drawing once the language of the user is known.
+     */
+    async function start() {
+        await ready;
+        canDraw = true;
+        tend();
+    }
+
+    start();
     document.addEventListener('click', onClick, { capture: true });
     document.addEventListener('keydown', onKeyDown, { capture: true });
 })();

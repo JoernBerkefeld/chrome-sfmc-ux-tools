@@ -8,6 +8,9 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const shellScript = read('../src/deep-link-shell.js');
 const frameScript = read('../src/deep-link-content-builder.js');
 const backgroundScript = read('../src/background.js');
+// the texts, as the build ships them: the first script of the manifest entries
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 // lets what was started settle, also what a timer of the page started
 const settle = async () => {
@@ -164,6 +167,44 @@ const DETAILS =
 const BACKGROUND = { id: EXTENSION };
 
 /**
+ * Reads the texts of the extension as a user gets them whose Marketing Cloud is German.
+ *
+ * @returns {Promise.<object>} what text.js offers the scripts, with the German table
+ */
+async function germanTexts() {
+    const { window } = new JSDOM('', {
+        runScripts: 'outside-only',
+        url: 'https://content-builder.s7.marketingcloudapps.com/',
+    });
+    window.chrome = {
+        runtime: { getURL: (path) => `chrome-extension://id/${path}` },
+        storage: { local: { get: async () => ({ sfmcUxToolsLanguage: { s7: 'de-DE' } }) } },
+    };
+    window.fetch = async (address) => {
+        assert.equal(address, 'chrome-extension://id/lang/de.json');
+        return { json: async () => german };
+    };
+    window.eval(textScript);
+    await window.sfmcUxToolsText.ready;
+    return window.sfmcUxToolsText;
+}
+
+/**
+ * Gives a page the texts of the extension: the script of the texts, which writes English on a
+ * page that stored no language, or texts that were read before.
+ *
+ * @param {Window} window the page, before the extension's API and the timers of the test are set
+ * @param {object} [texts] the texts from germanTexts(); English by default
+ */
+function addTexts(window, texts) {
+    if (texts) {
+        window.sfmcUxToolsText = texts;
+    } else {
+        window.eval(textScript);
+    }
+}
+
+/**
  * Runs the shell script on the Marketing Cloud page.
  *
  * @param {string} hash the route the page is loaded with; empty for none
@@ -183,6 +224,7 @@ const BACKGROUND = { id: EXTENSION };
  * @param {string} [has.remembered] what the page's local storage holds as the business unit that was read last
  * @param {string} [has.pass] the pass that the tab's session storage holds when the script starts
  * @param {boolean} [has.hasNavigation] true for a browser that tells a step through its history before the address changes
+ * @param {object} [has.texts] the texts from germanTexts(); English by default
  * @returns {object} the page, a way to send the script a message as the background script does, what it asked, kept and showed, and the script's functions
  */
 function shell(hash, has = {}) {
@@ -191,6 +233,7 @@ function shell(hash, has = {}) {
         runScripts: 'outside-only',
         url: `${ORIGIN}${account.path ?? '/cloud/'}${account.search ?? '?x=1'}${hash}`,
     });
+    addTexts(window, account.texts);
     if (account.carried !== undefined) {
         window.sessionStorage.setItem(CARRIED, account.carried);
     }
@@ -478,9 +521,10 @@ function shell(hash, has = {}) {
  * @param {string|null} [has.wanted] the asset the page around the frame was asked for
  * @param {Object.<string, object>} [has.assets] what the API answers by the id of an asset: {status, body}, and with until a promise that the answer waits for
  * @param {string} [has.depth] top for no page around it, nested for a frame inside Content Builder's
+ * @param {object} [has.texts] the texts from germanTexts(); English by default
  * @returns {object} the document, what was sent, asked, searched and clicked, and a way to let time pass
  */
-function frame({ html = '', wanted = null, assets = {}, depth = 'frame' } = {}) {
+function frame({ html = '', wanted = null, assets = {}, depth = 'frame', texts } = {}) {
     const { window: top } = new JSDOM('<!doctype html><body><iframe></iframe></body>', {
         runScripts: 'outside-only',
         url: SHELL,
@@ -492,6 +536,7 @@ function frame({ html = '', wanted = null, assets = {}, depth = 'frame' } = {}) 
     }
     const { document } = view;
     document.body.innerHTML = html;
+    addTexts(view, texts);
     // the script's timers, run by the test
     let now = 0;
     let lastTimer = 0;
@@ -4995,4 +5040,52 @@ test('the background script passes MobilePush’s requests to the page, and the 
         { tabId: 7, message: { type: PANEL_CLOSED, kind: 'push' }, options: undefined },
         { tabId: 7, message: { type: PANEL_CLOSED, kind: 'sms' }, options: undefined },
     ]);
+});
+
+test('in German, the dialog about a link to another business unit is drawn in German', async () => {
+    const texts = await germanTexts();
+    const at = shell(link(OTHER, '123'), { texts });
+    await settle();
+    assert.equal(at.dialog().querySelector('h2').textContent, 'Link in eine andere Business Unit');
+    assert.match(
+        at.dialog().querySelector('img').title,
+        /^SFMC UX Tools: hat diesen Dialog hinzugefügt/,
+    );
+    // the name of the extension is not translated
+    assert.equal(at.dialog().querySelector('img').alt, 'SFMC UX Tools');
+    assert.deepEqual(at.said(), [
+        'Dieser Link gehört zur Business Unit Northwind France (600). Sie befinden sich in Northwind Germany (500).',
+    ]);
+    assert.deepEqual(at.buttons(), ['Wechseln und öffnen', 'Hier bleiben']);
+    // the buttons do what they do in English
+    at.click('Wechseln und öffnen');
+    assert.deepEqual(at.went, [switchTo(PLAIN_CONTENT_BUILDER)]);
+
+    const nowhere = shell(link(NOWHERE, '123'), { texts, memory: REMEMBERED });
+    await settle();
+    assert.match(
+        nowhere.said()[0],
+        /^Die Business Unit 999 dieses Links gibt es in dem Marketing Cloud Account, bei dem Sie angemeldet sind \(.+\), nicht, oder Sie haben keinen Zugriff darauf\.$/,
+    );
+    assert.deepEqual(nowhere.buttons(), ['Schließen']);
+    assert.doesNotMatch(nowhere.said().join(' '), /\b(?:link|belongs|access|account you)\b/);
+});
+
+test('in German, the notice about an asset that was not opened is drawn in German', async () => {
+    const at = frame({
+        html: SEARCH_BOX + list('1'),
+        wanted: '123',
+        assets: {},
+        texts: await germanTexts(),
+    });
+    await at.pass();
+    assert.equal(
+        at.notice().querySelector('span').textContent,
+        'SFMC UX Tools: Das Asset 123 aus dem Link konnte nicht geöffnet werden (in dieser Business Unit nicht gefunden).',
+    );
+    const close = at.notice().querySelector('button');
+    assert.equal(close.title, 'Schließen');
+    assert.equal(close.getAttribute('aria-label'), 'Schließen');
+    close.click();
+    assert.equal(at.notice(), null);
 });

@@ -50,10 +50,12 @@
     const STEP = 16;
     // seen live: Email Studio draws the menu about a second after its frame has loaded
     const LOADED_WAIT = 10_000;
-    const TITLE =
-        'SFMC UX Tools: drag to change the width of the menu, or far to the left to hide it. Double-click for its original width.';
-    const HIDE_TITLE = 'SFMC UX Tools: hide the menu';
-    const SHOW_TITLE = 'SFMC UX Tools: show the menu';
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
     let wanted = NATIVE_WIDTH;
     let shown = NATIVE_WIDTH;
     let settled = NATIVE_WIDTH;
@@ -276,10 +278,12 @@
         handle.setAttribute(HANDLE, '');
         handle.setAttribute('role', 'separator');
         handle.setAttribute('aria-orientation', 'vertical');
-        handle.setAttribute('aria-label', 'Width of the menu');
+        handle.setAttribute('aria-label', t('Width of the menu'));
         handle.setAttribute('aria-valuemin', String(LEAST_WIDTH));
         handle.tabIndex = 0;
-        handle.title = TITLE;
+        handle.title = t(
+            'SFMC UX Tools: drag to change the width of the menu, or far to the left to hide it. Double-click for its original width.',
+        );
         handle.addEventListener('pointerdown', startDrag);
         handle.addEventListener('dblclick', () => {
             want(NATIVE_WIDTH);
@@ -305,7 +309,7 @@
                 return;
             }
             image.src = chrome.runtime.getURL(HIDE_ICON);
-            image.title = HIDE_TITLE;
+            image.title = t('SFMC UX Tools: hide the menu');
             image.setAttribute(TOGGLED, '');
         } catch {
             // Email Studio's own button stays
@@ -330,8 +334,8 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute(SHOW, '');
-        button.setAttribute('aria-label', 'Show the menu');
-        button.title = SHOW_TITLE;
+        button.setAttribute('aria-label', t('Show the menu'));
+        button.title = t('SFMC UX Tools: show the menu');
         const image = document.createElement('img');
         image.src = chrome.runtime.getURL(SHOW_ICON);
         image.alt = '';
@@ -414,5 +418,13 @@
         }
     }
 
-    findNav();
+    /**
+     * Starts once the language of the user is known.
+     */
+    async function begin() {
+        await ready;
+        findNav();
+    }
+
+    begin();
 })();

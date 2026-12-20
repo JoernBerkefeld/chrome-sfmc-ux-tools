@@ -32,11 +32,20 @@
     const PANEL_MARGIN = 8;
     // the width in email-studio-de-switcher.css, for when the list has not been laid out yet
     const PANEL_WIDTH = 360;
-    const MADE_BY = 'SFMC UX Tools';
-    const TITLE = `${MADE_BY}: the other data extensions of this folder. Pick one to open it.`;
-    const LOADING = 'Loading…';
-    const FAILED = 'The data extensions of this folder could not be read.';
-    const EMPTY = 'No data extension matches.';
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        ready: Promise.resolve(),
+    };
+
+    /**
+     * Writes the mouse-over of what opens the list.
+     *
+     * @returns {string} the mouse-over
+     */
+    const titleOf = () =>
+        t('SFMC UX Tools: the other data extensions of this folder. Pick one to open it.');
     let current;
     let step;
     let button;
@@ -45,6 +54,8 @@
     let asked = 0;
     let before = new Map();
     let watched;
+    // false until the language of the user is known: nothing is drawn before
+    let canDraw = false;
 
     /**
      * Makes the extension's icon, which says what the extension added here.
@@ -111,7 +122,11 @@
             }),
         );
         if (entries.length > 0) {
-            say(shown.length === 0 ? EMPTY : `${shown.length} of ${entries.length}`);
+            say(
+                shown.length === 0
+                    ? t('No data extension matches.')
+                    : t('{shown} of {all}', { shown: shown.length, all: entries.length }),
+            );
         }
     }
 
@@ -173,14 +188,14 @@
         panel = document.createElement('div');
         panel.className = PANEL;
         panel.setAttribute('role', 'dialog');
-        panel.setAttribute('aria-label', 'Data extensions of this folder');
+        panel.setAttribute('aria-label', t('Data extensions of this folder'));
         const head = document.createElement('div');
-        head.title = TITLE;
-        head.append(icon(), 'Data extensions of this folder');
+        head.title = titleOf();
+        head.append(icon(), t('Data extensions of this folder'));
         const search = document.createElement('input');
         search.type = 'search';
-        search.placeholder = 'Search';
-        search.setAttribute('aria-label', 'Search the data extensions of this folder');
+        search.placeholder = t('Search');
+        search.setAttribute('aria-label', t('Search the data extensions of this folder'));
         search.addEventListener('input', render);
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
@@ -199,7 +214,7 @@
         button.setAttribute('aria-expanded', 'true');
         document.addEventListener('pointerdown', onOutside, { capture: true });
         search.focus();
-        say(LOADING);
+        say(t('Loading…'));
 
         asked += 1;
         const question = asked;
@@ -214,14 +229,18 @@
             return;
         }
         if (!Array.isArray(answer?.items) || answer.items.length === 0) {
-            say(FAILED);
+            say(t('The data extensions of this folder could not be read.'));
             return;
         }
         entries = answer.items;
         render();
         list.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'center' });
         if (answer.isCut === true) {
-            say(`${panel.querySelector('[role="status"]').textContent}; the folder has more`);
+            say(
+                t('{shown}; the folder has more', {
+                    shown: panel.querySelector('[role="status"]').textContent,
+                }),
+            );
         }
     }
 
@@ -293,14 +312,14 @@
         step.setAttribute('role', 'button');
         step.setAttribute('tabindex', '0');
         step.setAttribute('aria-haspopup', 'dialog');
-        step.title = TITLE;
+        step.title = titleOf();
         step.addEventListener('click', toggle);
         step.addEventListener('keydown', onStepKey);
         button = document.createElement('button');
         button.type = 'button';
         button.className = BUTTON;
-        button.title = TITLE;
-        button.setAttribute('aria-label', 'Other data extensions of this folder');
+        button.title = titleOf();
+        button.setAttribute('aria-label', t('Other data extensions of this folder'));
         button.setAttribute('aria-haspopup', 'dialog');
         button.setAttribute('aria-expanded', 'false');
         button.addEventListener('click', toggle);
@@ -320,6 +339,10 @@
             close();
         }
         current = id;
+        if (!canDraw) {
+            return;
+        }
+
         sync();
         watch();
     });
@@ -347,4 +370,16 @@
             observer.observe(target, { childList: true, subtree: true });
         }
     }
+
+    /**
+     * Starts drawing once the language of the user is known, for what Email Studio told meanwhile.
+     */
+    async function start() {
+        await ready;
+        canDraw = true;
+        sync();
+        watch();
+    }
+
+    start();
 })();

@@ -9,6 +9,32 @@ const recordRules = read('../src/record-search-rule.js');
 const pickerRules = read('../src/preview-search-rule.js');
 const script = recordRules + pickerRules + read('../src/preview-search.js');
 const plain = (value) => structuredClone(value);
+// the texts, as the build ships them
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
+
+/**
+ * Reads the texts of the extension as a user gets them whose Marketing Cloud is German.
+ *
+ * @returns {Promise.<object>} what the script of the texts offers the scripts, with the German table
+ */
+async function germanTexts() {
+    const { window } = new JSDOM('', {
+        runScripts: 'outside-only',
+        url: 'https://mc.s7.marketingcloudapps.com/contactsmeta/admin.html',
+    });
+    window.chrome = {
+        runtime: { getURL: (path) => `chrome-extension://id/${path}` },
+        storage: { local: { get: async () => ({ sfmcUxToolsLanguage: { s7: 'de-DE' } }) } },
+    };
+    window.fetch = async (address) => {
+        assert.equal(address, 'chrome-extension://id/lang/de.json');
+        return { json: async () => german };
+    };
+    window.eval(textScript);
+    await window.sfmcUxToolsText.ready;
+    return window.sfmcUxToolsText;
+}
 const keysOf = (request) =>
     JSON.parse(request.responseText).items.map((item) => item.customObjectKey);
 const ID = 'e12ac41b-54f9-f111-a5c5-5cba2c7b5170';
@@ -103,9 +129,10 @@ function rules() {
  * Runs the script in a page of Content Builder and stands in for the server.
  *
  * @param {object[]} rows rows of the data extension, oldest first
+ * @param {object} [texts] the texts from germanTexts(); English by default
  * @returns {object} the page, the requests sent, the addresses read and a way to send a request as the page does
  */
-function page(rows) {
+function page(rows, texts) {
     const { window } = new JSDOM(`<!doctype html><body>${BAR}</body>`, {
         runScripts: 'outside-only',
         url: PAGE,
@@ -220,6 +247,9 @@ function page(rows) {
             },
         };
     };
+    if (texts) {
+        window.sfmcUxToolsText = texts;
+    }
     window.eval(script);
     const tick = () => new Promise((resolve) => window.setTimeout(resolve, 0));
     // a task of its own runs only once all that a finished reading set off has run
@@ -469,4 +499,20 @@ test('two searches one after the other both get their own rows, none the unfilte
     ]);
     assert.deepEqual(keysOf(older), ['3', '2']);
     assert.deepEqual(keysOf(newer), ['3']);
+});
+
+test('in German, the hint in the search box and the icon are written in German', async () => {
+    const { document, get } = page([], await germanTexts());
+    await get(FIELDS_URL, { fields: FIELDS });
+    await get(ROWS_URL());
+    assert.equal(
+        document.querySelector('input[type="search"]').placeholder,
+        'Beginnt mit… (% = beliebiger Text)',
+    );
+    const icon = document.querySelector(`.${MARK}-icon`);
+    assert.match(icon.title, /^SFMC UX Tools: Wählen Sie im Menü ein beliebiges Feld/);
+    assert.match(icon.title, /Die neuesten Zeilen stehen oben\.$/);
+    assert.equal(icon.getAttribute('aria-label'), icon.title);
+    // the names of the fields are data, not texts
+    assert.equal(document.querySelector('.search-type').textContent, 'SubscriberKey');
 });

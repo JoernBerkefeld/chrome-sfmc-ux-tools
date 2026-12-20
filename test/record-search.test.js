@@ -8,6 +8,32 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const ruleScript = read('../src/record-search-rule.js');
 const script = ruleScript + read('../src/record-search.js');
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+// the texts, as the build ships them
+const textScript = read('../dist/extension/text.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
+
+/**
+ * Reads the texts of the extension as a user gets them whose Marketing Cloud is German.
+ *
+ * @returns {Promise.<object>} what the script of the texts offers the scripts, with the German table
+ */
+async function germanTexts() {
+    const { window } = new JSDOM('', {
+        runScripts: 'outside-only',
+        url: 'https://mc.s7.marketingcloudapps.com/contactsmeta/admin.html',
+    });
+    window.chrome = {
+        runtime: { getURL: (path) => `chrome-extension://id/${path}` },
+        storage: { local: { get: async () => ({ sfmcUxToolsLanguage: { s7: 'de-DE' } }) } },
+    };
+    window.fetch = async (address) => {
+        assert.equal(address, 'chrome-extension://id/lang/de.json');
+        return { json: async () => german };
+    };
+    window.eval(textScript);
+    await window.sfmcUxToolsText.ready;
+    return window.sfmcUxToolsText;
+}
 // what a page made, as an object of the test's own
 const plain = (value) => structuredClone(value);
 const between = (start, end) => `[Created] gte '${start}' and [Created] lt '${end}'`;
@@ -63,9 +89,10 @@ function rules() {
  *
  * @param {string} [html] content of the page
  * @param {string} [hash] route of the page
+ * @param {object} [texts] the texts from germanTexts(); English by default
  * @returns {{window: Window, document: Document, opened: string[], get: (url: string, answer?: object | string, status?: number) => XMLHttpRequest, loadFields: (fields?: object[]) => Promise.<void>}} the page, the addresses that went out, a way to send a request as the page would and have it answered, and a way to let the page learn the fields
  */
-function page(html = '', hash = `#admin/data-extension/${ID}/records`) {
+function page(html = '', hash = `#admin/data-extension/${ID}/records`, texts) {
     const { window } = new JSDOM(`<!doctype html><body>${html}</body>`, {
         runScripts: 'outside-only',
         url: PAGE + hash,
@@ -84,6 +111,9 @@ function page(html = '', hash = `#admin/data-extension/${ID}/records`) {
         status: { configurable: true, get: () => last.status },
         readyState: { configurable: true, get: () => last.state },
     });
+    if (texts) {
+        window.sfmcUxToolsText = texts;
+    }
     window.eval(script);
     const get = (url, answer = {}, status = 200) => {
         const request = new window.XMLHttpRequest();
@@ -577,4 +607,16 @@ test('the manifest runs the search in Contact Builder, in the page’s own world
                 item.matches.includes('https://*.marketingcloudapps.com/*'),
         ),
     );
+});
+
+test('in German, the hint in the search box and the icon are written in German', async () => {
+    const { document, loadFields } = page(WITH_KEY, undefined, await germanTexts());
+    await loadFields();
+    assert.equal(document.querySelector('input').placeholder, 'Beginnt mit… (% = beliebiger Text)');
+    const icon = document.querySelector(`.repeater-search + .${MARK}-icon`);
+    assert.match(icon.title, /^SFMC UX Tools: Suche in jedem Feld\. Sie findet Werte/);
+    assert.equal(icon.getAttribute('aria-label'), icon.title);
+    // the names of the fields are data, not texts
+    assert.equal(document.querySelector('.selected-label').textContent, 'RowId');
+    assert.equal(document.querySelectorAll(`.${MARK}-icon`).length, 1);
 });

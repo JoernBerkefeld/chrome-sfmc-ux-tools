@@ -11,6 +11,9 @@
     'use strict';
 
     const MADE_BY = 'SFMC UX Tools';
+    // the texts in the language of the user, from text.js or text-page.js, the first script of the
+    // manifest entry. Without it the English texts are shown as they are written here
+    const { t } = globalThis.sfmcUxToolsText ?? { t: (english) => english };
     // a secret that expires later than this is fine
     const SECRET_SAFE_MONTHS = 3;
     // a secret that expires within this many days needs to be rotated now
@@ -176,16 +179,29 @@
     function secretHover(level, expiry, staged = null) {
         const when = expiry ? formatTime(expiry) : '';
         if (staged) {
-            return `${MADE_BY}: The active client secret expired on ${when}. The staged secret is valid until ${formatTime(staged)}: give it to every client of this package, then activate it.`;
+            return t(
+                'SFMC UX Tools: The active client secret expired on {when}. The staged secret is valid until {until}: give it to every client of this package, then activate it.',
+                { when, until: formatTime(staged) },
+            );
         }
         const reasons = {
-            [LEVELS.good]: `The client secret expires on ${when}.`,
-            [LEVELS.warn]: `The client secret expires on ${when}. Plan to rotate it.`,
-            [LEVELS.bad]: `The client secret expires on ${when}. Rotate it now.`,
-            [LEVELS.expired]: `The client secret expired on ${when}. It can no longer be used: rotate the secret, or delete the package if nothing uses it anymore.`,
-            [LEVELS.none]: 'Marketing Cloud gives no expiry date for this package.',
+            [LEVELS.good]: t('SFMC UX Tools: The client secret expires on {when}.', { when }),
+            [LEVELS.warn]: t(
+                'SFMC UX Tools: The client secret expires on {when}. Plan to rotate it.',
+                { when },
+            ),
+            [LEVELS.bad]: t('SFMC UX Tools: The client secret expires on {when}. Rotate it now.', {
+                when,
+            }),
+            [LEVELS.expired]: t(
+                'SFMC UX Tools: The client secret expired on {when}. It can no longer be used: rotate the secret, or delete the package if nothing uses it anymore.',
+                { when },
+            ),
+            [LEVELS.none]: t(
+                'SFMC UX Tools: Marketing Cloud gives no expiry date for this package.',
+            ),
         };
-        return `${MADE_BY}: ${reasons[level]}`;
+        return reasons[level];
     }
 
     /**
@@ -200,14 +216,21 @@
      */
     function lastUseHover(level, lastUse, shown, isHidden = false) {
         const when = lastUse ? formatTime(lastUse) : '';
+        const last = t('Last token request on {when}.', { when });
         const reasons = {
-            [LEVELS.good]: `Last token request on ${when}.`,
-            [LEVELS.warn]: `Last token request on ${when}.`,
-            [LEVELS.bad]: `Last token request on ${when}. Check whether anything still uses this package.`,
-            [LEVELS.none]: 'Marketing Cloud has no last auth call for this package.',
+            [LEVELS.good]: last,
+            [LEVELS.warn]: last,
+            [LEVELS.bad]: t(
+                'Last token request on {when}. Check whether anything still uses this package.',
+                { when },
+            ),
+            [LEVELS.none]: t('Marketing Cloud has no last auth call for this package.'),
         };
         return isHidden
-            ? `${MADE_BY}: wrote this time from Marketing Cloud's own data; the list leaves it out for web and public apps. ${reasons[level]}\nMarketing Cloud wrote: ${shown}`
+            ? t(
+                  "SFMC UX Tools: wrote this time from Marketing Cloud's own data; the list leaves it out for web and public apps. {reason}\nMarketing Cloud wrote: {shown}",
+                  { reason: reasons[level], shown },
+              )
             : `${MADE_BY}: ${reasons[level]}`;
     }
 
@@ -235,7 +258,14 @@
             [Math.floor(ms / MINUTE_MS), 'minute'],
         ];
         const [count, unit] = steps.find(([amount]) => amount >= 1) ?? [0, 'minute'];
-        return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
+        const texts = {
+            year: () => t('{count, plural, one {# year ago} other {# years ago}}', { count }),
+            month: () => t('{count, plural, one {# month ago} other {# months ago}}', { count }),
+            day: () => t('{count, plural, one {# day ago} other {# days ago}}', { count }),
+            hour: () => t('{count, plural, one {# hour ago} other {# hours ago}}', { count }),
+            minute: () => t('{count, plural, one {# minute ago} other {# minutes ago}}', { count }),
+        };
+        return texts[unit]();
     }
 
     /**

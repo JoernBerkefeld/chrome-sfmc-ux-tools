@@ -35,6 +35,14 @@
     if (!here) {
         return;
     }
+    // the texts in the language of the user, from text.js, the first script of the manifest entry.
+    // Without it the English texts are shown as they are written here
+    const { t, parts, ready } = globalThis.sfmcUxToolsText ?? {
+        t: (english) => english,
+        parts: (english) => [english],
+        ready: Promise.resolve(),
+    };
+    // the name of the extension is the same in every language
     const MADE_BY = 'SFMC UX Tools';
     const NAME = 'sfmc-ux-tools-manage-users';
     // on everything this script adds, so that the rules leave it out when they read the page
@@ -50,14 +58,19 @@
     // milliseconds after which a save that leads to no page counts as lost
     const SAVE_GIVE_UP = 60_000;
     // what came of such a save, and of one whose request failed: it may still be carried out
-    const LOST =
-        'Marketing Cloud did not answer, so it may still save this. Check this user in Marketing Cloud.';
-    const UNREAD =
-        'The list of users could not be read, so nothing can be changed here. Are you still signed in?';
+    const lost = () =>
+        t(
+            'Marketing Cloud did not answer, so it may still save this. Check this user in Marketing Cloud.',
+        );
+    // why nothing can be changed without the list of users
+    const unreadList = () =>
+        t(
+            'The list of users could not be read, so nothing can be changed here. Are you still signed in?',
+        );
     // milliseconds between two looks how far the list of users is
     const LOOK = 100;
     // said of a user whose save was not sent any more, because the run was stopped
-    const STOPPED = 'The run was stopped before this user.';
+    const stopped = () => t('The run was stopped before this user.');
     // pages of Marketing Cloud that are read at the same time, and such that need a hidden frame
     const READS_AT_ONCE = 6;
     const FRAMES_AT_ONCE = 2;
@@ -67,9 +80,10 @@
     // the picture of the toolbar's button that opens the page, on both lists: its text follows
     // the language of the user, the picture does not
     const OPEN_ICON = '#toolbar1 img[src*="view_assignments." i]';
+    // from: the English name Marketing Cloud gives the button
     const LABELS = {
-        roles: { from: 'View Assignments', to: 'Manage Assignments', detail: 'role' },
-        units: { from: 'View Users', to: 'Manage Users', detail: 'unit' },
+        roles: { from: 'View Assignments', detail: 'role' },
+        units: { from: 'View Users', detail: 'unit' },
     };
     const isRole = here.page === 'role';
 
@@ -111,14 +125,14 @@
     /**
      * Creates the icon of the extension, with a mouse-over.
      *
-     * @param {string} says what the extension added there, in one sentence
+     * @param {string} says the name of the extension and what it added there, in one sentence
      * @returns {HTMLImageElement} the icon
      */
     function icon(says) {
         const image = make('img', 'icon');
         image.src = ICON;
         image.alt = MADE_BY;
-        image.title = `${MADE_BY}: ${says}`;
+        image.title = says;
         image.width = 16;
         image.height = 16;
         return image;
@@ -195,14 +209,18 @@
      * @returns {string} the hover
      */
     function explain(was) {
-        return `${MADE_BY}: renamed from “${was}”, because the page it opens now also lets you add and remove users.`;
+        return t(
+            'SFMC UX Tools: renamed from “{was}”, because the page it opens now also lets you add and remove users.',
+            { was },
+        );
     }
 
     /**
      * On a list: gives the button of the toolbar its new name, whenever the page draws it.
      */
     function rename() {
-        const { from, to } = LABELS[here.page];
+        const { from } = LABELS[here.page];
+        const to = t(here.page === 'roles' ? 'Manage Assignments' : 'Manage Users');
         for (const icon of document.querySelectorAll(OPEN_ICON)) {
             // the button: the smallest part around the picture that also holds its text
             let item = icon.parentElement;
@@ -260,9 +278,18 @@
         const note = make(
             'p',
             'notice',
-            `This link was made in the business unit with the MID ${link.mid}. Switch to that business unit and open the link again.`,
+            t(
+                'This link was made in the business unit with the MID {mid}. Switch to that business unit and open the link again.',
+                { mid: link.mid },
+            ),
         );
-        note.prepend(icon('did not follow the link, because it belongs to another business unit.'));
+        note.prepend(
+            icon(
+                t(
+                    'SFMC UX Tools: did not follow the link, because it belongs to another business unit.',
+                ),
+            ),
+        );
         document.body.prepend(note);
     }
 
@@ -282,7 +309,7 @@
             landed.origin !== location.origin ||
             landed.pathname.toLowerCase() !== new URL(address, location.href).pathname.toLowerCase()
         ) {
-            throw new Error('Marketing Cloud did not show the page. Are you still signed in?');
+            throw new Error(t('Marketing Cloud did not show the page. Are you still signed in?'));
         }
         return new DOMParser().parseFromString(await response.text(), 'text/html');
     });
@@ -396,7 +423,12 @@
                         users.set(user.id, user);
                     }
                 }
-                say(`Reading the list of users: ${users.size} of ${count} …`);
+                say(
+                    t('Reading the list of users: {done} of {count} …', {
+                        done: users.size,
+                        count,
+                    }),
+                );
                 const next = Array.from({ length: answer.pages }, (_, index) => index).find(
                     (index) => !seen.has(index),
                 );
@@ -434,7 +466,7 @@
             const answer = at.page === 'units' ? await at.ask({ act: 'units' }) : undefined;
             const state = rule.unitsOf(answer?.state);
             if (!state) {
-                throw new Error('The business units of this user could not be read.');
+                throw new Error(t('The business units of this user could not be read.'));
             }
             return state;
         } finally {
@@ -452,7 +484,7 @@
     async function readRoles(user, where) {
         const roles = rule.rolesOf(await read('userRoles', { id: user, buid: where }));
         if (!roles) {
-            throw new Error('The roles of this user could not be read.');
+            throw new Error(t('The roles of this user could not be read.'));
         }
         return roles;
     }
@@ -466,7 +498,7 @@
     async function readContexts(user) {
         const contexts = rule.contextsOf(await read('userContexts', { id: user }));
         if (!contexts) {
-            throw new Error('The business units of this user could not be read.');
+            throw new Error(t('The business units of this user could not be read.'));
         }
         return contexts;
     }
@@ -480,15 +512,23 @@
     // eslint-disable-next-line unicorn/no-global-object-property-assignment -- jsdom can neither load the frames nor leave the page, so the tests replace these functions
     globalThis.sfmcUxToolsManageUsers = shared;
 
+    /**
+     * On a list: starts to change it, once the language of the user is known.
+     */
+    async function startList() {
+        await ready;
+        rename();
+        new MutationObserver(rename).observe(document.body, {
+            characterData: true,
+            childList: true,
+            subtree: true,
+        });
+        followLink();
+    }
+
     if (!isRole && here.page !== 'unit') {
         if (Object.hasOwn(LABELS, here.page)) {
-            rename();
-            new MutationObserver(rename).observe(document.body, {
-                characterData: true,
-                childList: true,
-                subtree: true,
-            });
-            followLink();
+            startList();
         }
         return;
     }
@@ -497,7 +537,8 @@
     let users = [];
     let isComplete = false;
     let own = new Set();
-    let title = isRole ? 'this role' : 'this business unit';
+    // the name of this business unit, once the tree of a user told it; isRead once one was read
+    let ownUnit = {};
     let roleName;
     const entries = rule.entriesOf(document, here.page);
     // those that stand for users: the page of a role also lists business units
@@ -514,18 +555,18 @@
     const status = make('p', 'status');
     status.setAttribute('role', 'status');
     // how far the list of users is, and the drawing of those who can be added
-    let reading = 'Reading the list of users …';
+    let reading = '';
     let drawOptions;
     // why there are no users
     let unread;
-    const remove = button('button', 'Remove selected (0)', () => {
+    const remove = button('button', undefined, () => {
         propose(
             people
                 .filter((entry) => entry.box.checked)
                 .map((entry) => ({ action: 'remove', entry })),
         );
     });
-    const add = button('button', 'Add users', () => {
+    const add = button('button', undefined, () => {
         panel.hidden = !panel.hidden;
         if (!panel.hidden) {
             panel.querySelector('input').focus();
@@ -553,15 +594,34 @@
         who.append(make('strong', undefined, user.name), ` (${told(user)})`);
         who.title = [user.username, user.email, `ID ${user.id}`].filter(Boolean).join('\n');
         if (user.isApp) {
-            const badge = make('span', 'badge', 'installed package');
-            badge.title = `${MADE_BY}: this user belongs to an installed package, going by its name. A change can stop an integration.`;
+            const badge = make('span', 'badge', t('installed package'));
+            badge.title = t(
+                'SFMC UX Tools: this user belongs to an installed package, going by its name. A change can stop an integration.',
+            );
             who.append(' ', badge);
         }
         if (!user.isEnabled) {
             who.classList.add(`${NAME}-off`);
-            who.title += '\nThis user is disabled.';
+            who.title += `\n${t('This user is disabled.')}`;
         }
         return who;
+    }
+
+    /**
+     * Names this role or this business unit, as what somebody is added to or removed from.
+     *
+     * @returns {string} the text
+     */
+    function titled() {
+        if (isRole) {
+            return roleName ? t('the role {name}', { name: roleName }) : t('this role');
+        }
+        if (ownUnit.name) {
+            return `${ownUnit.name} (MID ${here.id})`;
+        }
+        return ownUnit.isRead
+            ? t('the business unit with the MID {mid}', { mid: here.id })
+            : t('this business unit');
     }
 
     /**
@@ -572,11 +632,15 @@
      */
     function place({ where, whereName }) {
         if (!isRole) {
-            return title;
+            return titled();
         }
         return where === DIRECT
-            ? `${title}, directly (all business units of the user)`
-            : `${title}, only in the business unit ${whereName} (MID ${where})`;
+            ? t('{title}, directly (all business units of the user)', { title: titled() })
+            : t('{title}, only in the business unit {unit} (MID {mid})', {
+                  title: titled(),
+                  unit: whereName,
+                  mid: where,
+              });
     }
 
     /**
@@ -584,7 +648,7 @@
      */
     function count() {
         const ticked = people.filter((entry) => entry.box.checked).length;
-        remove.textContent = `Remove selected (${ticked})`;
+        remove.textContent = t('Remove selected ({count})', { count: ticked });
         remove.disabled = ticked === 0;
         all.disabled = people.every((entry) => isApp(entry));
         all.checked = !all.disabled && people.every((entry) => isApp(entry) || entry.box.checked);
@@ -618,8 +682,8 @@
     function addBox(entry) {
         const box = make('input', 'check');
         box.type = 'checkbox';
-        box.title = `Select for “Remove selected” (${MADE_BY})`;
-        box.setAttribute('aria-label', `Select ${entry.text}`);
+        box.title = t('Select for “Remove selected” (SFMC UX Tools)');
+        box.setAttribute('aria-label', t('Select {name}', { name: entry.text }));
         box.addEventListener('change', count);
         entry.box = box;
         entry.element.classList.add(`${NAME}-entry`);
@@ -636,13 +700,16 @@
             return;
         }
         const said = make('span', 'said', ` ${told(user)}`);
-        said.title = `${MADE_BY}: the user’s own page confirmed that this is the user with the ID ${user.id}.`;
+        said.title = t(
+            'SFMC UX Tools: the user’s own page confirmed that this is the user with the ID {id}.',
+            { id: user.id },
+        );
         for (const badge of person(user).querySelectorAll(`.${CSS.escape(NAME)}-badge`)) {
             said.append(' ', badge);
         }
         if (!user.isEnabled) {
             element.classList.add(`${NAME}-off`);
-            element.title = `${MADE_BY}: this user is disabled.`;
+            element.title = t('SFMC UX Tools: this user is disabled.');
         }
         element.append(said);
     }
@@ -669,7 +736,7 @@
         try {
             if (section === 'unit') {
                 const state = await glanceUnits(user.id);
-                title = unitTitle(state);
+                ownUnit = unitOf(state);
                 return [
                     {
                         user,
@@ -701,14 +768,13 @@
     }
 
     /**
-     * Writes the name of this business unit as the tree of a user names it.
+     * Reads the name of this business unit from the tree of a user.
      *
      * @param {{units: {id: string, name: string}[]}} state the business units of a user
-     * @returns {string} the name and the MID
+     * @returns {{name?: string, isRead: boolean}} the name, if the tree has it
      */
-    function unitTitle(state) {
-        const name = state.units.find(({ id }) => id === here.id)?.name;
-        return name ? `${name} (MID ${here.id})` : `the business unit with the MID ${here.id}`;
+    function unitOf(state) {
+        return { name: state.units.find(({ id }) => id === here.id)?.name, isRead: true };
     }
 
     /**
@@ -724,9 +790,9 @@
             const [{ section, text }] = members;
             let settled;
             if (section === undefined) {
-                settled = { reason: 'The lists of this page were not recognised.' };
+                settled = { reason: t('The lists of this page were not recognised.') };
             } else if (users.length === 0) {
-                settled = { reason: UNREAD };
+                settled = { reason: unreadList() };
             } else {
                 const checked = await Promise.all(
                     rule
@@ -758,7 +824,13 @@
                 ? groups
                 : groups.filter(({ members }) => keys.has(groupOf(members[0])));
         let done = 0;
-        const tell = () => say(`Finding out who these users are: ${done} of ${needed.length} …`);
+        const tell = () =>
+            say(
+                t('Finding out who these users are: {done} of {count} …', {
+                    done,
+                    count: needed.length,
+                }),
+            );
         tell();
         await Promise.all(
             needed.map(async (group) => {
@@ -801,7 +873,7 @@
             };
         }
         const state = await readState(user.id);
-        title = unitTitle(state);
+        ownUnit = unitOf(state);
         return { state, refused: rule.refusedUnit({ action, unit: here.id, target }, state) };
     }
 
@@ -856,12 +928,14 @@
     async function isHeldInUnit(role, user, unitName) {
         const list = rule.entriesOf(await read('role', { id: role }), 'role');
         if (list.some(({ section }) => section === undefined)) {
-            throw new Error('The page of a role of this user could not be read.');
+            throw new Error(t('The page of a role of this user could not be read.'));
         }
         // the user holds it in all business units, so the first list must have the name
         if (list.every(({ section, text }) => !(section === 'direct' && text === user.name))) {
             throw new Error(
-                'A role of this user does not list the user under this name any more. Load this page again.',
+                t(
+                    'A role of this user does not list the user under this name any more. Load this page again.',
+                ),
             );
         }
         const entry = rule.entryInUnit(user, unitName);
@@ -922,18 +996,28 @@
                     .filter(([, role]) => changed !== DIRECT || role !== here.id)
                     .map(([where, role]) => {
                         const name = after.contexts.find(({ id }) => id === where)?.name ?? where;
-                        return `${nameOfRole(role)} (${where === DIRECT ? 'directly' : name})`;
+                        return where === DIRECT
+                            ? t('role {name} (directly)', { name: labelOfRole(role) })
+                            : `${nameOfRole(role)} (${name})`;
                     }),
                 ...rule
                     .differences(before.alone, after.alone)
                     .filter((role) => role !== here.id)
-                    .map(
-                        (role) =>
-                            `${nameOfRole(role)} (${after.alone.includes(role) ? 'now also' : 'no longer'} assigned in this business unit by itself)`,
+                    .map((role) =>
+                        t(
+                            after.alone.includes(role)
+                                ? 'role {name} (now also assigned in this business unit by itself)'
+                                : 'role {name} (no longer assigned in this business unit by itself)',
+                            { name: labelOfRole(role) },
+                        ),
                     ),
             );
         } else if (before.standard !== after.standard && after.standard !== target) {
-            others.push(`default business unit, now ${nameOfUnit(after, after.standard)}`);
+            others.push(
+                t('default business unit, now {unit}', {
+                    unit: nameOfUnit(after, after.standard),
+                }),
+            );
         }
         // a role held in all business units stays ticked in each of them, whatever was saved
         const isHeld = (before.twice?.includes(here.id) ? after.alone : held(after)).includes(
@@ -943,19 +1027,30 @@
         const isMoved =
             !target || (after.standard === target && after.checked.includes(target) && !isHeld);
         if (!isMoved && before.standard !== after.standard && others.length === 0) {
-            others.push(`default business unit, now ${nameOfUnit(after, after.standard)}`);
+            others.push(
+                t('default business unit, now {unit}', {
+                    unit: nameOfUnit(after, after.standard),
+                }),
+            );
         }
         return { isDone: isMoved && (action === 'add' ? isHeld : !isHeld), others };
     }
 
     let roleNames = new Map();
     /**
-     * Names a role.
+     * Gives the name of a role.
      *
      * @param {string} id its id
      * @returns {string} its name, or its id when that is not known
      */
-    const nameOfRole = (id) => `role ${roleNames.get(id) ?? id}`;
+    const labelOfRole = (id) => roleNames.get(id) ?? id;
+    /**
+     * Names a role.
+     *
+     * @param {string} id its id
+     * @returns {string} "role" and its name
+     */
+    const nameOfRole = (id) => t('role {name}', { name: labelOfRole(id) });
     /**
      * Names a business unit.
      *
@@ -963,8 +1058,10 @@
      * @param {string} id its id
      * @returns {string} its name and MID
      */
-    const nameOfUnit = (state, id) =>
-        `${state.units.find((unit) => unit.id === id)?.name ?? 'business unit'} (MID ${id})`;
+    const nameOfUnit = (state, id) => {
+        const name = state.units.find((item) => item.id === id)?.name;
+        return name ? `${name} (MID ${id})` : t('business unit (MID {mid})', { mid: id });
+    };
 
     /**
      * Saves one role of a user: posts the form of the page that was just read, with one box
@@ -1005,7 +1102,7 @@
         try {
             const at = await frame.next();
             if (!isWanted()) {
-                return STOPPED;
+                return stopped();
             }
             const answer =
                 at.page === 'units'
@@ -1020,19 +1117,20 @@
                       })
                     : undefined;
             if (answer?.result === 'changed') {
-                return 'It changed since you confirmed.';
+                return t('It changed since you confirmed.');
             }
             if (answer?.result === 'refused') {
-                return 'Marketing Cloud’s page did not take the change.';
+                return t('Marketing Cloud’s page did not take the change.');
             }
             // "unread" may also mean that the page was gone before its answer came: what was
             // saved is read again in any case
             if (answer?.result === 'sent') {
                 const { promise, resolve: expire } = Promise.withResolvers();
-                const timer = setTimeout(expire, SAVE_GIVE_UP, LOST);
+                const late = lost();
+                const timer = setTimeout(expire, SAVE_GIVE_UP, late);
                 const landed = await Promise.race([frame.next(), promise]);
                 clearTimeout(timer);
-                return landed === LOST ? LOST : undefined;
+                return landed === late ? late : undefined;
             }
         } finally {
             frame.close();
@@ -1054,7 +1152,7 @@
                 return { state: 'skipped', said: refused };
             }
             if (!isSameState(change.state, state)) {
-                return { state: 'skipped', said: 'It changed since you confirmed.' };
+                return { state: 'skipped', said: t('It changed since you confirmed.') };
             }
             if (change.isLastChecked && !(await isAdministratorLeft(change))) {
                 return { state: 'skipped', said: REASONS.lastAdministrator };
@@ -1070,7 +1168,7 @@
                 // the form that is sent is the one that was loaded last
                 const fresh = await readRoles(change.user.id, change.where);
                 if (!isSameState(before, fresh)) {
-                    return { state: 'skipped', said: 'It changed since you confirmed.' };
+                    return { state: 'skipped', said: t('It changed since you confirmed.') };
                 }
                 before = { ...before, ...fresh };
             }
@@ -1079,7 +1177,7 @@
         }
         // without the dialog nobody sees what happens
         if (!isWanted()) {
-            return { state: 'skipped', said: STOPPED };
+            return { state: 'skipped', said: stopped() };
         }
         let problem;
         try {
@@ -1087,10 +1185,10 @@
                 ? saveRole(change, before)
                 : saveUnit(change, before, isWanted));
         } catch {
-            problem = LOST;
+            problem = lost();
         }
-        if (problem === STOPPED) {
-            return { state: 'skipped', said: STOPPED };
+        if (problem === stopped()) {
+            return { state: 'skipped', said: stopped() };
         }
         let after;
         try {
@@ -1108,21 +1206,26 @@
         } catch {
             return {
                 state: 'stop',
-                said: 'It could not be read back, so it is not known what was saved. Check this user in Marketing Cloud.',
+                said: t(
+                    'It could not be read back, so it is not known what was saved. Check this user in Marketing Cloud.',
+                ),
             };
         }
         const { isDone, others } = compare(before, after, change);
         if (others.length) {
             return {
                 state: 'stop',
-                said: `Something else of this user changed as well: ${others.join(', ')}. Check this user in Marketing Cloud.`,
+                said: t(
+                    'Something else of this user changed as well: {changes}. Check this user in Marketing Cloud.',
+                    { changes: others.join(', ') },
+                ),
             };
         }
-        if (!isDone && problem === LOST) {
-            return { state: 'stop', said: LOST };
+        if (!isDone && problem === lost()) {
+            return { state: 'stop', said: problem };
         }
         if (!isDone) {
-            return { state: 'failed', said: problem ?? 'Marketing Cloud did not save it.' };
+            return { state: 'failed', said: problem ?? t('Marketing Cloud did not save it.') };
         }
         const left =
             isRole && change.action === 'remove' && change.where === DIRECT
@@ -1131,7 +1234,9 @@
         return {
             state: 'done',
             said: left.length
-                ? `The user still has this role in: ${left.map(({ name }) => name).join(', ')}.`
+                ? t('The user still has this role in: {units}.', {
+                      units: left.map(({ name }) => name).join(', '),
+                  })
                 : undefined,
         };
     }
@@ -1188,16 +1293,29 @@
         const list = make('ul', 'list');
         for (const change of changes) {
             const item = make('li');
+            // one sentence with the user as a part of it, so that each language can order it its way
             item.append(
-                change.action === 'add' ? 'Add ' : 'Remove ',
-                change.user ? person(change.user) : make('strong', undefined, change.entry.text),
-                change.action === 'add' ? ' to ' : ' from ',
-                change.user ? place(change) : title,
+                ...parts(
+                    change.action === 'add'
+                        ? 'Add {person} to {place}'
+                        : 'Remove {person} from {place}',
+                    {
+                        person: change.user
+                            ? person(change.user)
+                            : make('strong', undefined, change.entry.text),
+                        place: change.user ? place(change) : titled(),
+                    },
+                ),
             );
             if (change.target) {
                 const { state, target } = change;
                 item.append(
-                    `. New default business unit: ${nameOfUnit(state, target)}${state.checked.includes(target) ? '' : ', which the user is added to'}`,
+                    t(
+                        state.checked.includes(target)
+                            ? '. New default business unit: {unit}'
+                            : '. New default business unit: {unit}, which the user is added to',
+                        { unit: nameOfUnit(state, target) },
+                    ),
                 );
             }
             const said = say?.(change);
@@ -1230,7 +1348,7 @@
             )
             .toSorted((one, other) => one.name.localeCompare(other.name));
         select.append(
-            new Option('Choose a business unit …', ''),
+            new Option(t('Choose a business unit …'), ''),
             ...units.map(({ id }) => new Option(nameOfUnit(state, id), id)),
         );
         select.addEventListener('change', () => {
@@ -1242,14 +1360,23 @@
         const label = make(
             'label',
             undefined,
-            moved.length === 1
-                ? `${title} is the default business unit of ${moved[0].user.name}. New default business unit:`
-                : `${title} is the default business unit of ${moved.length} of these users. New default business unit for all ${moved.length}:`,
+            t(
+                moved.length === 1
+                    ? '{title, select, named {{unit}} mid {the business unit with the MID {mid}} other {this business unit}} is the default business unit of {user}. New default business unit:'
+                    : '{title, select, named {{unit}} mid {the business unit with the MID {mid}} other {this business unit}} is the default business unit of {count} of these users. New default business unit for all {count}:',
+                {
+                    title: ownUnit.name ? 'named' : ownUnit.isRead ? 'mid' : 'unread',
+                    unit: titled(),
+                    mid: here.id,
+                    user: moved[0].user.name,
+                    count: moved.length,
+                },
+            ),
         );
         label.append(select);
         part.append(
             label,
-            make('p', 'note', 'Whoever is not in that business unit yet is added to it.'),
+            make('p', 'note', t('Whoever is not in that business unit yet is added to it.')),
         );
         return part;
     }
@@ -1273,9 +1400,9 @@
             make(
                 'h2',
                 undefined,
-                isRole ? 'Change role assignments' : 'Change business unit users',
+                t(isRole ? 'Change role assignments' : 'Change business unit users'),
             ),
-            icon('added this dialog, which asks before anything is saved.'),
+            icon(t('SFMC UX Tools: added this dialog, which asks before anything is saved.')),
             make('span', 'by', MADE_BY),
         );
         const body = make('div', 'body');
@@ -1304,7 +1431,7 @@
         const progress = make('p', 'progress');
         progress.setAttribute('role', 'status');
         body.append(progress);
-        buttons.append(button('cancel', 'Cancel', close));
+        buttons.append(button('cancel', t('Cancel'), close));
         document.body.append(box);
         box.showModal();
 
@@ -1345,7 +1472,12 @@
                     }
                 }
                 done++;
-                say(`Reading what these users have: ${done} of ${wanted.length} …`);
+                say(
+                    t('Reading what these users have: {done} of {count} …', {
+                        done,
+                        count: wanted.length,
+                    }),
+                );
             }),
         );
         if (!box.isConnected) {
@@ -1377,7 +1509,9 @@
         body.replaceChildren();
         const save = button(
             'save',
-            allowed.length === 1 ? 'Save 1 change' : `Save ${allowed.length} changes`,
+            t('{count, plural, one {Save # change} other {Save # changes}}', {
+                count: allowed.length,
+            }),
             run,
         );
         const moved = isRole
@@ -1387,10 +1521,14 @@
               );
         if (moved.length) {
             save.disabled = true;
-            save.title = 'Choose the new default business unit first.';
+            save.title = t('Choose the new default business unit first.');
             let list = listed(moved);
             body.append(
-                make('h3', undefined, `Need a new default business unit (${moved.length})`),
+                make(
+                    'h3',
+                    undefined,
+                    t('Need a new default business unit ({count})', { count: moved.length }),
+                ),
                 chooseDefault(moved, () => {
                     const drawn = listed(moved);
                     list.replaceWith(drawn);
@@ -1404,28 +1542,34 @@
         const others = allowed.filter((change) => !moved.includes(change));
         if (others.length) {
             body.append(
-                make('h3', undefined, `Will be changed (${others.length})`),
+                make('h3', undefined, t('Will be changed ({count})', { count: others.length })),
                 listed(others),
             );
         }
         if (refused.length) {
             body.append(
-                make('h3', undefined, `Will not be changed (${refused.length})`),
+                make(
+                    'h3',
+                    undefined,
+                    t('Will not be changed ({count})', { count: refused.length }),
+                ),
                 listed(refused, (change) => change.refused),
             );
         }
         if (allowed.length === 0) {
-            buttons.replaceChildren(button('cancel', 'Close', close));
+            buttons.replaceChildren(button('cancel', t('Close'), close));
             return;
         }
         body.append(
             make(
                 'p',
                 'note',
-                'Users are saved one after another, and each is read back. Everything else these users have stays as it is.',
+                t(
+                    'Users are saved one after another, and each is read back. Everything else these users have stays as it is.',
+                ),
             ),
         );
-        buttons.replaceChildren(save, button('cancel', 'Cancel', close));
+        buttons.replaceChildren(save, button('cancel', t('Cancel'), close));
 
         /**
          * Saves the changes the user confirmed, one after another, and shows what came of each.
@@ -1434,7 +1578,7 @@
             isBusy = true;
             let isStopped = false;
             addEventListener('beforeunload', stay);
-            const stop = button('cancel', 'Stop after this user', () => {
+            const stop = button('cancel', t('Stop after this user'), () => {
                 isStopped = true;
                 stop.disabled = true;
             });
@@ -1443,17 +1587,20 @@
             body.replaceChildren(progress, results);
             const counts = { done: 0, failed: 0, skipped: 0, stop: 0 };
             const WORDS = {
-                done: 'Done',
-                failed: 'Not saved',
-                skipped: 'Skipped',
-                stop: 'Stopped',
+                done: t('Done'),
+                failed: t('Not saved'),
+                skipped: t('Skipped'),
+                stop: t('Stopped'),
             };
             for (const [index, change] of allowed.entries()) {
-                progress.textContent = `Saving user ${index + 1} of ${allowed.length} …`;
+                progress.textContent = t('Saving user {at} of {count} …', {
+                    at: index + 1,
+                    count: allowed.length,
+                });
                 // a closed dialog counts as "Stop"
                 isStopped ||= !isShown();
                 const result = isStopped
-                    ? { state: 'skipped', said: STOPPED }
+                    ? { state: 'skipped', said: stopped() }
                     : await carryOut(change, isShown);
                 counts[result.state]++;
                 if (result.state === 'done' && change.entry) {
@@ -1471,8 +1618,13 @@
             removeEventListener('beforeunload', stay);
             isBusy = false;
             const problems = counts.failed + counts.skipped + counts.stop;
-            progress.textContent = `${counts.done} of ${allowed.length} saved and read back${problems ? `, ${problems} not` : ''}.`;
-            buttons.replaceChildren(button('cancel', 'Close', close));
+            progress.textContent = t(
+                problems
+                    ? '{done} of {count} saved and read back, {problems} not.'
+                    : '{done} of {count} saved and read back.',
+                { done: counts.done, count: allowed.length, problems },
+            );
+            buttons.replaceChildren(button('cancel', t('Close'), close));
             if (!isShown()) {
                 box.showModal();
             }
@@ -1487,11 +1639,11 @@
         panel.hidden = true;
         const search = make('input', 'search');
         search.type = 'search';
-        search.placeholder = 'Search by name, username or email';
-        search.setAttribute('aria-label', 'Search for a user to add');
+        search.placeholder = t('Search by name, username or email');
+        search.setAttribute('aria-label', t('Search for a user to add'));
         const options = make('div', 'options');
         const picked = make('ul', 'list');
-        const save = button('save', 'Save', () => {
+        const save = button('save', t('Save'), () => {
             propose(
                 pending.map(({ user, where, whereName }) => ({
                     action: 'add',
@@ -1514,10 +1666,10 @@
                 let said = '';
                 if (isRole && !where) {
                     // while the places are being read, there is nothing to choose yet
-                    said = item.isChoosable ? 'Choose where first.' : '';
+                    said = item.isChoosable ? t('Choose where first.') : '';
                     isWrong = true;
                 } else if (counts.get(`${user.id} ${where}`) > 1) {
-                    said = 'Chosen twice for this user: choose another place, or do not add.';
+                    said = t('Chosen twice for this user: choose another place, or do not add.');
                     isWrong = true;
                 }
                 note.textContent = said;
@@ -1549,7 +1701,7 @@
             );
             if (found.length === 0) {
                 options.append(
-                    make('p', 'why', users.length ? 'No user found.' : (unread ?? reading)),
+                    make('p', 'why', users.length ? t('No user found.') : (unread ?? reading)),
                 );
             }
         };
@@ -1568,14 +1720,17 @@
             row.append(person(user), ' ');
             if (isRole) {
                 const select = make('select', 'where');
-                select.setAttribute('aria-label', `Where ${user.name} gets the role`);
-                select.append(new Option('Reading …', ''));
+                select.setAttribute(
+                    'aria-label',
+                    t('Where {name} gets the role', { name: user.name }),
+                );
+                select.append(new Option(t('Reading …'), ''));
                 item.select = select;
                 row.append(select, ' ');
                 fillContexts(select, item, check);
             }
             row.append(
-                button('drop', 'Do not add', () => {
+                button('drop', t('Do not add'), () => {
                     pending.splice(pending.indexOf(item), 1);
                     row.remove();
                     check();
@@ -1610,11 +1765,13 @@
         try {
             const contexts = await readContexts(item.user.id);
             select.replaceChildren(
-                new Option('Choose where …', ''),
+                new Option(t('Choose where …'), ''),
                 ...contexts.map(
                     ({ id, name }) =>
                         new Option(
-                            id === DIRECT ? 'Directly (all business units)' : `Only in ${name}`,
+                            id === DIRECT
+                                ? t('Directly (all business units)')
+                                : t('Only in {name}', { name }),
                             id,
                         ),
                 ),
@@ -1635,8 +1792,9 @@
      * Puts the bar and the checkboxes on the page.
      */
     function draw() {
-        remove.title = `${MADE_BY}: removes the users you ticked, after you confirmed.`;
-        add.title = `${MADE_BY}: lets you pick users and assign them all at once.`;
+        add.textContent = t('Add users');
+        remove.title = t('SFMC UX Tools: removes the users you ticked, after you confirmed.');
+        add.title = t('SFMC UX Tools: lets you pick users and assign them all at once.');
         all.type = 'checkbox';
         all.addEventListener('change', () => {
             for (const entry of people) {
@@ -1647,10 +1805,12 @@
             count();
         });
         const label = make('label', 'all');
-        label.title = `${MADE_BY}: ticks every user, except those of installed packages.`;
-        label.append(all, ' Select all');
+        label.title = t('SFMC UX Tools: ticks every user, except those of installed packages.');
+        label.append(all, ` ${t('Select all')}`);
         bar.append(
-            icon('added this bar, the checkboxes and the usernames on this page.'),
+            icon(
+                t('SFMC UX Tools: added this bar, the checkboxes and the usernames on this page.'),
+            ),
             label,
             remove,
             add,
@@ -1696,46 +1856,62 @@
         );
         if (isRole) {
             roleName = roleNames.get(here.id);
-            title = roleName ? `the role ${roleName}` : 'this role';
         }
         if (users.length === 0) {
-            unread = UNREAD;
-            status.textContent = UNREAD;
+            unread = unreadList();
+            status.textContent = unread;
         } else if (!isComplete) {
             bar.append(
                 make(
                     'p',
                     'why',
-                    'The list of users could not be read completely. Users may be missing when you add, and some entries may not be recognised.',
+                    t(
+                        'The list of users could not be read completely. Users may be missing when you add, and some entries may not be recognised.',
+                    ),
                 ),
             );
         }
         drawOptions();
     }
 
-    draw();
-    const isLoaded = load();
-    // in the background: a few at a time, so that those the dialog needs need not queue up
-    const search = few(READS_AT_ONCE, find);
+    // settled once the list of users was read
+    let isLoaded;
+
+    /**
+     * Draws the bar and finds out who the entries are, once the language of the user is known.
+     */
+    async function start() {
+        await ready;
+        reading = t('Reading the list of users …');
+        draw();
+        isLoaded = load();
+        // in the background: a few at a time, so that those the dialog needs need not queue up
+        const search = few(READS_AT_ONCE, find);
+        // next to "Add users": how far it is, so that nobody takes the bare names for all there is
+        let known = 0;
+        const tellSearch = () => {
+            const isBusy = known < groups.length;
+            status.classList.toggle(`${NAME}-busy`, isBusy);
+            if (isBusy) {
+                status.textContent = t(
+                    'Finding out who these users are: {done} of {count} … Usernames and disabled users show up as they are found.',
+                    { done: known, count: groups.length },
+                );
+            } else if (status.textContent !== unreadList()) {
+                status.textContent = '';
+            }
+        };
+        tellSearch();
+        await Promise.all([
+            isLoaded,
+            ...groups.map(async (group) => {
+                await search(group);
+                known++;
+                tellSearch();
+            }),
+        ]);
+    }
+
     // the tests wait for it
-    // next to "Add users": how far it is, so that nobody takes the bare names for all there is
-    let known = 0;
-    const tellSearch = () => {
-        const isBusy = known < groups.length;
-        status.classList.toggle(`${NAME}-busy`, isBusy);
-        if (isBusy) {
-            status.textContent = `Finding out who these users are: ${known} of ${groups.length} … Usernames and disabled users show up as they are found.`;
-        } else if (status.textContent !== UNREAD) {
-            status.textContent = '';
-        }
-    };
-    tellSearch();
-    shared.isSearched = Promise.all([
-        isLoaded,
-        ...groups.map(async (group) => {
-            await search(group);
-            known++;
-            tellSearch();
-        }),
-    ]);
+    shared.isSearched = start();
 })();

@@ -6,6 +6,9 @@ import { JSDOM } from 'jsdom';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const ruleScript = read('../src/installed-packages-health-rule.js');
 const script = read('../src/users-health.js');
+// the texts for the page's world, as the build ships them: the first script of the manifest entry
+const textScript = read('../dist/extension/text-page.js');
+const german = JSON.parse(read('../dist/extension/lang/de.json'));
 const manifest = JSON.parse(read('../src/manifest.json'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
@@ -78,9 +81,10 @@ const RECORDS = [
  * Opens the users list with the script running in the page's world.
  *
  * @param {Object.<string, string>} [words] the texts Marketing Cloud hands the page in another language: each text of the list is written with them
+ * @param {string} [language] the language of the Marketing Cloud user that text.js of the extension's world tells; English without it
  * @returns {Promise.<Window>} the page
  */
-async function page(words) {
+async function page(words, language) {
     const said = (text) =>
         (words &&
             Object.values(words)[
@@ -107,6 +111,17 @@ async function page(words) {
         window._clientResourceSet = [{ Items: {} }, { Items: words }];
     }
     window.grid1 = { Table: { Columns: COLUMNS }, Data: DATA };
+    // text.js of the extension's world answers the question of text-page.js
+    window.document.addEventListener('sfmc-ux-tools:text:ask', () => {
+        window.document.dispatchEvent(
+            new window.CustomEvent('sfmc-ux-tools:text:announce', {
+                detail: JSON.stringify(
+                    language ? { language, table: german } : { language: 'en', table: {} },
+                ),
+            }),
+        );
+    });
+    window.eval(textScript);
     window.eval(ruleScript);
     window.eval(script);
     await settle();
@@ -188,6 +203,29 @@ test('in another language the list is read with the texts Marketing Cloud hands 
     );
     assert.notEqual(textOf(window, 1, 'MFAState').className, '');
     assert.equal(textOf(window, 0, 'MFAState').className, '');
+});
+
+test('in German, the mouse-overs are written in German', async () => {
+    const window = await page(
+        { ENABLED: 'Aktiviert', DISABLED: 'Deaktiviert', NOT_ENROLLED: 'Nicht registriert' },
+        'de-DE',
+    );
+    assert.equal(
+        textOf(window, 2, 'LastSuccessfulLogin').title,
+        'SFMC UX Tools: Letzte Anmeldung am 01/02/2026 10:00. Prüfen Sie, ob dieser Benutzer den Zugriff noch benötigt.',
+    );
+    assert.equal(
+        textOf(window, 0, 'LastSuccessfulLogin').title,
+        'SFMC UX Tools: Letzte Anmeldung am 01/02/2026 10:00.',
+    );
+    assert.equal(
+        textOf(window, 1, 'MFAState').title,
+        'SFMC UX Tools: Dieser Benutzer hat keine Multi-Faktor-Authentifizierung eingerichtet.',
+    );
+    assert.equal(
+        textOf(window, 3, 'ActiveFlag').title,
+        'SFMC UX Tools: ausgegraut, weil dieser Benutzer deaktiviert ist.',
+    );
 });
 
 test('MFA not enrolled is flagged only for enabled users', async () => {

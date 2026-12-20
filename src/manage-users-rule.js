@@ -8,6 +8,9 @@
 (() => {
     'use strict';
 
+    // the texts in the language of the user, from text.js or text-page.js, the first script of the
+    // manifest entry. Without it the English texts are shown as they are written here
+    const { t } = globalThis.sfmcUxToolsText ?? { t: (english) => english };
     const ADMINISTRATION = '/Content/Administration/';
     // the pages this works on, and those it reads from or saves with, below ADMINISTRATION
     const PAGES = {
@@ -59,26 +62,48 @@
     const NODE_BOX = /\['ShowCheckBox',(\w+)\]/;
     const NODE_TICK = /\['Checked',(?:1|true)\]/;
 
-    const REASONS = {
-        own: 'This is your own user. The extension never removes your own access.',
-        ownUnknown:
-            'It could not be found out which user is your own, so nothing can be removed here.',
-        target: 'This user cannot get that business unit as the default one.',
-        grey: 'The user is also in a business unit that you have no access to. It is not certain that a save here would keep the user in it, so the extension does not change this user.',
-        targetGrey:
-            'Marketing Cloud shows you this business unit without a checkbox, so you cannot change it.',
-        targetMissing: 'Marketing Cloud does not offer this on the user’s page.',
-        fixed: 'The user has a role that you cannot change. It is not certain that a save here would keep it, so the extension does not change this user.',
-        lastAdministrator:
-            'No other enabled person would be left with this administrator role. Give it to someone else first.',
-        already: 'Already assigned.',
-        gone: 'No longer assigned.',
-        noContext: 'The user does not have this business unit.',
-        usersUnread:
-            'The user also has a role for all business units, and the list of users could not be read completely. So it is not certain which roles the user has in this business unit alone, and a save could change that.',
-        namesake:
-            'The user also has a role for all business units, and another user or business unit has a name that looks the same in Marketing Cloud’s lists. So it is not certain which roles the user has in this business unit alone, and a save could change that.',
+    // why a change is refused. Each is read when it is said, in the language of the user, which
+    // is not known yet when this script starts
+    const REASON_TEXTS = {
+        own: () => t('This is your own user. The extension never removes your own access.'),
+        ownUnknown: () =>
+            t('It could not be found out which user is your own, so nothing can be removed here.'),
+        target: () => t('This user cannot get that business unit as the default one.'),
+        grey: () =>
+            t(
+                'The user is also in a business unit that you have no access to. It is not certain that a save here would keep the user in it, so the extension does not change this user.',
+            ),
+        targetGrey: () =>
+            t(
+                'Marketing Cloud shows you this business unit without a checkbox, so you cannot change it.',
+            ),
+        targetMissing: () => t('Marketing Cloud does not offer this on the user’s page.'),
+        fixed: () =>
+            t(
+                'The user has a role that you cannot change. It is not certain that a save here would keep it, so the extension does not change this user.',
+            ),
+        lastAdministrator: () =>
+            t(
+                'No other enabled person would be left with this administrator role. Give it to someone else first.',
+            ),
+        already: () => t('Already assigned.'),
+        gone: () => t('No longer assigned.'),
+        noContext: () => t('The user does not have this business unit.'),
+        usersUnread: () =>
+            t(
+                'The user also has a role for all business units, and the list of users could not be read completely. So it is not certain which roles the user has in this business unit alone, and a save could change that.',
+            ),
+        namesake: () =>
+            t(
+                'The user also has a role for all business units, and another user or business unit has a name that looks the same in Marketing Cloud’s lists. So it is not certain which roles the user has in this business unit alone, and a save could change that.',
+            ),
     };
+    const REASONS = Object.defineProperties(
+        {},
+        Object.fromEntries(
+            Object.entries(REASON_TEXTS).map(([name, get]) => [name, { get, enumerable: true }]),
+        ),
+    );
 
     /**
      * Puts a text on one line.
@@ -210,18 +235,21 @@
     function settle(count, checked) {
         const found = checked.filter((item) => item.isConfirmed);
         if (checked.some((item) => item.isUnread)) {
-            return { reason: 'The page of a user with this name could not be read.' };
+            return { reason: t('The page of a user with this name could not be read.') };
         }
         if (found.length === count) {
             return { found };
         }
         if (checked.length === 0) {
-            return { reason: 'No user with this name was found in the list of users.' };
+            return { reason: t('No user with this name was found in the list of users.') };
         }
         return {
             reason: found.length
-                ? `${count === 1 ? 'This entry fits' : `These ${count} entries fit`} ${found.length} users, so it is not certain who it is.`
-                : 'The user’s own page does not show this assignment.',
+                ? t(
+                      '{count, plural, one {This entry fits} other {These # entries fit}} {users} users, so it is not certain who it is.',
+                      { count, users: found.length },
+                  )
+                : t('The user’s own page does not show this assignment.'),
         };
     }
 

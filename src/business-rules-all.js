@@ -20,7 +20,20 @@
     const engine = globalThis.sfmcUxToolsAllBus;
     // the texts in the language of the user, from text.js; English without it
     const { t } = globalThis.sfmcUxToolsText ?? { t: (english) => english };
-    const { NAME, NO_NOTE, NO_DEFAULT, make, icon, entry, reading, plain, legend, folded } = shared;
+    const {
+        NAME,
+        NO_NOTE,
+        NO_DEFAULT,
+        make,
+        icon,
+        entry,
+        reading,
+        plain,
+        described,
+        descriptionOf,
+        legend,
+        folded,
+    } = shared;
     // where the comparison is kept, in the tab's session storage (written by all-bus-both.js)
     const RESULT = 'sfmcUxToolsRulesCompared';
     // what a business unit that does not send a rule shows for it
@@ -112,7 +125,7 @@
                     most,
                     isDiffering: counts.size > 1,
                     byDefault,
-                    description: result.descriptions?.[name] ?? '',
+                    ...described(name, result.descriptions?.[name] ?? ''),
                 };
             });
     }
@@ -129,9 +142,13 @@
             (item) =>
                 (!isOnlyDiffering || item.isDiffering) &&
                 (!words ||
-                    [item.name, item.description, item.about?.note ?? '', ...item.cells].some(
-                        (value) => value.toLowerCase().includes(words),
-                    )),
+                    [
+                        item.name,
+                        item.description,
+                        item.original,
+                        item.about?.note ?? '',
+                        ...item.cells,
+                    ].some((value) => value.toLowerCase().includes(words))),
         );
     }
 
@@ -154,7 +171,7 @@
                     value: (item) => item.cells[index],
                 })),
                 { title: t('Default'), value: (item) => item.byDefault },
-                { title: t('Salesforce description'), value: (item) => item.description },
+                { title: t('Salesforce description'), value: (item) => item.original },
                 {
                     title: t('What it means (SFMC UX Tools)'),
                     value: (item) => item.about?.note ?? NO_NOTE,
@@ -234,10 +251,10 @@
                 );
                 description.append(added);
                 if (item.description) {
-                    description.append(folded(item.description));
+                    description.append(folded(descriptionOf(item)));
                 }
             } else {
-                description.append(item.description);
+                description.append(descriptionOf(item));
             }
             row.append(make('td', undefined, item.byDefault), description);
             list.append(row);

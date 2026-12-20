@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom';
 
 const read = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 const map = read('business-rules-map.js');
+const descriptions = read('business-rules-descriptions.js');
 const script = read('business-rules.js');
 const auditTrail = read('audit-trail.js');
 const csv = read('csv.js');
@@ -72,10 +73,13 @@ const RULES = [
  * Runs the scripts in a page with the user menu.
  *
  * @param {() => {status?: number, body?: unknown, isDown?: boolean, isHeld?: boolean}} answer what Marketing Cloud answers
- * @param {{withAuditTrail?: boolean, language?: string}} [options] whether the Audit Trail entry runs too, before this one, and the language of the Marketing Cloud user, as its page writes it
+ * @param {{withAuditTrail?: boolean, language?: string, withDescriptions?: boolean}} [options] whether the Audit Trail entry runs too, before this one, the language of the Marketing Cloud user, as its page writes it, and whether the extension's own descriptions of the rules are loaded
  * @returns {Promise.<object>} the page, what was asked, and helpers
  */
-async function page(answer, { withAuditTrail = false, language = '' } = {}) {
+async function page(
+    answer,
+    { withAuditTrail = false, language = '', withDescriptions = false } = {},
+) {
     const { window } = new JSDOM(
         `<!doctype html><html lang="${language}"><body>${MENU}</body></html>`,
         {
@@ -136,6 +140,9 @@ async function page(answer, { withAuditTrail = false, language = '' } = {}) {
     }
     window.eval(csv);
     window.eval(map);
+    if (withDescriptions) {
+        window.eval(descriptions);
+    }
     window.eval(script);
     // the entry is added once the language of the user is known
     await tick();
@@ -538,6 +545,11 @@ test('the manifest runs the map before the script, with its stylesheet, on the M
     assert.deepEqual(entry.matches, ['https://*.exacttarget.com/cloud/*']);
     assert.deepEqual(entry.include_globs, ['https://mc.*']);
     assert.ok(entry.js.indexOf('business-rules-map.js') < entry.js.indexOf('business-rules.js'));
+    assert.ok(
+        entry.js.includes('business-rules-descriptions.js') &&
+            entry.js.indexOf('business-rules-descriptions.js') <
+                entry.js.indexOf('business-rules.js'),
+    );
     assert.ok(entry.js.indexOf('audit-trail.js') < entry.js.indexOf('business-rules.js'));
     assert.ok(entry.js.indexOf('csv.js') < entry.js.indexOf('business-rules.js'));
     assert.ok(entry.css.includes('business-rules.css'));
@@ -608,4 +620,49 @@ test('in German, the entry, the panel and its rules are drawn in German', async 
         tab.row('MultiUserConnect').querySelector('summary').textContent,
         'Was Salesforce dazu sagt',
     );
+});
+
+// a rule the extension describes in its own words, spelled in another case than in its table
+const DESCRIBED = [RULE('DUPSUBCHECK', { data: 1, dataDefault: 1 }), RULE('ExampleOff')];
+
+test('the extension’s own description replaces Marketing Cloud’s, which shows on hover; the search finds both', async () => {
+    const tab = await page(() => rules(DESCRIBED), { withDescriptions: true });
+    await tab.open();
+    const cell = tab.cells(tab.row('DUPSUBCHECK'))[4];
+    const own = cell.querySelector('.sfmc-ux-tools-rules-own-description');
+    assert.match(own.textContent, /^Makes sure a subscriber who is on several of the lists/);
+    assert.doesNotMatch(cell.textContent, /Made-up description/);
+    assert.equal(
+        own.title,
+        'Marketing Cloud’s own description: Made-up description of DUPSUBCHECK.',
+    );
+    const search = tab.panel().querySelector('input[type="search"]');
+    const names = (words) => {
+        search.value = words;
+        search.dispatchEvent(new tab.window.Event('input'));
+        return tab.rows().map((row) => tab.cells(row)[0].textContent);
+    };
+    assert.deepEqual(names('several of the lists'), ['DUPSUBCHECK']);
+    assert.deepEqual(names('description of DUPSUBCHECK'), ['DUPSUBCHECK']);
+});
+
+test('in German, the extension’s own description and the hover are German', async () => {
+    const tab = await page(() => rules(DESCRIBED), { withDescriptions: true, language: 'de-DE' });
+    await tab.open();
+    const own = tab
+        .cells(tab.row('DUPSUBCHECK'))[4]
+        .querySelector('.sfmc-ux-tools-rules-own-description');
+    assert.match(own.textContent, /^Sorgt dafür, dass ein Abonnent/);
+    assert.equal(
+        own.title,
+        'Marketing Clouds eigene Beschreibung: Made-up description of DUPSUBCHECK.',
+    );
+});
+
+test('a rule the extension does not describe keeps Marketing Cloud’s description, without a hover', async () => {
+    const tab = await page(() => rules(DESCRIBED), { withDescriptions: true });
+    await tab.open();
+    const cell = tab.cells(tab.row('ExampleOff'))[4];
+    assert.ok(cell.textContent.startsWith('Made-up description of ExampleOff.'));
+    assert.equal(cell.querySelector('.sfmc-ux-tools-rules-own-description'), null);
 });

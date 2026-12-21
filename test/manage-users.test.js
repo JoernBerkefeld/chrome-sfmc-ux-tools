@@ -585,6 +585,24 @@ test('the bar says that users are still being found, and stops saying so', async
     assert.equal(status.classList.contains('sfmc-ux-tools-manage-users-busy'), false);
 });
 
+test('the page’s own list gets the height the bar leaves, not that of the whole window', async () => {
+    const of = account([person('11', 'Alex Example', { direct: [ROLE] }), person('1', 'Me')]);
+    for (const page of ['role', 'unit']) {
+        const { document } = await detail(page, of);
+        const style = document.createElement('style');
+        style.textContent = read('../src/manage-users.css');
+        const form = document.createElement('form');
+        // as Marketing Cloud's script leaves it: as high as the window
+        form.innerHTML = '<div id="page-content" style="height: 1503px"></div>';
+        document.head.append(style);
+        document.body.append(form);
+        const { getComputedStyle } = document.defaultView;
+        assert.equal(getComputedStyle(document.body).display, 'flex', page);
+        assert.equal(getComputedStyle(form).display, 'flex', page);
+        assert.equal(getComputedStyle(form.firstChild).height, 'auto', page);
+    }
+});
+
 test('without the own user nothing can be removed', async () => {
     const at = await detail(
         'role',

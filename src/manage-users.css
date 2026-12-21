@@ -1,8 +1,30 @@
 /*
  * SFMC UX Tools — the bar, checkboxes and dialog on the pages "Manage Assignments" of a role and
- * "Manage Users" of a business unit. Every rule starts with a class of the script, so that nothing
- * of Marketing Cloud itself is restyled.
+ * "Manage Users" of a business unit. Every rule starts with a class of the script. Of Marketing
+ * Cloud itself only the height of these two pages is changed, see below.
  */
+/*
+ * Marketing Cloud's page hides what is beyond the window and lets its part #page-content scroll. A
+ * script of the page gives that part the height of the whole window, as if there were no bar: its
+ * end, with the last users, was pushed out of the window by as much as the bar is high. So the bar
+ * and the page share the window, and the page's own part gets what the bar leaves.
+ */
+.sfmc-ux-tools-manage-users-page,
+.sfmc-ux-tools-manage-users-page > form {
+    display: flex;
+    flex-direction: column;
+}
+.sfmc-ux-tools-manage-users-page > form,
+.sfmc-ux-tools-manage-users-page > form > #page-content {
+    flex: 1 1 0;
+    height: auto !important;
+    min-height: 0;
+}
+.sfmc-ux-tools-manage-users-page > .sfmc-ux-tools-manage-users-bar {
+    flex: none;
+    max-height: 65%;
+    overflow-y: auto;
+}
 .sfmc-ux-tools-manage-users-bar {
     align-items: center;
     background: #f3f3f3;
@@ -133,9 +155,10 @@ select.sfmc-ux-tools-manage-users-wrong {
     padding-left: 20px;
 }
 /* the users picked for adding: the list scrolls by itself, so that Save and the page's own lists
-   below it stay in view however many are picked */
+   below it stay in view however many are picked. In a low window it leaves room for the other parts
+   of the bar, which take about 350px */
 .sfmc-ux-tools-manage-users-panel > .sfmc-ux-tools-manage-users-list {
-    max-height: 30vh;
+    max-height: clamp(60px, 65vh - 350px, 30vh);
     overflow-y: auto;
 }
 .sfmc-ux-tools-manage-users-list li {

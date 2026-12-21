@@ -1822,6 +1822,7 @@
         }
         count();
         buildPanel();
+        document.body.classList.add(`${NAME}-page`);
         document.body.prepend(bar);
     }
 

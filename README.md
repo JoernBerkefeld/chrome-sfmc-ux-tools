@@ -152,13 +152,13 @@ While you type code, a small list offers what fits. Pick an entry and it is writ
 - **Keys in the list**: the arrow keys move, **Enter** or **Tab** picks, **Esc** closes. In the script activity, **Page Up**, **Page Down**, **Home** and **End** work as well.
 - **Not covered yet**: in browser scripts, what belongs to a value, such as the functions of `document`.
 - **In Marketing Cloud Next**: every AMPscript function, also the ones the editor leaves out. While you type a function name inside `%%[ ]%%` or `%%= =%%`, and on **Ctrl+Space** there, the extension suggests all 64 AMPscript functions Marketing Cloud Next has.
-    - The editor's own list only opens at the moment you type `%%=` or `%%[`. While it is open, ours stays away.
-    - **Handlebars helpers:** inside `{{ }}`, while you type a name and on **Ctrl+Space**, the extension suggests the helpers Marketing Cloud Next has. Picking one writes its name and a blank.
-        - After `{{#` only helpers that open a block are offered, such as `if` and `each`. Picked without the `#`, such a helper brings it along.
-        - Nothing is offered where no helper goes: after `{{/`, `{{>` and `{{!`, and where a field stands, as after the helper in `{{uppercase …}}`.
-        - While the editor's own list is open, ours stays away here too.
-    - The editor's own list offers 37 AMPscript functions. These 27 are missing from it; with the extension you get them suggested, explained and with help for their inputs: `Base64Decode`, `Base64Encode`, `BeginImpressionRegion`, `BuildRowSetFromString`, `BuildRowSetFromXML`, `Char`, `ClaimRow`, `ClaimRowValue`, `ContentBlockByID`, `ContentBlockByKey`, `ContentBlockByName`, `DatePart`, `Domain`, `EndImpressionRegion`, `GUID`, `IsEmailAddress`, `IsNullDefault`, `MD5`, `RaiseError`, `RegExMatch`, `ReplaceList`, `RetrieveSalesforceObjects`, `SHA1`, `SHA256`, `SHA512`, `StringToHex`, `URLEncode`.
-    - Counted in the editor of an email content block in November 2026; Salesforce may add to its lists at any time.
+  - The editor's own list only opens at the moment you type `%%=` or `%%[`. While it is open, ours stays away.
+  - **Handlebars helpers:** inside `{{ }}`, while you type a name and on **Ctrl+Space**, the extension suggests the helpers Marketing Cloud Next has. Picking one writes its name and a blank.
+    - After `{{#` only helpers that open a block are offered, such as `if` and `each`. Picked without the `#`, such a helper brings it along.
+    - Nothing is offered where no helper goes: after `{{/`, `{{>` and `{{!`, and where a field stands, as after the helper in `{{uppercase …}}`.
+    - While the editor's own list is open, ours stays away here too.
+  - The editor's own list offers 37 AMPscript functions. These 27 are missing from it; with the extension you get them suggested, explained and with help for their inputs: `Base64Decode`, `Base64Encode`, `BeginImpressionRegion`, `BuildRowSetFromString`, `BuildRowSetFromXML`, `Char`, `ClaimRow`, `ClaimRowValue`, `ContentBlockByID`, `ContentBlockByKey`, `ContentBlockByName`, `DatePart`, `Domain`, `EndImpressionRegion`, `GUID`, `IsEmailAddress`, `IsNullDefault`, `MD5`, `RaiseError`, `RegExMatch`, `ReplaceList`, `RetrieveSalesforceObjects`, `SHA1`, `SHA256`, `SHA512`, `StringToHex`, `URLEncode`.
+  - Counted in the editor of an email content block in November 2026; Salesforce may add to its lists at any time.
 
 ### Explanations when you point at code
 
@@ -172,8 +172,8 @@ While you type code, a small list offers what fits. Pick an entry and it is writ
 - **You can move the mouse into the box** to scroll it or click a link.
 - Nothing is shown inside browser scripts.
 - **In Marketing Cloud Next**: every AMPscript function Marketing Cloud Next has is explained.
-    - The editor explains 41 functions itself, in one sentence each. While the mouse is on AMPscript, the extension hides that box and shows its own, so you never get two explanations at once. On a Handlebars helper it is the same: our box explains the helper, with its inputs and an example, and says where Marketing Cloud Next behaves differently from Salesforce's documentation. On a field inside `{{ }}`, which only the editor knows, the editor's box stays.
-    - 23 functions that came with API version 68 get no explanation from the editor at all. For those, ours is the only one: `Base64Decode`, `Base64Encode`, `BeginImpressionRegion`, `BuildRowSetFromString`, `BuildRowSetFromXML`, `Char`, `ClaimRow`, `ClaimRowValue`, `DatePart`, `Domain`, `EndImpressionRegion`, `GUID`, `IsEmailAddress`, `IsNullDefault`, `LookupOrderedRows`, `LookupRows`, `MD5`, `RegExMatch`, `SHA1`, `SHA256`, `SHA512`, `StringToHex`, `URLEncode`.
+  - The editor explains 41 functions itself, in one sentence each. While the mouse is on AMPscript, the extension hides that box and shows its own, so you never get two explanations at once. On a Handlebars helper it is the same: our box explains the helper, with its inputs and an example, and says where Marketing Cloud Next behaves differently from Salesforce's documentation. On a field inside `{{ }}`, which only the editor knows, the editor's box stays.
+  - 23 functions that came with API version 68 get no explanation from the editor at all. For those, ours is the only one: `Base64Decode`, `Base64Encode`, `BeginImpressionRegion`, `BuildRowSetFromString`, `BuildRowSetFromXML`, `Char`, `ClaimRow`, `ClaimRowValue`, `DatePart`, `Domain`, `EndImpressionRegion`, `GUID`, `IsEmailAddress`, `IsNullDefault`, `LookupOrderedRows`, `LookupRows`, `MD5`, `RegExMatch`, `SHA1`, `SHA256`, `SHA512`, `StringToHex`, `URLEncode`.
 
 ### Which box is the extension's
 
@@ -213,42 +213,42 @@ The extension checks your AMPscript and SSJS while you type.
 - **Fixed in the script activity:** Marketing Cloud's own check marked the `<script runat="server">` tag as an error although it is correct. That false error is gone. **Validate Syntax** still asks Marketing Cloud as before.
 - **SQL query activity**: your query is checked while you type, without a click on **Validate Syntax**.
 
-    ![The SQL query activity in Automation Studio: an unknown field is underlined in red, a box under the mouse says the column name is invalid, and "1 error" is shown next to the { } button instead of Validate Syntax](images/sql-check.png)
+  ![The SQL query activity in Automation Studio: an unknown field is underlined in red, a box under the mouse says the column name is invalid, and "1 error" is shown next to the { } button instead of Validate Syntax](images/sql-check.png)
 
-    - **A status tells you the result:** next to the **{ }** button, marked with the extension's icon, you read **Checking…**, **No problems found**, or how many errors and hints there are, such as **2 errors, 1 hint**. It is always about the text that is in the editor right now, and it is empty while the query is empty.
-    - **The Validate Syntax button is hidden while there is a query:** the status says what a click on it would say, so the button is not needed. While the query is empty, nothing is checked and the button stays.
-    - **When the button comes back:** if Marketing Cloud gives no answer, the status says **Could not check** and **Validate Syntax** is shown again, so you can always check by hand. The extension tries again the next time you type.
-    - **What is found:** mistakes in the SQL itself, a data extension or data view that does not exist, and a field that does not exist in it.
-    - **Who checks:** Marketing Cloud itself. The extension sends the query to the same check that the **Validate Syntax** button uses, a moment after you stop typing, and nowhere else.
-    - **Where you see it:** a mark next to the line number, and an underline on a wrong name wherever it stands in the query.
-    - **How you read the message:** rest the mouse on the underline or on the mark. The message opens in the extension's box, right at that place, like the box for a mistake in the script activity.
-    - **Hints too:** Marketing Cloud's hints, such as a missing `WHERE`, are shown in yellow at the place they name.
-    - **One wrong field at a time:** Marketing Cloud names only one unknown field per check. Fix it and the next one shows up.
-    - **When Marketing Cloud does not say where:** the mark is at the start of the query.
+  - **A status tells you the result:** next to the **{ }** button, marked with the extension's icon, you read **Checking…**, **No problems found**, or how many errors and hints there are, such as **2 errors, 1 hint**. It is always about the text that is in the editor right now, and it is empty while the query is empty.
+  - **The Validate Syntax button is hidden while there is a query:** the status says what a click on it would say, so the button is not needed. While the query is empty, nothing is checked and the button stays.
+  - **When the button comes back:** if Marketing Cloud gives no answer, the status says **Could not check** and **Validate Syntax** is shown again, so you can always check by hand. The extension tries again the next time you type.
+  - **What is found:** mistakes in the SQL itself, a data extension or data view that does not exist, and a field that does not exist in it.
+  - **Who checks:** Marketing Cloud itself. The extension sends the query to the same check that the **Validate Syntax** button uses, a moment after you stop typing, and nowhere else.
+  - **Where you see it:** a mark next to the line number, and an underline on a wrong name wherever it stands in the query.
+  - **How you read the message:** rest the mouse on the underline or on the mark. The message opens in the extension's box, right at that place, like the box for a mistake in the script activity.
+  - **Hints too:** Marketing Cloud's hints, such as a missing `WHERE`, are shown in yellow at the place they name.
+  - **One wrong field at a time:** Marketing Cloud names only one unknown field per check. Fix it and the next one shows up.
+  - **When Marketing Cloud does not say where:** the mark is at the start of the query.
 
 - **A `<script>` that will be lost** (Content Builder): Marketing Cloud removes JavaScript for the browser from emails, email templates and content blocks when it saves them, and still says the save worked. The extension underlines the opening `<script>` tag.
 
-    ![A made-up email in the code view: the opening <script> tag of a script for the browser is underlined in red, and the box above it says that Marketing Cloud removes this script, tag and content, when you save, that the editor may still show it afterwards, and that runat="server" may be missing](images/lost-script.png)
+  ![A made-up email in the code view: the opening <script> tag of a script for the browser is underlined in red, and the box above it says that Marketing Cloud removes this script, tag and content, when you save, that the editor may still show it afterwards, and that runat="server" may be missing](images/lost-script.png)
 
-    - **Red** in an email and an email template, also in a block you edit inside an email.
-    - **Yellow** in a content block on its own: it may have been meant for a CloudPage, but the block loses the script when it is saved all the same.
-    - **Not marked:** server-side scripts (`<script runat="server">`), AMPscript, and everything in CloudPages, which keeps such scripts.
-    - **Good to know:** after the save the editor may still show the tag although the stored content no longer has it. If you meant server-side JavaScript, add `runat="server"` to the tag.
+  - **Red** in an email and an email template, also in a block you edit inside an email.
+  - **Yellow** in a content block on its own: it may have been meant for a CloudPage, but the block loses the script when it is saved all the same.
+  - **Not marked:** server-side scripts (`<script runat="server">`), AMPscript, and everything in CloudPages, which keeps such scripts.
+  - **Good to know:** after the save the editor may still show the tag although the stored content no longer has it. If you meant server-side JavaScript, add `runat="server"` to the tag.
 
 - **A tag typed into the text editor** (Content Builder): the **Content** tab of a free form block and a text block is a text editor. A tag typed there, such as `<script>` or `<div>`, is saved as plain text: readers see it as written, and code in it never runs.
 
-    ![The Content tab of a made-up free form block: a note above the text editor says that "<script>" and one more look like HTML tags, are saved as plain text and belong in the HTML Editor tab; in the text, the typed <script> and </script> are underlined in yellow](images/rich-text.png)
+  ![The Content tab of a made-up free form block: a note above the text editor says that "<script>" and one more look like HTML tags, are saved as plain text and belong in the HTML Editor tab; in the text, the typed <script> and </script> are underlined in yellow](images/rich-text.png)
 
-    - **Yellow underline** on every piece of text that looks like an HTML tag.
-    - **A note above the editor** says what happens and that HTML and code belong in the HTML Editor tab of the block.
-    - **Not marked:** formatting made with the editor's buttons, comparisons such as `a < b`, and AMPscript in `%%[ ]%%` and `%%= =%%`.
-    - **Only a warning:** saving works as before.
+  - **Yellow underline** on every piece of text that looks like an HTML tag.
+  - **A note above the editor** says what happens and that HTML and code belong in the HTML Editor tab of the block.
+  - **Not marked:** formatting made with the editor's buttons, comparisons such as `a < b`, and AMPscript in `%%[ ]%%` and `%%= =%%`.
+  - **Only a warning:** saving works as before.
 
 - **Not covered**: what is inside a browser script is not checked, and there is no list of all problems yet.
 - **In Marketing Cloud Next**: AMPscript that Marketing Cloud Next does not support is underlined, such as a function that only Engagement has, and so is server-side JavaScript. Point at the underline to read why.
-    - **Handlebars too:** a helper that Marketing Cloud Next does not have, and a helper written in the wrong case (`properCase` instead of `propercase`), are underlined. So are a block closed with the wrong name, a block that is never closed, and an expression without its `}}`.
+  - **Handlebars too:** a helper that Marketing Cloud Next does not have, and a helper written in the wrong case (`properCase` instead of `propercase`), are underlined. So are a block closed with the wrong name, a block that is never closed, and an expression without its `}}`.
 
-        ![The HTML component of Marketing Cloud Next's content editor with made-up Handlebars: the closing tag {{/each}} is underlined in red, and the box above it says that it does not close {{#if}} from line 1 and that {{/if}} is expected; on the next line, {{properCase FirstName}} is underlined in yellow](images/next-handlebars.png)
+    ![The HTML component of Marketing Cloud Next's content editor with made-up Handlebars: the closing tag {{/each}} is underlined in red, and the box above it says that it does not close {{#if}} from line 1 and that {{/if}} is expected; on the next line, {{properCase FirstName}} is underlined in yellow](images/next-handlebars.png)
 
 ### One-click fixes
 
@@ -329,7 +329,7 @@ In Journey Builder:
 - **Journeys have no key field at all.** Journey Builder makes up a random key when you save a new journey, and the key of a journey can never be changed afterwards. With the extension, the journey is saved with a key made from its name instead.
 - **You can see and change the key before you save.** The details below the journey's name (Description, Status, Version, …) get a **Key** field. It opens by itself for a new journey, shows the key made from the name, and follows the name while you type. Type your own key there if you want another one.
 
-    ![The header of a new journey named "Spring Sale – Café Newsletter"; its details below the name are open and show, next to Description, a Key field with "Spring_Sale_Cafe_Newsletter"](images/journey-key.png)
+  ![The header of a new journey named "Spring Sale – Café Newsletter"; its details below the name are open and show, next to Description, a Key field with "Spring_Sale_Cafe_Newsletter"](images/journey-key.png)
 
 - **You can read the key of a saved journey.** Once the journey is saved, the same place shows its key as text. Click it to mark the whole key, then copy it. Open the details with the small arrow next to the journey's name. This also works with readable keys switched off.
 - **API events show their key but do not let you change it.** With the extension, the **Event Definition Key** of a new API event is a field you can type in, with the same look as the **Activity Name** field next to it. It starts with a key made from the event's name.
@@ -373,10 +373,10 @@ Marketing Cloud shows many dates in another time zone than yours, or always the 
 ![Contact Builder's list of data extensions in a made-up folder Newsletters for a user in the time zone of Central Europe: the summer dates are an hour later than Marketing Cloud wrote them, such as 24/07/2026, 13:41, the winter dates such as 10/12/2026, 9:15 stay as they are, and the box under the mouse at 01/06/2026, 0:30 says that Marketing Cloud wrote 31/05/2026, 23:30](images/dates-corrected.png)
 
 - **Wrong times are corrected:**
-    - **Contact Builder:** the list of data extensions and the properties of one are an hour off for dates in the other half of the year (summer time or winter time).
-    - **Email Studio, Recent Items:** Marketing Cloud shows US Central time. You now see your own.
-    - **Journey Builder, list of journeys:** **Last Modified** follows the time zone of your computer. It now follows your Marketing Cloud user.
-    - **Automation Studio, Activities:** created and modified follow the time zone of your computer and are always written the American way. Both now follow your Marketing Cloud user.
+  - **Contact Builder:** the list of data extensions and the properties of one are an hour off for dates in the other half of the year (summer time or winter time).
+  - **Email Studio, Recent Items:** Marketing Cloud shows US Central time. You now see your own.
+  - **Journey Builder, list of journeys:** **Last Modified** follows the time zone of your computer. It now follows your Marketing Cloud user.
+  - **Automation Studio, Activities:** created and modified follow the time zone of your computer and are always written the American way. Both now follow your Marketing Cloud user.
 - **Right times are written your way:** Automation Studio's **History**, the dates on an automation's own page, **Modified** in CloudPages and **Last Updated** in MobileConnect.
 - **Point at a date** to read what Marketing Cloud wrote.
 - **A date that is already right says so:** point at it and the mouse-over tells you that the extension checked it. A date without any mouse-over from the extension could not be checked.
@@ -458,11 +458,11 @@ An automation can send an email when it fails, skips a run or completes. Marketi
 - **Point at the symbol** to read the addresses and notes.
 - **Select automations** with the checkbox in front of each one, or all that the list shows with **Select all**. When the list changes, for example after a search, the selection is cleared.
 - **Edit notifications** of all selected automations at once. For each of the two emails, the window lists every address that is in use, and in how many of the selected automations.
-    - **Add to all** gives an address to the automations that do not have it yet.
-    - **Remove from all** takes one address away, **Remove all** every address.
-    - **A new address** is typed into the field below the list and goes to all selected automations.
-    - **Undo** on a row takes your choice back. Rows that will change are green (added) or red and struck through (removed).
-    - **A new note** can be written for everybody who gets the email.
+  - **Add to all** gives an address to the automations that do not have it yet.
+  - **Remove from all** takes one address away, **Remove all** every address.
+  - **A new address** is typed into the field below the list and goes to all selected automations.
+  - **Undo** on a row takes your choice back. Rows that will change are green (added) or red and struck through (removed).
+  - **A new note** can be written for everybody who gets the email.
 - **Type or paste many addresses at once:** a comma, a semicolon, a space, Enter or a click outside the field ends an address. What is not an email address is marked.
 - **See it before it is saved:** the window lists for each automation what it has now and what it will have. Nothing is saved before you confirm.
 - **Each automation is checked twice:** it is read again right before it is changed, and after. If somebody else changed its notifications meanwhile, it is skipped.
@@ -512,16 +512,16 @@ Automation Studio shows the schedule of one automation at a time. There is no pl
 - **A run that happened is as long as it really took,** at least one line of text so that it can be read. Point at it to read its start and its end to the second, and how long it took.
 - **A run that is still to come is as long as the automation took on average so far.** Its hover says the average and over how many runs. An automation that never ran gets one line.
 - **What differs from the plan is said:**
-    - **Started late:** the hover says **Planned for 6:15 AM, started 6:22:10 AM** when the run started in another minute than planned.
-    - **Started by hand:** the hover says so when a run was not started by the schedule.
-    - **Did not complete:** the run has a red border and shows the status Marketing Cloud gives it, for example **Error**.
-    - **No run found:** a run that today's schedule expected but that is not there is a dashed outline. The schedule of earlier days cannot be read, so this only shows after the first run of that automation the calendar has read.
+  - **Started late:** the hover says **Planned for 6:15 AM, started 6:22:10 AM** when the run started in another minute than planned.
+  - **Started by hand:** the hover says so when a run was not started by the schedule.
+  - **Did not complete:** the run has a red border and shows the status Marketing Cloud gives it, for example **Error**.
+  - **No run found:** a run that today's schedule expected but that is not there is a dashed outline. The schedule of earlier days cannot be read, so this only shows after the first run of that automation the calendar has read.
 - **Paused automations** show their real runs before now and nothing after now.
 - **Month** shows up to three lines per day (four if that is all there is), one per automation, with the time or the number of runs.
-    - **+6 more** opens that day. So does a click on the day's number.
-    - **Automations that run several times on every day** stand in one row above the month instead of in every day, for example **Import orders · Every hour**. They only show in a day where a run failed or is missing.
-    - **A red badge** such as **1 failed** says how many runs did not complete on that day. Those lines come first.
-    - **Automations that run more often than once an hour:** their real runs are not read for the month, so a failed run of theirs may only show in the day and the week view.
+  - **+6 more** opens that day. So does a click on the day's number.
+  - **Automations that run several times on every day** stand in one row above the month instead of in every day, for example **Import orders · Every hour**. They only show in a day where a run failed or is missing.
+  - **A red badge** such as **1 failed** says how many runs did not complete on that day. Those lines come first.
+  - **Automations that run more often than once an hour:** their real runs are not read for the month, so a failed run of theirs may only show in the day and the week view.
 - **Every automation has its own colour,** always the same one, in every view and for every user. The colour is calculated from the automation, nothing is stored.
 - **⚠ marks automations that run more often than once an hour.** They can use up the automation runs of the account quickly. There can be good reasons for such a schedule; the sign only asks you to check. They are also listed below the calendar.
 - **Click a run** to open that automation in Automation Studio.
@@ -534,32 +534,33 @@ Automation Studio shows the schedule of one automation at a time. There is no pl
 - **Only automations with a schedule are shown.** Runs of automations without one, for example file drops, are not in the calendar.
 - **All business units in one calendar:** the button **All business units** shows the scheduled automations of every business unit you have access to.
 
-    ![The automation calendar for all business units, week of December 14 to 20, 2026, with six made-up business units ticked: a strip estimates 39,598 automation runs per year, 2.6 times what Pro includes, 87% of Corporate and 39% of Enterprise; the week counts the runs per start time, with ⚠ 15 runs at 6:00 AM on working days and ⚠ 15 runs · 1 failed on Wednesday, and a panel on the right lists the 15 automations of Wednesday 6:00 AM by business unit, one of them marked Error](images/automation-calendar-all.png)
+  ![The automation calendar for all business units, week of December 14 to 20, 2026, with six made-up business units ticked: a strip estimates 39,598 automation runs per year, 2.6 times what Pro includes, 87% of Corporate and 39% of Enterprise; the week counts the runs per start time, with ⚠ 15 runs at 6:00 AM on working days and ⚠ 15 runs · 1 failed on Wednesday, and a panel on the right lists the 15 automations of Wednesday 6:00 AM by business unit, one of them marked Error](images/automation-calendar-all.png)
 
-    - **Why the tab switches:** Marketing Cloud only answers for the business unit you are in. So the tab switches to each business unit, one after another, reads there, and switches back to where you started.
-    - **Nothing switches before you click Start.** The calendar first says what it will do and lists your other Marketing Cloud tabs, because each switch reloads them too. Save open work first.
-    - **What you see:** how many runs start at each time, for example **15 runs**. The longer the bar, the more runs. The week view shows the count alone and the time on hover; the day view also shows the time and the names of the first automations beside the bar. The view is there to find the times at which too much runs at once, and the times that are free.
-    - **⚠ marks a start time with more than 10 runs.**
-    - **Automations that run more often than once an hour are not counted,** because they start all the time. They are named below the calendar.
-    - **Start times a few minutes apart** stand below each other, so a bar can be a little lower than its exact time. The hover and the panel say the exact time.
-    - **Click a count** to open a panel on the right. It lists the automations that run at that time, sorted by business unit, each in its own colour. It stays open while you tick business units.
-    - **Tick boxes** above the calendar choose which business units are counted; all are ticked at first.
-    - **Day and week only:** there is no month view across business units.
-    - **Automation runs per year against the editions (new):** a strip above the calendar estimates how many automation runs the account has in a year.
-        - **One card per edition** shows what it includes per year: Pro 15,000, Corporate 45,000 and Enterprise 100,000. A bar in each card shows how much of that this account is likely to use, for example **61% used** or **4.1× the limit**. A card that is exceeded is orange.
-        - **It is an estimate:** the runs of the current month up to the moment you clicked **Start**, scaled to 365 days. The hover says how many runs and days it is based on.
-        - **What is counted:** scheduled automations. Automations that run more often than once an hour count with the runs their schedule plans. Automations started by a file drop or a trigger are not counted.
-        - **System automations are not counted:** Marketing Cloud creates automations for its own features, for example **1234567-_MobileSubscriptionView-PS** for Einstein Engagement Scoring, or the ones that send data to Data 360. The Salesforce help says that system automations do not count toward the limit. The hover says how many of their runs were left out. They are still shown in the calendar, because they do run at those times; the tick box **System automations** hides them.
-        - **How they are recognised:** all their activities are of the kind **Data Factory Utility**. Their names do not matter.
-        - **⚠ when the estimate is above all three editions.** As soon as it is above one of them, the hover says to ask your customer success manager or account executive for the real count and, if needed, about a change of licence, to avoid an unexpected bill.
-        - **Marketing Cloud does not say which edition an account has,** which is why all three are shown. A contract can name other numbers.
-    - **Before and after Start:** the real runs of the current month up to the moment you clicked **Start**, and the plan after it. Days of earlier months stay empty.
-    - **The lists below the calendar name the business unit** of each automation.
-    - **Automations that run more often than once an hour** show the plan there, also before that moment.
-    - **A run cannot be opened from there,** because an automation only opens in its own business unit.
-    - **It is a picture of that moment.** **Read again** reads all business units anew; **This business unit** goes back to the normal calendar.
-    - **Business units that could not be read are named** below the calendar. Only business units your user has access to can be read.
-    - **Kept only in the browser tab,** until you close it. Nothing is stored anywhere else.
+  - **Why the tab switches:** Marketing Cloud only answers for the business unit you are in. So the tab switches to each business unit, one after another, reads there, and switches back to where you started.
+  - **Nothing switches before you click Start.** The calendar first says what it will do and lists your other Marketing Cloud tabs, because each switch reloads them too. Save open work first.
+  - **What you see:** how many runs start at each time, for example **15 runs**. The longer the bar, the more runs. The week view shows the count alone and the time on hover; the day view also shows the time and the names of the first automations beside the bar. The view is there to find the times at which too much runs at once, and the times that are free.
+  - **⚠ marks a start time with more than 10 runs.**
+  - **Automations that run more often than once an hour are not counted,** because they start all the time. They are named below the calendar.
+  - **Start times a few minutes apart** stand below each other, so a bar can be a little lower than its exact time. The hover and the panel say the exact time.
+  - **Click a count** to open a panel on the right. It lists the automations that run at that time, sorted by business unit, each in its own colour. It stays open while you tick business units.
+  - **Tick boxes** above the calendar choose which business units are counted; all are ticked at first.
+  - **Day and week only:** there is no month view across business units.
+  - **Automation runs per year against the editions (new):** a strip above the calendar estimates how many automation runs the account has in a year.
+    - **One card per edition** shows what it includes per year: Pro 15,000, Corporate 45,000 and Enterprise 100,000. A bar in each card shows how much of that this account is likely to use, for example **61% used** or **4.1× the limit**. A card that is exceeded is orange.
+    - **It is an estimate:** the runs of the current month up to the moment you clicked **Start**, scaled to 365 days. The hover says how many runs and days it is based on.
+    - **What is counted:** scheduled automations. Automations that run more often than once an hour count with the runs their schedule plans. Automations started by a file drop or a trigger are not counted.
+    - **System automations are not counted:** Marketing Cloud creates automations for its own features, for example **1234567-\_MobileSubscriptionView-PS** for Einstein Engagement Scoring, or the ones that send data to Data 360. The Salesforce help says that system automations do not count toward the limit. The hover says how many of their runs were left out. They are still shown in the calendar, because they do run at those times; the tick box **System automations** hides them.
+    - **How they are recognised:** all their activities are of the kind **Data Factory Utility**. Their names do not matter.
+    - **⚠ when the estimate is above all three editions.** As soon as it is above one of them, the hover says to ask your customer success manager or account executive for the real count and, if needed, about a change of licence, to avoid an unexpected bill.
+    - **Marketing Cloud does not say which edition an account has,** which is why all three are shown. A contract can name other numbers.
+  - **Before and after Start:** the real runs of the current month up to the moment you clicked **Start**, and the plan after it. Days of earlier months stay empty.
+  - **The lists below the calendar name the business unit** of each automation.
+  - **Automations that run more often than once an hour** show the plan there, also before that moment.
+  - **A run cannot be opened from there,** because an automation only opens in its own business unit.
+  - **It is a picture of that moment.** **Read again** reads all business units anew; **This business unit** goes back to the normal calendar.
+  - **Business units that could not be read are named** below the calendar. Only business units your user has access to can be read.
+  - **Kept only in the browser tab,** until you close it. Nothing is stored anywhere else.
+
 - **Tick box System automations:** hides the automations that Marketing Cloud created for its own features, for example for Einstein, so that your own ones are easier to see. The tick box only appears if there are any, also in the calendar of one business unit. They are shown at first.
 - **Read only:** opening the calendar reads the list of automations and each scheduled automation once. The runs that happened are read for the days you look at, once per day; today is read again each time you open the calendar. **Read again** reads everything anew. It changes nothing.
 - **Only inside Marketing Cloud:** the button does not appear when Automation Studio is opened in a tab of its own.
@@ -603,15 +604,15 @@ Under **Setup → Platform Tools → Apps → Installed Packages**, the columns 
 ![Setup's list of installed packages with six made-up packages: Last Auth Call and Client Secret Expires in green, orange, red and grey bubbles; Demo Legacy Import has a red secret that expired 2 months ago with a yellow alert sign, and the web app Demo Newsletter Signup and the public app Demo Mobile Companion show a time where Marketing Cloud writes N/A](images/installed-packages.png)
 
 - **Client secret expires:**
-    - green: in more than 3 months;
-    - orange: in 2 weeks to 3 months;
-    - red: today or within 2 weeks;
-    - red with a yellow alert sign: already expired. It can no longer be used and needs to be rotated, or the package deleted.
-    - red without the sign: the active secret expired, but a staged secret is still valid. Point at it to see until when, then give the staged secret to every client and activate it.
+  - green: in more than 3 months;
+  - orange: in 2 weeks to 3 months;
+  - red: today or within 2 weeks;
+  - red with a yellow alert sign: already expired. It can no longer be used and needs to be rotated, or the package deleted.
+  - red without the sign: the active secret expired, but a staged secret is still valid. Point at it to see until when, then give the staged secret to every client and activate it.
 - **Last auth call:**
-    - green: used within the last 4 weeks;
-    - orange: used within the last 3 months;
-    - red: longer ago.
+  - green: used within the last 4 weeks;
+  - orange: used within the last 3 months;
+  - red: longer ago.
 - **Grey:** Marketing Cloud has no value.
 - **Web and public apps:** Marketing Cloud writes **N/A** as their last auth call, although it knows the time. The extension writes that time instead, the way the list writes the others (for example **2 months ago**), and colours it. Point at it to see that Marketing Cloud wrote **N/A** there.
 - **Point at a bubble** to read the exact date and time, and what to do.
@@ -628,9 +629,9 @@ Under **Setup → Administration → Users → Users**:
 ![Setup's list of users with six made-up users: Last Login in green, orange and red bubbles, two enabled users with a red Not Enrolled for MFA and a yellow alert sign, and the disabled user Robin Demo greyed out without bubbles](images/users.png)
 
 - **Last Login** of enabled users gets a bubble:
-    - green: within the last 2 months;
-    - orange: within the last 6 months;
-    - red: longer ago. Point at it: check whether this user still needs access.
+  - green: within the last 2 months;
+  - orange: within the last 6 months;
+  - red: longer ago. Point at it: check whether this user still needs access.
 - **MFA "Not Enrolled"** of enabled users gets a red bubble with a yellow alert sign.
 - **Disabled users** are greyed out in every column.
 - Works on every page of the list, also after sorting or searching.
@@ -684,181 +685,181 @@ The folder names of contents, the texts of a push content, the list for personal
 - **Closing the panel:** only the **×** in its corner closes it. **Esc** closes an open list or box inside the panel, but never the panel itself, so that nothing typed is lost by accident.
 - **A new entry in the menu:** point at **Mobile Studio** at the top of Marketing Cloud. Below MobileConnect, MobilePush and GroupConnect you find **Transactional Messages**. The small icon behind it is this extension's, to show who added the entry.
 - **A list per channel:** the panel that opens has the tabs **SMS**, **Push**, **OTT** and **Email**. Each lists the messages of the business unit you are in.
-    - **Columns:** name, key, status, and the dates a message was created and last changed, in your local date and time. SMS also shows **Code** and **Keyword**, push shows **App** and **Content** by their names.
-    - **Search:** type into the search box to filter by name, key and the channel columns.
-    - **Show by status:** the list next to the search box shows only the messages of one status.
-        - It offers **All** and every status that occurs in the list, each with its number, such as "All (249)", "Active (237)", "Inactive (1)", "Draft (11)".
-        - It works together with search, sorting and the pages.
-        - Your choice is kept per tab, also when you open a message and come back or reopen the panel.
-        - The numbers are counted again when the list is read again. If no message has the chosen status any more, the list shows all.
-    - **Sorting:** click a column heading; click again to turn the order round.
-    - **Pages:** 50 messages per page, with **Previous** and **Next**.
-    - **Only the rows scroll.** The column headings, the bar above the list and the page buttons below it stay in place.
-    - **Long lists are read completely.** The panel reads 100 messages per request until Marketing Cloud has no more.
+  - **Columns:** name, key, status, and the dates a message was created and last changed, in your local date and time. SMS also shows **Code** and **Keyword**, push shows **App** and **Content** by their names.
+  - **Search:** type into the search box to filter by name, key and the channel columns.
+  - **Show by status:** the list next to the search box shows only the messages of one status.
+    - It offers **All** and every status that occurs in the list, each with its number, such as "All (249)", "Active (237)", "Inactive (1)", "Draft (11)".
+    - It works together with search, sorting and the pages.
+    - Your choice is kept per tab, also when you open a message and come back or reopen the panel.
+    - The numbers are counted again when the list is read again. If no message has the chosen status any more, the list shows all.
+  - **Sorting:** click a column heading; click again to turn the order round.
+  - **Pages:** 50 messages per page, with **Previous** and **Next**.
+  - **Only the rows scroll.** The column headings, the bar above the list and the page buttons below it stay in place.
+  - **Long lists are read completely.** The panel reads 100 messages per request until Marketing Cloud has no more.
 - **The list is kept, not read again and again:** switching tabs, coming back from a message and reopening the panel show the list from memory.
-    - It is read again after you created, changed or deleted a message in the panel, when you click the **Refresh** button, and after you reload the page.
-    - **Refresh** is the button with the reload sign next to **New … message**. Point at it to read its name.
-    - A note beside it says when the list was read, such as "read 14:05".
-    - It is also dropped when you change the business unit.
+  - It is read again after you created, changed or deleted a message in the panel, when you click the **Refresh** button, and after you reload the page.
+  - **Refresh** is the button with the reload sign next to **New … message**. Point at it to read its name.
+  - A note beside it says when the list was read, such as "read 14:05".
+  - It is also dropped when you change the business unit.
 - **Code, keyword, app and content come a moment later:** Marketing Cloud's list does not contain them, so the panel reads each message once in the background, a few at a time, and says how far it is ("details 120 of 312").
-    - What was read is kept for as long as the page is open. After a refresh, only messages that are new or were changed are read again.
-    - Until all are read, sorting by these columns is switched off, and a search finds them only in the messages already read.
-    - If some details cannot be read, the note says how many, such as "2 of 312 details could not be read", and sorting works anyway. Those messages sort as if the column were empty. They are asked for again the next time the list is shown.
-    - **Messages Marketing Cloud lists but cannot open are left out.** Marketing Cloud sometimes lists an SMS message whose details it cannot find, for example after the mobile message behind it was deleted. The panel then reads the list once more to make sure, and hides the message.
-        - The extension remembers it in its own storage, so the next time the list is shown without asking for it again.
-        - If the message is changed later, or a new one gets the same key, it is shown again.
-        - A message that cannot be read for any other reason, such as a server error, stays in the list.
-    - On the first opening of a list with several hundred messages, that many requests go out once.
+  - What was read is kept for as long as the page is open. After a refresh, only messages that are new or were changed are read again.
+  - Until all are read, sorting by these columns is switched off, and a search finds them only in the messages already read.
+  - If some details cannot be read, the note says how many, such as "2 of 312 details could not be read", and sorting works anyway. Those messages sort as if the column were empty. They are asked for again the next time the list is shown.
+  - **Messages Marketing Cloud lists but cannot open are left out.** Marketing Cloud sometimes lists an SMS message whose details it cannot find, for example after the mobile message behind it was deleted. The panel then reads the list once more to make sure, and hides the message.
+    - The extension remembers it in its own storage, so the next time the list is shown without asking for it again.
+    - If the message is changed later, or a new one gets the same key, it is shown again.
+    - A message that cannot be read for any other reason, such as a server error, stays in the list.
+  - On the first opening of a list with several hundred messages, that many requests go out once.
 - **The details of one message:** click a row to see everything Marketing Cloud stores for it, with plain labels such as **Key**, **Message** or **Code**. Point at a label to see the name of the field in the API. **← All … messages** takes you back.
-    - **Names first:** for a push message, the name of its app and of its content comes first, and the ID or key after it in small grey letters. The same goes for the content of an OTT message. If the name is not known, only the ID or key is shown.
-    - **The text of an SMS is shown in the code editor**, as in the form, but only to read:
-        - It has the same colours, and explains a function when you point at it.
-        - You can mark and copy the text. You cannot change it there; use **Edit** for that.
-        - It is as tall as the text, up to a limit; a longer text scrolls.
-        - If the editor cannot be loaded, the text is shown as plain text, as before.
-        - It has no **{ }** button and is never tidied: nothing changes a message you only look at.
+  - **Names first:** for a push message, the name of its app and of its content comes first, and the ID or key after it in small grey letters. The same goes for the content of an OTT message. If the name is not known, only the ID or key is shown.
+  - **The text of an SMS is shown in the code editor**, as in the form, but only to read:
+    - It has the same colours, and explains a function when you point at it.
+    - You can mark and copy the text. You cannot change it there; use **Edit** for that.
+    - It is as tall as the text, up to a limit; a longer text scrolls.
+    - If the editor cannot be loaded, the text is shown as plain text, as before.
+    - It has no **{ }** button and is never tidied: nothing changes a message you only look at.
 
-    ![The details of a made-up push message: its app by name with a link to its settings, the title, subtitle and message of its content, and its two custom keys with their values](images/push-details.png)
+  ![The details of a made-up push message: its app by name with a link to its settings, the title, subtitle and message of its content, and its two custom keys with their values](images/push-details.png)
 
-    - **What a push message says:** under the content key, the details show the **Title**, **Subtitle** and **Message** of the chosen content, read from Content Builder. They are shown as they are written there, AMPscript included, and cannot be changed here. A text that is empty is left out; if the content cannot be read, the lines are simply missing.
-    - **Custom keys of a push message** are listed by their name, each with its value.
-    - **A warning for custom keys the app no longer has:** if a push message holds custom keys that its app does not define, a warning box at the top names them and says that saving the message here removes them. The keys are marked in the list below it.
-        - The **Push** list shows a warning sign in the **App** column of such a message. Point at it to read the keys.
-        - Nothing is marked when the list of apps cannot be read or does not have the app.
-    - **Open this app's settings in MobilePush:** a link next to the app of a push message opens the screen where the custom keys of that app are set up, in a new tab.
-    - **Open in Content Builder:** a link next to the content of a push message opens that push message in Content Builder, in a new tab. The details and the form stay open.
-        - The form for changing a push message has the same link, below the **Content** field. Choose another content there and the link follows.
-        - The link is one of the extension's [links to an asset](#links-to-a-content-builder-asset), so it also works for a colleague who has the extension.
-        - There is no link when the content is not in the list of Content Builder, or when the panel cannot find out which business unit you are in.
-        - SMS and OTT messages have no such link.
-    - **Open this code in MobileConnect:** a link next to the code of an SMS message opens that code in a new tab. It is shown once the list of codes is read and has the code.
+  - **What a push message says:** under the content key, the details show the **Title**, **Subtitle** and **Message** of the chosen content, read from Content Builder. They are shown as they are written there, AMPscript included, and cannot be changed here. A text that is empty is left out; if the content cannot be read, the lines are simply missing.
+  - **Custom keys of a push message** are listed by their name, each with its value.
+  - **A warning for custom keys the app no longer has:** if a push message holds custom keys that its app does not define, a warning box at the top names them and says that saving the message here removes them. The keys are marked in the list below it.
+    - The **Push** list shows a warning sign in the **App** column of such a message. Point at it to read the keys.
+    - Nothing is marked when the list of apps cannot be read or does not have the app.
+  - **Open this app's settings in MobilePush:** a link next to the app of a push message opens the screen where the custom keys of that app are set up, in a new tab.
+  - **Open in Content Builder:** a link next to the content of a push message opens that push message in Content Builder, in a new tab. The details and the form stay open.
+    - The form for changing a push message has the same link, below the **Content** field. Choose another content there and the link follows.
+    - The link is one of the extension's [links to an asset](#links-to-a-content-builder-asset), so it also works for a colleague who has the extension.
+    - There is no link when the content is not in the list of Content Builder, or when the panel cannot find out which business unit you are in.
+    - SMS and OTT messages have no such link.
+  - **Open this code in MobileConnect:** a link next to the code of an SMS message opens that code in a new tab. It is shown once the list of codes is read and has the code.
 
 - **Create a message:** every list has a **New … message** button. It opens a form with the fields of that channel:
-    - **SMS:** name, key, description, status, the text of the message, the code and keyword it is sent with, the country code of a short code, and whether the recipient is added or updated as a subscriber.
-    - **Push:** name, key, description, status, the app, the custom keys of that app, the content (the customer key of the push message in Content Builder), sound and badge.
-    - **OTT:** name, key, description, status, the sender (WhatsApp and its phone number) and the content.
-    - **No saved logins in these forms:** the fields have names that password managers do not take for a login or a person's name, so that they leave the forms alone.
+  - **SMS:** name, key, description, status, the text of the message, the code and keyword it is sent with, the country code of a short code, and whether the recipient is added or updated as a subscriber.
+  - **Push:** name, key, description, status, the app, the custom keys of that app, the content (the customer key of the push message in Content Builder), sound and badge.
+  - **OTT:** name, key, description, status, the sender (WhatsApp and its phone number) and the content.
+  - **No saved logins in these forms:** the fields have names that password managers do not take for a login or a person's name, so that they leave the forms alone.
 - **The text of an SMS is written in a code editor**, like the code view of Content Builder:
 
-    ![The message of a made-up SMS in the code editor, with %%FirstName%% in colour; below it the person button, the line "43 characters · length depends on personalization" and the open list with FirstName, City and FavouriteColour](images/sms-editor.png)
+  ![The message of a made-up SMS in the code editor, with %%FirstName%% in colour; below it the person button, the line "43 characters · length depends on personalization" and the open list with FirstName, City and FavouriteColour](images/sms-editor.png)
 
-    - **Colours** for AMPscript and personalisation strings, in the light or dark theme chosen in the options.
-    - **Suggestions** while you type and on **Ctrl+Space**, **explanations** when you point at a function, **help with a function's inputs**, and **underlined mistakes**.
-    - **Keys:** **Tab** moves on to the next field. **Esc** closes an open list of suggestions and leaves the form open. **Ctrl+S** does nothing here; the message is saved with the button of the form.
-    - **Tidy the message with one click:** the **{ }** button in the corner of the editor, or **Shift+Alt+F**, tidies the AMPscript in the message: indentation, line breaks and spacing. One **Ctrl+Z** takes it back.
-        - Plain text lines stay exactly as you typed them.
-        - If the message cannot be tidied, a small box in the editor says why, and the message stays as it is.
-    - **Format on save** (the option of that name, off by default): a click on **Save** or **Create** tidies the message first and then saves it.
-        - The save is never lost: if the message cannot be tidied, it is saved as it is.
-        - If you leave the form while it is still tidying, nothing is saved.
-    - If the editor cannot be loaded, the plain text field stays and works as before.
-    - The forms for push and OTT have no such field and are unchanged.
+  - **Colours** for AMPscript and personalisation strings, in the light or dark theme chosen in the options.
+  - **Suggestions** while you type and on **Ctrl+Space**, **explanations** when you point at a function, **help with a function's inputs**, and **underlined mistakes**.
+  - **Keys:** **Tab** moves on to the next field. **Esc** closes an open list of suggestions and leaves the form open. **Ctrl+S** does nothing here; the message is saved with the button of the form.
+  - **Tidy the message with one click:** the **{ }** button in the corner of the editor, or **Shift+Alt+F**, tidies the AMPscript in the message: indentation, line breaks and spacing. One **Ctrl+Z** takes it back.
+    - Plain text lines stay exactly as you typed them.
+    - If the message cannot be tidied, a small box in the editor says why, and the message stays as it is.
+  - **Format on save** (the option of that name, off by default): a click on **Save** or **Create** tidies the message first and then saves it.
+    - The save is never lost: if the message cannot be tidied, it is saved as it is.
+    - If you leave the form while it is still tidying, nothing is saved.
+  - If the editor cannot be loaded, the plain text field stays and works as before.
+  - The forms for push and OTT have no such field and are unchanged.
 
 - **Helpers below the text of an SMS:**
-    - **Insert personalization:** the button with the person sign opens a list of the attributes your business unit added to **MobileConnect Demographics**. Choose one and `%%Name%%` is put in at the cursor.
-        - **Keys:** the arrow keys move through the list, **Enter** or **Space** takes the marked attribute, **Esc** closes the list and leaves the form open.
-        - If the business unit has no such attributes, or they cannot be read, the button is not shown.
-    - **Length:** a line says how many characters the message has, such as "42 characters".
-        - Characters from the extension table of the GSM alphabet, such as `€` or `[`, count as two.
-        - Characters that are not in the GSM alphabet, such as emoji or typographic quotes, are counted separately: "3 not in the GSM alphabet".
-        - If the message contains `%%`, the line adds "length depends on personalization".
-        - The panel does not say how many SMS parts a message needs or what it costs.
-    - **Show non-GSM characters:** this button marks those characters in the code editor. The marks go away as soon as you change the message; click again to see them again.
-        - The button is shown only when the message has such characters, and only with the code editor.
-    - Both helpers also work with the plain text field, except for the marks.
-    - A message that cannot be changed in the form has no helpers.
+  - **Insert personalization:** the button with the person sign opens a list of the attributes your business unit added to **MobileConnect Demographics**. Choose one and `%%Name%%` is put in at the cursor.
+    - **Keys:** the arrow keys move through the list, **Enter** or **Space** takes the marked attribute, **Esc** closes the list and leaves the form open.
+    - If the business unit has no such attributes, or they cannot be read, the button is not shown.
+  - **Length:** a line says how many characters the message has, such as "42 characters".
+    - Characters from the extension table of the GSM alphabet, such as `€` or `[`, count as two.
+    - Characters that are not in the GSM alphabet, such as emoji or typographic quotes, are counted separately: "3 not in the GSM alphabet".
+    - If the message contains `%%`, the line adds "length depends on personalization".
+    - The panel does not say how many SMS parts a message needs or what it costs.
+  - **Show non-GSM characters:** this button marks those characters in the code editor. The marks go away as soon as you change the message; click again to see them again.
+    - The button is shown only when the message has such characters, and only with the code editor.
+  - Both helpers also work with the plain text field, except for the marks.
+  - A message that cannot be changed in the form has no helpers.
 - **The key follows the name** while you type, as with [readable keys](#readable-keys) elsewhere, until you type a key yourself. The **Readable keys** option switches this off.
 - **SMS code and keyword are two lists:** choose the code first; the keyword list then shows only the keywords of that code. A code reads like `8850 · NL · short code · SHARED`.
-    - Both lists are in alphabetical order, the same every time.
-    - If Marketing Cloud's lists cannot be read, both are plain text fields.
-    - When you edit a message whose code or keyword is not in the lists, it stays chosen and is marked as not found.
-    - The lists show what Marketing Cloud returns in its first answer, which is up to 50 codes and 50 keywords.
-    - **Add a keyword on the way:** below the keyword list, **Open this code in MobileConnect** opens the chosen code in a new tab. Add a keyword there, then click **Reload keywords** (the button with the reload sign).
-        - Reloading reads the codes and keywords again and keeps what you chose. It sends nothing and does not count as a change.
-        - If they cannot be read, the lists stay as they were and a line says so.
+  - Both lists are in alphabetical order, the same every time.
+  - If Marketing Cloud's lists cannot be read, both are plain text fields.
+  - When you edit a message whose code or keyword is not in the lists, it stays chosen and is marked as not found.
+  - The lists show what Marketing Cloud returns in its first answer, which is up to 50 codes and 50 keywords.
+  - **Add a keyword on the way:** below the keyword list, **Open this code in MobileConnect** opens the chosen code in a new tab. Add a keyword there, then click **Reload keywords** (the button with the reload sign).
+    - Reloading reads the codes and keywords again and keeps what you chose. It sends nothing and does not count as a change.
+    - If they cannot be read, the lists stay as they were and a line says so.
 - **App and content of a push message are chosen from a list** that opens below the field:
-    - **The field shows the name**, and a small line below it shows the ID or key. The ID or key is what is sent, as before.
-    - **It opens on every click** into the field, also when the field already holds something, and shows all entries.
-    - **Every entry is shown in full length:** its name and, beside it, its ID or key. A long one continues on the next line.
-    - **Type to narrow it down:** the list keeps the entries whose name or ID contains what you typed.
-    - **Keys:** the arrow keys move through the list, **Enter** takes the marked entry, **Esc** closes the list and leaves the form open.
-    - **What you type counts like this:**
-        - An ID or key that is in the list stands for that entry. When you leave the field, it shows the name.
-        - A full name that exactly one entry has stands for that entry, in any upper or lower case.
-        - Anything else is sent exactly as you typed it, also a name that two entries share. The line below then says "not in the list – sent as typed".
-    - **The field still takes any ID or key you type**, also one that is not in the list.
-    - **A message whose ID or key is not in the list keeps it:** the field shows the ID or key itself, and nothing is sent unless you change it.
-    - **App:** the list has the apps of the business unit, sorted by name.
+  - **The field shows the name**, and a small line below it shows the ID or key. The ID or key is what is sent, as before.
+  - **It opens on every click** into the field, also when the field already holds something, and shows all entries.
+  - **Every entry is shown in full length:** its name and, beside it, its ID or key. A long one continues on the next line.
+  - **Type to narrow it down:** the list keeps the entries whose name or ID contains what you typed.
+  - **Keys:** the arrow keys move through the list, **Enter** takes the marked entry, **Esc** closes the list and leaves the form open.
+  - **What you type counts like this:**
+    - An ID or key that is in the list stands for that entry. When you leave the field, it shows the name.
+    - A full name that exactly one entry has stands for that entry, in any upper or lower case.
+    - Anything else is sent exactly as you typed it, also a name that two entries share. The line below then says "not in the list – sent as typed".
+  - **The field still takes any ID or key you type**, also one that is not in the list.
+  - **A message whose ID or key is not in the list keeps it:** the field shows the ID or key itself, and nothing is sent unless you change it.
+  - **App:** the list has the apps of the business unit, sorted by name.
 
-        ![The open list of the App field: "Demo App" can be chosen, "Demo App (test)" is greyed out with "no push credentials set up"](images/push-app.png)
+    ![The open list of the App field: "Demo App" can be chosen, "Demo App (test)" is greyed out with "no push credentials set up"](images/push-app.png)
 
-        - **An app without push credentials is greyed out** and says "no push credentials set up". It cannot be chosen, with the mouse or with the keys. These are the apps that MobilePush greys out too: apps with neither Android credentials nor a working iOS key or certificate.
-        - **The app a message already has stays.** When you edit a message whose app has no credentials, that app is still chosen, can be kept and can be chosen again.
-        - **A typed or pasted ID of such an app is refused:** a line under the field says why, and the form is not sent until you choose another app.
-        - If the panel cannot find out which apps have credentials, no app is greyed out or refused.
+    - **An app without push credentials is greyed out** and says "no push credentials set up". It cannot be chosen, with the mouse or with the keys. These are the apps that MobilePush greys out too: apps with neither Android credentials nor a working iOS key or certificate.
+    - **The app a message already has stays.** When you edit a message whose app has no credentials, that app is still chosen, can be kept and can be chosen again.
+    - **A typed or pasted ID of such an app is refused:** a line under the field says why, and the form is not sent until you choose another app.
+    - If the panel cannot find out which apps have credentials, no app is greyed out or refused.
 
-    - **Content:** the list has the push messages of Content Builder, sorted by name. Choosing one fills in its customer key.
+  - **Content:** the list has the push messages of Content Builder, sorted by name. Choosing one fills in its customer key.
 
-        ![The open list of the Content field: three made-up push messages, each with its folder, when and by whom it was last changed, and its key](images/push-content.png)
+    ![The open list of the Content field: three made-up push messages, each with its folder, when and by whom it was last changed, and its key](images/push-content.png)
 
-        - Every entry also names its **folder**, **when it was last changed** (in your local date and time) and **by whom**.
-        - Typing the name of a folder keeps the messages in that folder.
-        - If the folders cannot be read, the entries are shown without them.
-        - Messages written for SMS or for in-app are left out: on an account with push messages, every transactional one held a message written for push.
+    - Every entry also names its **folder**, **when it was last changed** (in your local date and time) and **by whom**.
+    - Typing the name of a folder keeps the messages in that folder.
+    - If the folders cannot be read, the entries are shown without them.
+    - Messages written for SMS or for in-app are left out: on an account with push messages, every transactional one held a message written for push.
 
-    - If Marketing Cloud's list cannot be read, the field is a plain text field that shows and takes the ID or key.
+  - If Marketing Cloud's list cannot be read, the field is a plain text field that shows and takes the ID or key.
 - **The content of an OTT message is chosen from a list too**, which works like the one of push: name in the field, customer key below it, folder, date and author in each entry, and any typed key is still taken.
-    - **Which messages it offers:** the mobile messages of Content Builder that are written for something other than push, SMS or in-app. Each entry says what it is written for.
-    - **Why not "WhatsApp messages":** we do not know how Content Builder marks a WhatsApp message. On a real account we only saw messages for push, SMS and in-app.
-    - **Not verified:** that the content of an OTT message is a mobile message of Content Builder at all is an assumption.
-    - If there is no such message, the list says so, and you type the customer key.
-    - The texts of the content, custom keys and the check for push credentials belong to push only.
-    - **Sender ID stays a plain field.** Marketing Cloud's list of WhatsApp senders was empty on our account, so we do not know what an entry looks like and built nothing on a guess.
+  - **Which messages it offers:** the mobile messages of Content Builder that are written for something other than push, SMS or in-app. Each entry says what it is written for.
+  - **Why not "WhatsApp messages":** we do not know how Content Builder marks a WhatsApp message. On a real account we only saw messages for push, SMS and in-app.
+  - **Not verified:** that the content of an OTT message is a mobile message of Content Builder at all is an assumption.
+  - If there is no such message, the list says so, and you type the customer key.
+  - The texts of the content, custom keys and the check for push credentials belong to push only.
+  - **Sender ID stays a plain field.** Marketing Cloud's list of WhatsApp senders was empty on our account, so we do not know what an entry looks like and built nothing on a guess.
 - **Custom keys of a push message:** below the **App** field, the form has one text field for every custom key of the app you chose.
-    - Marketing Cloud only accepts custom keys that the chosen app defines.
-    - Choose another app and the fields change to the keys of that app. An app without custom keys has none.
-    - A key you leave empty is not sent.
-    - You never type the name of a key, only its value.
-    - When you edit a message, the keys it already has are shown at once.
-    - **Keys the app no longer has:** a message can still hold a key that was removed from its app later. Marketing Cloud refuses to save such a message.
-        - These keys are not fields. A red box lists them with their values and says they will be removed when you save the message.
-        - Saving removes them, also when you changed nothing else.
-        - The box has a link **Open this app's settings in MobilePush**. It opens in a new tab, so the form stays open. Add the key to the app there if you want to keep it.
-        - Right before saving, the panel reads the list of apps again. If the keys of the app changed meanwhile, nothing is saved and the form shows the new state: check it and save again. If the list cannot be read, nothing is saved either.
-        - Choose another app and the same box lists the keys that app does not have. Choose an app that has them and they are back as they were.
-        - If the list of apps cannot be read, or the app is not in it, nothing is removed: all keys are sent back as they are stored.
-    - Empty a key that had a value and it is taken out of the message.
-    - Changing one custom key sends the whole list of custom keys, together with the other options of the message.
+  - Marketing Cloud only accepts custom keys that the chosen app defines.
+  - Choose another app and the fields change to the keys of that app. An app without custom keys has none.
+  - A key you leave empty is not sent.
+  - You never type the name of a key, only its value.
+  - When you edit a message, the keys it already has are shown at once.
+  - **Keys the app no longer has:** a message can still hold a key that was removed from its app later. Marketing Cloud refuses to save such a message.
+    - These keys are not fields. A red box lists them with their values and says they will be removed when you save the message.
+    - Saving removes them, also when you changed nothing else.
+    - The box has a link **Open this app's settings in MobilePush**. It opens in a new tab, so the form stays open. Add the key to the app there if you want to keep it.
+    - Right before saving, the panel reads the list of apps again. If the keys of the app changed meanwhile, nothing is saved and the form shows the new state: check it and save again. If the list cannot be read, nothing is saved either.
+    - Choose another app and the same box lists the keys that app does not have. Choose an app that has them and they are back as they were.
+    - If the list of apps cannot be read, or the app is not in it, nothing is removed: all keys are sent back as they are stored.
+  - Empty a key that had a value and it is taken out of the message.
+  - Changing one custom key sends the whole list of custom keys, together with the other options of the message.
 - **What Marketing Cloud refuses is shown:** if a message cannot be created, the form says why in Marketing Cloud's words and keeps what you typed.
 - **A new message starts as Active** unless you choose another status in the form. An active message can be sent at once by anything that knows its key.
-    - **Push has three statuses:** Active, Inactive and Draft. Marketing Cloud stores a new push message as Draft unless it is Active, also when you choose Inactive.
+  - **Push has three statuses:** Active, Inactive and Draft. Marketing Cloud stores a new push message as Draft unless it is Active, also when you choose Inactive.
 - **Links in an SMS:** two optional boxes switch on Marketing Cloud's link shortening and its tracking of the shortened links per subscriber.
 
-    ![The two boxes for link shortening and tracking, greyed out, with the line "Link shortening is switched off for this account (Setup > MobileConnect)."](images/sms-links.png)
+  ![The two boxes for link shortening and tracking, greyed out, with the line "Link shortening is switched off for this account (Setup > MobileConnect)."](images/sms-links.png)
 
-    - **Switched off for the account:** if your account has "Salesforce Link Shortening and Tracking" switched off in MobileConnect's setup, the two boxes cannot be ticked, and a line below them says so.
-    - **Setup > MobileConnect** in that line is a link. It opens MobileConnect's administration in a new tab, so the form stays open.
-    - A box that is already ticked on a message stays usable, so that you can untick it.
-    - A box that cannot be ticked changes nothing in what is sent.
+  - **Switched off for the account:** if your account has "Salesforce Link Shortening and Tracking" switched off in MobileConnect's setup, the two boxes cannot be ticked, and a line below them says so.
+  - **Setup > MobileConnect** in that line is a link. It opens MobileConnect's administration in a new tab, so the form stays open.
+  - A box that is already ticked on a message stays usable, so that you can untick it.
+  - A box that cannot be ticked changes nothing in what is sent.
 
 - **Send blockout window:** if your account has a send blockout window in MobileConnect's setup, the SMS form says above the message that messages may be held back during it, with the same link to MobileConnect's administration. There is nothing to fill in.
 - **Where this comes from:** the panel reads the MobileConnect settings of the account once, when an SMS form opens, and again after **Refresh**. If they cannot be read, the form is as it would be without them.
 - **Change a message:** the details have an **Edit** button. It opens the same form, filled in. The key cannot be changed.
-    - Only what you changed is sent. If you change nothing, nothing is sent.
-    - Right before saving, the panel reads the message again. If someone changed it meanwhile, or you changed the business unit in another browser tab, nothing is saved and the form says so.
-    - After saving, the panel reads the message once more and compares it with what you sent. If Marketing Cloud answered "saved" but holds something else, the panel names the fields that differ.
+  - Only what you changed is sent. If you change nothing, nothing is sent.
+  - Right before saving, the panel reads the message again. If someone changed it meanwhile, or you changed the business unit in another browser tab, nothing is saved and the form says so.
+  - After saving, the panel reads the message once more and compares it with what you sent. If Marketing Cloud answered "saved" but holds something else, the panel names the fields that differ.
 - **Delete a message:** the details have a **Delete** button. The panel then asks once more, with the name, key and status of the message, and only **Delete it** deletes. Marketing Cloud cannot bring a deleted message back, and whatever still sends with its key will fail.
 - **A safeguard against the wrong business unit:** right before deleting, the panel reads the message again. If it is no longer the one on screen, for example because you changed the business unit in another browser tab, nothing is deleted.
 - **Creating, changing and deleting were tried on real messages:** on a business unit with SMS and push, a test message of each kind was created, changed and deleted through the panel, and nothing else on that business unit changed. OTT could not be tried, see the last point.
 - **What Marketing Cloud does with a deleted message:** it keeps it, marked as deleted, and replaces its key and name with a random ID, so the key is free again. The panel leaves deleted messages out.
 - **A clear message when your user lacks the rights:** when Marketing Cloud refuses to list, open, create, save or delete a message because of your user's rights, the panel says what you may not do and for which channel.
-    - **SMS:** it names the permission Salesforce documents for this: **MobileConnect › General › Access** to read, **MobileConnect › Message › Create & Edit** to create, change or delete. Your admin gives it to your role in **Setup › Users › your user › Manage Roles**.
-    - **Push and OTT:** Salesforce does not document which permission is needed, so the panel names none. It asks you to have your admin check your MobilePush roles (for OTT: your access to the Chat Messaging package), or give you the role **Marketing Cloud Administrator**.
-    - **After a role change, log out and in again:** the panel says so, because a session keeps the rights it started with.
-    - **Marketing Cloud's own words** stay in brackets at the end, with its error number.
-    - **Not your role:** when Marketing Cloud answers that a business rule of the business unit is not set (error 20001), the panel says so instead, because no role changes that.
-    - **Lists to choose from:** when a list in a form is refused for your rights, the field says "Your Marketing Cloud user may not read this list". You can still type the ID or key.
-    - **Not tried with a user without these rights:** the messages follow Salesforce's documentation of errors and permissions.
+  - **SMS:** it names the permission Salesforce documents for this: **MobileConnect › General › Access** to read, **MobileConnect › Message › Create & Edit** to create, change or delete. Your admin gives it to your role in **Setup › Users › your user › Manage Roles**.
+  - **Push and OTT:** Salesforce does not document which permission is needed, so the panel names none. It asks you to have your admin check your MobilePush roles (for OTT: your access to the Chat Messaging package), or give you the role **Marketing Cloud Administrator**.
+  - **After a role change, log out and in again:** the panel says so, because a session keeps the rights it started with.
+  - **Marketing Cloud's own words** stay in brackets at the end, with its error number.
+  - **Not your role:** when Marketing Cloud answers that a business rule of the business unit is not set (error 20001), the panel says so instead, because no role changes that.
+  - **Lists to choose from:** when a list in a form is refused for your rights, the field says "Your Marketing Cloud user may not read this list". You can still type the ID or key.
+  - **Not tried with a user without these rights:** the messages follow Salesforce's documentation of errors and permissions.
 - **Always marked as ours:** the panel shows the icon and **SFMC UX Tools** at its top, so nobody takes it for a part of Marketing Cloud.
 - **OTT is untested:** it was built from Salesforce's documentation, because we have no account with WhatsApp or a similar channel. If you have one, please tell us whether it works, in the [issues on GitHub](https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues). The tab says so too.
 
@@ -872,9 +873,9 @@ Transactional emails belong to a transactional send journey in Journey Builder. 
 
 - **The list and the details** work as on the other tabs: name, key, status, dates, search, sorting, pages, and every field of one message.
 - **Links in the details:**
-    - **Open in Content Builder** opens the email's content.
-    - **Open in Contact Builder** opens the data extension it sends to.
-    - **Open its folder in Email Studio** opens the folder of its list.
+  - **Open in Content Builder** opens the email's content.
+  - **Open in Contact Builder** opens the data extension it sends to.
+  - **Open its folder in Email Studio** opens the folder of its list.
 - **No New, no change, no delete:** the tab has none of these buttons, and the extension never sends a change for a transactional email.
 - **A note on the tab** says where to manage them: Journey Builder, in their transactional send journey.
 - **The ID in grey:** in the details of every tab, the ID is shown in grey, since only the API needs it.
@@ -892,8 +893,8 @@ Marketing Cloud keeps a record of what is changed in an account and of who signs
 
 - **A new entry in the menu:** click your name at the top right of Marketing Cloud. Below **Setup** you find **Audit Trail**. The small icon behind it is this extension's, to show who added the entry.
 - **Two tabs:**
-    - **Changes:** time, user, action (such as Create or ManageRoles), object type (such as Role or AccountUser), the object's name and the business unit.
-    - **Sign-ins:** time, user, event, result, source and IP address.
+  - **Changes:** time, user, action (such as Create or ManageRoles), object type (such as Role or AccountUser), the object's name and the business unit.
+  - **Sign-ins:** time, user, event, result, source and IP address.
 - **Choose the days:** **From** and **to** pick the first and the last day, the last 3 days at first, so that opening the panel reads little. They go back 60 days at most and end today. A note next to them says that Marketing Cloud keeps the events of 30 days, or of 60 with Advanced Audit Trail. Click **Show** to read them. Every day counts whole, from its first to its last second.
 - **The first events show at once:** the table appears as soon as the first page is read. The rest is read in the background, newest first, and added while you look, filter or open an event. The panel says how far it is, such as "Read 120 of 480 events…", and the count says "so far" until all are read. Many events take a while: about 7,000 sign-ins took around half a minute.
 - **Switching tabs or closing the panel keeps what was read:** each tab holds its events until the Marketing Cloud page is reloaded or left. It goes on reading when you look at the other tab, and pauses while the panel is closed until you open it again.
@@ -901,23 +902,23 @@ Marketing Cloud keeps a record of what is changed in an account and of who signs
 - **Started by automation:** an import or a data extract that an automation started names no user in Marketing Cloud, only "Unavailable". The panel says **Started by automation** there, in the table, the filter of users and the details.
 - **Tick the actions:** on the Changes tab, a box for each action, such as Create, View or Start, all ticked at first. Untick the ones you do not want to see, such as View, to hide them. The extension remembers which ones you unticked, in Chrome's extension storage on this computer, for the next time; it only hides events, it never shows more than your user may read.
 - **One business unit at a time:** what was read is kept for each business unit. After you switch the business unit, the panel reads the events of the new one; switching back shows what was read there.
-    - On a child business unit, Marketing Cloud lists only its own events. On the parent, it lists those of all business units. A note at the top of the panel says which of the two you are in; on the parent it advises to switch to the business unit you are after, as its own events are read much faster there.
-    - **Business unit names:** the column **Business unit** shows the name of the business unit, as far as the extension knows it from the list it reads for its links; otherwise its MID. The details show the name with the MID, such as "Sales (510000002)". The CSV file has the name and the MID in two columns.
-    - **On the parent**, a list above the table shows only the events of one business unit.
-    - The details of a change in another business unit, opened on the parent, say that it belongs there and cannot be read here. The link into Contact Builder or Content Builder asks to switch there first; for Automation Studio, switch yourself.
+  - On a child business unit, Marketing Cloud lists only its own events. On the parent, it lists those of all business units. A note at the top of the panel says which of the two you are in; on the parent it advises to switch to the business unit you are after, as its own events are read much faster there.
+  - **Business unit names:** the column **Business unit** shows the name of the business unit, as far as the extension knows it from the list it reads for its links; otherwise its MID. The details show the name with the MID, such as "Sales (510000002)". The CSV file has the name and the MID in two columns.
+  - **On the parent**, a list above the table shows only the events of one business unit.
+  - The details of a change in another business unit, opened on the parent, say that it belongs there and cannot be read here. The link into Contact Builder or Content Builder asks to switch there first; for Automation Studio, switch yourself.
 - **Filters and search:** lists above the table show only one user, object type, event, result or source, and, on the parent business unit, one business unit. The search box, **Search all fields**, finds text in every column of the table. It says how many events are left, such as "3 of 10 events".
 - **Pages:** as many events per page as Marketing Cloud hands out at a time, with **Previous** and **Next**.
 - **Download CSV:** saves the events that the filters and the search let through as a CSV file, once all events of the days are read, with the columns of the table, to keep them somewhere or open them in a spreadsheet. The time is in UTC there, such as 2026-03-04T05:06:07Z, so that it sorts well. The file name says the tab, the MID of the business unit and the days, such as `audit-trail-changes-123456789-2026-11-07-to-2026-12-06.csv`. On a parent business unit, which lists the events of all business units, it says `all-bus` before the parent's MID, such as `audit-trail-changes-all-bus-123456789-2026-11-07-to-2026-12-06.csv`, unless the filter **Business unit** keeps only one; then it has that one's MID.
 - **The details of one event:** click a row to see every field Marketing Cloud stores for it, ids included. **← Back to the list** keeps your filters.
 - **What was changed, with a link:** for a change to a query, a file transfer, an automation, a data extension or a Content Builder asset, the details also show its current name and key, and a link that opens it in Automation Studio, Contact Builder or Content Builder, in a new tab.
-    - It is read only when you open the details of that event, once per page, so that the list itself makes no extra requests.
-    - When it was deleted meanwhile, the details say so. Imports and data extracts are not linked: Marketing Cloud records the id of that one run there, not of the activity.
+  - It is read only when you open the details of that event, once per page, so that the list itself makes no extra requests.
+  - When it was deleted meanwhile, the details say so. Imports and data extracts are not linked: Marketing Cloud records the id of that one run there, not of the activity.
 - **Times** are shown in your local date and time.
 - **Nothing is stored:** the events stay only in the memory of the Marketing Cloud page and are gone when it is reloaded or closed. Only a CSV file that you download stays, on your computer.
 - **A clear message instead of an empty table:**
-    - **Without the right role**, the panel says which one is needed: **Marketing Cloud Security Administrator**, or the permission **Audit Logging > Administer Audit Logging and API Access**. After the role was added, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.
-    - **Without any events**, it says that Marketing Cloud records them only once **Enable Audit Trail Data Collection** is ticked under **Setup → Security → Security Settings**, and keeps them 30 days, or 60 with Advanced Audit Trail.
-    - **Sign-ins** are recorded for the account as a whole, so a business unit below the top one may list none.
+  - **Without the right role**, the panel says which one is needed: **Marketing Cloud Security Administrator**, or the permission **Audit Logging > Administer Audit Logging and API Access**. After the role was added, log out of Marketing Cloud and in again: the session you are in keeps the rights it started with.
+  - **Without any events**, it says that Marketing Cloud records them only once **Enable Audit Trail Data Collection** is ticked under **Setup → Security → Security Settings**, and keeps them 30 days, or 60 with Advanced Audit Trail.
+  - **Sign-ins** are recorded for the account as a whole, so a business unit below the top one may list none.
 - **What Marketing Cloud records** depends on your contract. Basic Audit Trail covers sign-ins, users, roles, permissions, security settings and installed packages. Advanced Audit Trail adds changes to business units, email content, imports and exports, CloudPages, MobilePush, SMS and Automation Studio.
 - **Basic or Advanced: the same panel.** Both are read the same way. Advanced only brings more events and a few more fields, such as the browser of a sign-in; the details of an event show every field there is.
 - **Tried on a real account with Basic Audit Trail:** both tabs, the filters, the search and the details, on a business unit with a few changes, and the sign-ins of the top business unit (about 7,000 in 30 days). The download was tried in Chrome. The case where Audit Trail is switched off could not be tried: once it is on, Setup shows the box ticked and greyed out, on the top business unit and on one below it alike, so it cannot be switched off again.
@@ -935,72 +936,72 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
 - **One panel, three tabs:** **This business unit** (the business rules of the business unit you are in), **Business rules of all business units** and **Settings of all business units**. All three are always there. Before the first comparison, the other two explain what it does and offer the **Start** button; nothing starts by itself.
 - **Which business unit:** the panel names the business unit the rules belong to, with its MID.
 - **One table of all rules**, sorted by name:
-    - **Rule:** its name, as Marketing Cloud spells it.
-    - **State:** in plain words, such as **On**, **Off**, **On, 10 business units** or **Log failures and enforce**.
-    - **Default:** what Salesforce sets when nobody changed the rule.
-    - **Last changed:** the date of the last change.
-    - **Description:** what the rule does, in plain words written for the extension and shown in your language. Rest the mouse on it to read Marketing Cloud's own English text. A rule the extension does not know yet keeps Marketing Cloud's text. Where the extension has a note of its own, the note comes first and Salesforce's text is folded away under **What Salesforce says**; click it to unfold it.
+  - **Rule:** its name, as Marketing Cloud spells it.
+  - **State:** in plain words, such as **On**, **Off**, **On, 10 business units** or **Log failures and enforce**.
+  - **Default:** what Salesforce sets when nobody changed the rule.
+  - **Last changed:** the date of the last change.
+  - **Description:** what the rule does, in plain words written for the extension and shown in your language. Rest the mouse on it to read Marketing Cloud's own English text. A rule the extension does not know yet keeps Marketing Cloud's text. Where the extension has a note of its own, the note comes first and Salesforce's text is folded away under **What Salesforce says**; click it to unfold it.
 - **Colours instead of more words:** a short legend above the table says what they mean.
-    - A yellow state is **changed from the default**.
-    - A grey, slanted state is **not decoded**: the values as Marketing Cloud sends them.
-    - Point at a coloured state to read the same as a tip.
+  - A yellow state is **changed from the default**.
+  - A grey, slanted state is **not decoded**: the values as Marketing Cloud sends them.
+  - Point at a coloured state to read the same as a tip.
 - **Is rule X on?** Type part of its name, or a word of its description, into the search box.
 - **Filter:** all rules, only those on, only those off, those with a number or text, those changed from the default, or those not decoded.
 - **The details of one rule:** click a row to see every value Marketing Cloud sends for it, unchanged. **← Back to the list** keeps your search and filter.
 - **Download CSV** saves the rules that the search and filter let through as a file for Excel or any other spreadsheet.
-    - One row per rule, with these columns: the rule, its state in plain words, the default, Salesforce's description, and what the extension knows about it, or **–** where it knows nothing yet.
-    - The column of the state is titled with the MID and the name of your business unit, on two lines in one cell, and the MID is in the file name too. Salesforce Support knows business units by their MID.
-    - A value that a spreadsheet would take for a formula gets an apostrophe in front, so opening the file runs nothing.
+  - One row per rule, with these columns: the rule, its state in plain words, the default, Salesforce's description, and what the extension knows about it, or **–** where it knows nothing yet.
+  - The column of the state is titled with the MID and the name of your business unit, on two lines in one cell, and the MID is in the file name too. Salesforce Support knows business units by their MID.
+  - A value that a spreadsheet would take for a formula gets an apostrophe in front, so opening the file runs nothing.
 - **Compare all business units:** business rules can differ from one business unit to the next. Marketing Cloud only hands out those of the business unit you are in, so the button **Compare all business units** reads them one business unit after another.
-    - **One run reads both:** the same run also reads the settings of each business unit (see [Settings: all business units side by side](#settings-all-business-units-side-by-side)). The tab switches to each business unit only once.
-    - **How long:** about 12 seconds per business unit, so about 4 minutes for 20 business units.
-    - **Before it starts,** the panel says how many business units you have access to and that this tab switches to each of them and back. Nothing happens before you click **Start**.
-    - **Save open work first:** a warning in red says so. Each switch reloads every Marketing Cloud tab, and changes not saved by then are lost.
-    - **Only business units you have access to:** a note says so. Business units of the account that your user cannot open cannot be read, and the note says how many there are.
-    - **Other Marketing Cloud tabs:** switching the business unit reloads every Marketing Cloud tab of the browser. Unsaved work there, such as an email open in Content Builder, can be lost. When the extension finds other Marketing Cloud tabs, the panel says how many and lists them, each with a **Go to tab** button. **Check again** lists them anew.
-    - **While it runs,** a box covers the whole page, so nothing can be clicked by mistake, and asks you to wait.
-        - It shows which business unit is read, such as **Business unit 3 of 8**, with a turning wheel and the time so far.
-        - **Cancel** stops and switches back to where you started.
-    - **In the other Marketing Cloud tabs** of the same Chrome profile, a box covers the page too, while the comparison runs. They reload with each switch, so work there would be lost anyway.
-        - It says that another tab reads the business rules and settings of all business units, how far it is, and that the box goes away by itself.
-        - **Go to that tab** brings the tab that compares to the front.
-        - The box also goes away when that tab is closed.
-    - **At the end** the tab is back in the business unit you started in, and the panel shows **Business rules of all business units**. The tab **Settings of all business units** has the other half of the same run.
-    - **If one part cannot be read** in a business unit, only its tab says that business unit was not read. The other tab keeps what was read there.
-    - **The comparison:** one row per rule, sorted by name, and one column per business unit with its name and MID: the parent first, then the others sorted by name. The name of the business unit you are in is bold. Then come the default and the description.
-        - **Show only differences** is ticked at first: only the rules whose value is not the same in every business unit are listed. Untick it to see all rules.
-        - A value that differs from what most business units have is blue and bold. A short legend above the table says so.
-        - When no value is held by most business units, such as **On** in one and **Off** in the other of two, every value of that rule is blue.
-        - Blue, not yellow: in the comparison the colour means "differs from the other business units", while yellow on the tab **This business unit** means "changed from the default".
-        - **not sent**, in grey, means that business unit does not have the rule at all.
-        - Where the extension has a note, Salesforce's own text is folded away under **What Salesforce says**.
-        - The table has its own scroll bars, always in view, also the one to scroll sideways.
-        - As in Excel, the row with the business units and the column with the rules stay in place while you scroll: down, you still see which business unit a column is; sideways, you still see the rule. A thin grey line marks where they end.
-        - **Full screen** puts the browser into full screen and the panel on the whole screen. **Exit full screen**, Esc or closing the panel ends it.
-        - The search box works here too.
-    - **Download CSV** saves the comparison on show: the rule, one column per business unit titled with its MID and name on two lines, the default, Salesforce's description and the extension's note. The file name has the MID of the top parent, such as `business-rules-all-bus-123456789-2026-12-06.csv`.
-    - **Read again** starts a new run, which replaces both comparisons.
-    - **Your own changes are picked up:** when you open the panel, and each time Security Settings, the Login IP Allowlist or Account Settings load in Setup (as they do after you save), the business unit you are in is read again and its column is brought up to date. A line above the table names the business units that were read again, with the time. Changes made by others elsewhere need **Read again**.
-    - **Kept only in this tab:** both comparisons stay until you close this browser tab, also when you close the panel. Open it again from the menu entry and they are there, without a new run. Once the browser tab is closed, they are gone. They are stored nowhere else.
-    - **What it cannot see:** Marketing Cloud tabs opened before the extension was installed or updated, until they are reloaded, and tabs of sites where Chrome lets the extension run only on click. Other browsers and other Chrome profiles have their own sessions and are not switched.
+  - **One run reads both:** the same run also reads the settings of each business unit (see [Settings: all business units side by side](#settings-all-business-units-side-by-side)). The tab switches to each business unit only once.
+  - **How long:** about 12 seconds per business unit, so about 4 minutes for 20 business units.
+  - **Before it starts,** the panel says how many business units you have access to and that this tab switches to each of them and back. Nothing happens before you click **Start**.
+  - **Save open work first:** a warning in red says so. Each switch reloads every Marketing Cloud tab, and changes not saved by then are lost.
+  - **Only business units you have access to:** a note says so. Business units of the account that your user cannot open cannot be read, and the note says how many there are.
+  - **Other Marketing Cloud tabs:** switching the business unit reloads every Marketing Cloud tab of the browser. Unsaved work there, such as an email open in Content Builder, can be lost. When the extension finds other Marketing Cloud tabs, the panel says how many and lists them, each with a **Go to tab** button. **Check again** lists them anew.
+  - **While it runs,** a box covers the whole page, so nothing can be clicked by mistake, and asks you to wait.
+    - It shows which business unit is read, such as **Business unit 3 of 8**, with a turning wheel and the time so far.
+    - **Cancel** stops and switches back to where you started.
+  - **In the other Marketing Cloud tabs** of the same Chrome profile, a box covers the page too, while the comparison runs. They reload with each switch, so work there would be lost anyway.
+    - It says that another tab reads the business rules and settings of all business units, how far it is, and that the box goes away by itself.
+    - **Go to that tab** brings the tab that compares to the front.
+    - The box also goes away when that tab is closed.
+  - **At the end** the tab is back in the business unit you started in, and the panel shows **Business rules of all business units**. The tab **Settings of all business units** has the other half of the same run.
+  - **If one part cannot be read** in a business unit, only its tab says that business unit was not read. The other tab keeps what was read there.
+  - **The comparison:** one row per rule, sorted by name, and one column per business unit with its name and MID: the parent first, then the others sorted by name. The name of the business unit you are in is bold. Then come the default and the description.
+    - **Show only differences** is ticked at first: only the rules whose value is not the same in every business unit are listed. Untick it to see all rules.
+    - A value that differs from what most business units have is blue and bold. A short legend above the table says so.
+    - When no value is held by most business units, such as **On** in one and **Off** in the other of two, every value of that rule is blue.
+    - Blue, not yellow: in the comparison the colour means "differs from the other business units", while yellow on the tab **This business unit** means "changed from the default".
+    - **not sent**, in grey, means that business unit does not have the rule at all.
+    - Where the extension has a note, Salesforce's own text is folded away under **What Salesforce says**.
+    - The table has its own scroll bars, always in view, also the one to scroll sideways.
+    - As in Excel, the row with the business units and the column with the rules stay in place while you scroll: down, you still see which business unit a column is; sideways, you still see the rule. A thin grey line marks where they end.
+    - **Full screen** puts the browser into full screen and the panel on the whole screen. **Exit full screen**, Esc or closing the panel ends it.
+    - The search box works here too.
+  - **Download CSV** saves the comparison on show: the rule, one column per business unit titled with its MID and name on two lines, the default, Salesforce's description and the extension's note. The file name has the MID of the top parent, such as `business-rules-all-bus-123456789-2026-12-06.csv`.
+  - **Read again** starts a new run, which replaces both comparisons.
+  - **Your own changes are picked up:** when you open the panel, and each time Security Settings, the Login IP Allowlist or Account Settings load in Setup (as they do after you save), the business unit you are in is read again and its column is brought up to date. A line above the table names the business units that were read again, with the time. Changes made by others elsewhere need **Read again**.
+  - **Kept only in this tab:** both comparisons stay until you close this browser tab, also when you close the panel. Open it again from the menu entry and they are there, without a new run. Once the browser tab is closed, they are gone. They are stored nowhere else.
+  - **What it cannot see:** Marketing Cloud tabs opened before the extension was installed or updated, until they are reloaded, and tabs of sites where Chrome lets the extension run only on click. Other browsers and other Chrome profiles have their own sessions and are not switched.
 - **Read only:** the panel only reads. Only Salesforce Support can change business rules.
 - **Honest about what is not known:**
-    - Most rules are switches: their value is 0 for off or 1 for on.
-    - Some keep their real value elsewhere. For example, the number of business units allowed is not in the main value but in a second one.
-    - Some descriptions are wrong or say too little. For example, **DISABLE_APPROVALS_FEATURES** is described as enabling the approval features.
-    - Where the extension knows better, it shows a short note, marked with its icon. Point at the icon to see where the note comes from. Marketing Cloud's own text is one click away, under **What Salesforce says**.
-    - A rule whose values the extension cannot explain shows its raw values in grey, as **not decoded**, instead of a guess.
+  - Most rules are switches: their value is 0 for off or 1 for on.
+  - Some keep their real value elsewhere. For example, the number of business units allowed is not in the main value but in a second one.
+  - Some descriptions are wrong or say too little. For example, **DISABLE_APPROVALS_FEATURES** is described as enabling the approval features.
+  - Where the extension knows better, it shows a short note, marked with its icon. Point at the icon to see where the note comes from. Marketing Cloud's own text is one click away, under **What Salesforce says**.
+  - A rule whose values the extension cannot explain shows its raw values in grey, as **not decoded**, instead of a guess.
 - **Share what you know:** every rule has a link below its description.
-    - **Improve this description** is on every rule.
-    - It opens a new issue on GitHub in a new tab, with the title already filled in: **[Business rule: new description] RULE_NAME** for a rule without a note, **[Business rule: improve description] RULE_NAME** for a rule with one. Please keep that title, so the issue can be matched to its rule.
-    - The text of the issue names the rule and, where there is one, quotes the note. It asks what the rule does and where that knowledge comes from.
-    - None of your account's values go along.
-    - What you share there becomes a note in a later version, for everyone.
+  - **Improve this description** is on every rule.
+  - It opens a new issue on GitHub in a new tab, with the title already filled in: **[Business rule: new description] RULE_NAME** for a rule without a note, **[Business rule: improve description] RULE_NAME** for a rule with one. Please keep that title, so the issue can be matched to its rule.
+  - The text of the issue names the rule and, where there is one, quotes the note. It asks what the rule does and where that knowledge comes from.
+  - None of your account's values go along.
+  - What you share there becomes a note in a later version, for everyone.
 - **Nothing is kept of this business unit:** its rules are read each time you open the panel and are gone when you close it. The comparisons of all business units are kept in the browser tab, see above.
 - **What it relies on:** Marketing Cloud's apps read the rules from an address of Marketing Cloud's own server that Salesforce has not documented. The panel reads that same address through the page you are logged in to. Salesforce may change it at any time; the panel then says that it could not read the rules.
 - **A clear message instead of an empty table:**
-    - **When Marketing Cloud refuses** to hand out the rules to your user, the panel says so. Which role this needs is not documented; it is likely one of the administrator roles. After a role was added, log out of Marketing Cloud and in again.
-    - **When Marketing Cloud does not answer**, it asks whether you are still logged in.
+  - **When Marketing Cloud refuses** to hand out the rules to your user, the panel says so. Which role this needs is not documented; it is likely one of the administrator roles. After a role was added, log out of Marketing Cloud and in again.
+  - **When Marketing Cloud does not answer**, it asks whether you are still logged in.
 - **Tried on a real account:** the entry in the user menu, the table of all 375 rules of a business unit, the search, every filter, the details and **← Back to the list**. The comparison of all business units was tried too. Not tried yet: what a user without administrator roles sees.
 - **Always marked as ours:** the panel shows the icon and **SFMC UX Tools** at its top.
 
@@ -1015,43 +1016,43 @@ Each business unit has its own **security settings**: session timeout, when logi
 ![The tab Settings of all business units with the same four made-up business units: Show only differences is ticked, so six of nine settings show, grouped under Session Settings, Username and Logins, Password Policies and General Settings; Demo Brand South has a session timeout of 30 minutes, 5 invalid logins before lockout and another time zone, Demo Testing a minimum password length of 12 characters; the row Login IP Allowlist, right under IP Allowlisting List Source, lists two entries for Demo Brand North with an empty line between them, 192.0.2.0 – 192.0.2.255 (API+GUI) Demo office and 198.51.100.10 – 198.51.100.10 (API+GUI) Demo VPN, No entries for Demo Testing, and Uses the enterprise list in grey for the other two](images/security-settings-all.png)
 
 - **Where:** in the panel **Business Rules & Settings** of the user menu, on its tab **Settings of all business units**. Also from three pages of **Setup**, each with a new button **Compare business units** with this extension's small icon:
-    - **Security > Security Settings** and **Company Settings > Account Settings**: next to Marketing Cloud's own **Edit**.
-    - **Security > Login IP Allowlist**: at the end of the toolbar.
-    - Point at the icon to read what it does. Each button opens that tab of the same panel.
+  - **Security > Security Settings** and **Company Settings > Account Settings**: next to Marketing Cloud's own **Edit**.
+  - **Security > Login IP Allowlist**: at the end of the toolbar.
+  - Point at the icon to read what it does. Each button opens that tab of the same panel.
 - **One run for both:** the comparison of the settings and that of the business rules are read in the same run. The tab switches to each business unit only once, and both tabs of the panel are filled.
 - **How long:** about 12 seconds per business unit, so about 4 minutes for 20 business units.
 - **Before it starts,** the panel says how many business units you have access to, that it reads the business rules and the settings, and that this tab switches to each of them and back. Nothing happens before you click **Start**.
-    - **Save open work first:** each switch reloads every Marketing Cloud tab, and changes not saved by then are lost.
-    - **Other Marketing Cloud tabs** are listed, each with a **Go to tab** button.
-    - **Only business units you have access to** can be read.
+  - **Save open work first:** each switch reloads every Marketing Cloud tab, and changes not saved by then are lost.
+  - **Other Marketing Cloud tabs** are listed, each with a **Go to tab** button.
+  - **Only business units you have access to** can be read.
 - **While it runs,** a box covers the page with the business unit being read, the time so far and **Cancel**. Other Marketing Cloud tabs show a box too. It is the same run as **Compare all business units** of the business rules.
 - **At the end** the tab is back in the business unit you started in, on Marketing Cloud's start page, and the panel opens on the tab you started from.
 - **If one part cannot be read** in a business unit, only its tab says that business unit was not read. The other tab keeps what was read there.
 - **The comparison:**
-    - One row per setting, grouped and named as on Marketing Cloud's page.
-    - One column per business unit with its name and MID: the parent first, then the others by name. The business unit you are in is bold.
-    - A value that differs from what most business units have is marked.
-    - **not shown** means the page of that business unit has no such row.
-    - **Show only differences** is ticked at first. The search box finds settings and values.
-    - **Download CSV** saves the comparison on show.
-    - **Read again** starts a new run, which replaces both comparisons.
-    - **Your own changes are picked up:** when you open the panel, and each time Security Settings, the Login IP Allowlist or Account Settings load in Setup (as they do after you save), the business unit you are in is read again and its column is brought up to date. A line above the table names the business units that were read again, with the time. Changes made by others elsewhere need **Read again**.
+  - One row per setting, grouped and named as on Marketing Cloud's page.
+  - One column per business unit with its name and MID: the parent first, then the others by name. The business unit you are in is bold.
+  - A value that differs from what most business units have is marked.
+  - **not shown** means the page of that business unit has no such row.
+  - **Show only differences** is ticked at first. The search box finds settings and values.
+  - **Download CSV** saves the comparison on show.
+  - **Read again** starts a new run, which replaces both comparisons.
+  - **Your own changes are picked up:** when you open the panel, and each time Security Settings, the Login IP Allowlist or Account Settings load in Setup (as they do after you save), the business unit you are in is read again and its column is brought up to date. A line above the table names the business units that were read again, with the time. Changes made by others elsewhere need **Read again**.
 - **Login IP Allowlist:** one more row, right under **IP Allowlisting List Source**, shows which IP addresses each business unit allows for logins (**Setup > Security > Login IP Allowlist**).
-    - Each allowed range on its own line, with an empty line between entries, sorted by address: start and end address, where it applies in brackets, then the description someone gave it in grey, such as `192.0.2.0 – 192.0.2.255 (API+GUI) Office`. **API+GUI** stands for Marketing Cloud's "Any", **GUI** for "User interface" and **API** for "API calls". **No entries** when the list is empty.
-    - **The parent business unit** always shows its list: that is the enterprise list itself.
-    - The other business units show their list only where they use **their own**. Where one uses the enterprise list, the cell says **Uses the enterprise list** in grey, because its own list does not apply then.
-    - If Marketing Cloud has more entries than the extension could read, the cell says how many of how many were read.
-    - If the list cannot be read, the cell says why; the settings are still shown.
-    - The extension only reads the list. It never adds, changes or removes an entry.
-    - **Why it helps:** admins can check in one run that every business unit follows the agreed IP allowlist rules, instead of clicking through each business unit by hand.
+  - Each allowed range on its own line, with an empty line between entries, sorted by address: start and end address, where it applies in brackets, then the description someone gave it in grey, such as `192.0.2.0 – 192.0.2.255 (API+GUI) Office`. **API+GUI** stands for Marketing Cloud's "Any", **GUI** for "User interface" and **API** for "API calls". **No entries** when the list is empty.
+  - **The parent business unit** always shows its list: that is the enterprise list itself.
+  - The other business units show their list only where they use **their own**. Where one uses the enterprise list, the cell says **Uses the enterprise list** in grey, because its own list does not apply then.
+  - If Marketing Cloud has more entries than the extension could read, the cell says how many of how many were read.
+  - If the list cannot be read, the cell says why; the settings are still shown.
+  - The extension only reads the list. It never adds, changes or removes an entry.
+  - **Why it helps:** admins can check in one run that every business unit follows the agreed IP allowlist rules, instead of clicking through each business unit by hand.
 - **Account Settings too:** after the security settings come the settings of **Setup > Company Settings > Account Settings** that can differ between business units, under the same section titles as there:
-    - **Marketing Cloud Settings:** Hide All Apps Option.
-    - **General Settings:** Email Display Name, Email Reply Address (with **Verified** or **Not Verified**), Portfolio Base URL, Time Zone and Date Format.
-    - **Company Information:** company name and the address, which Marketing Cloud puts into the footer of emails.
-    - **Authenticated Domains:** the Sender Authentication Domain and the additional private domains, one per line.
-    - **Headers and Footers:** **None**, the type Marketing Cloud names when it is not a custom one, or the text of a text header or footer. An HTML header or footer, or a text longer than 200 characters, shows as its length and a short fingerprint: the same fingerprint means the same content.
-    - Left out are values that are the same everywhere or say nothing here: account name and ID (they head the columns), the SOAP addresses, Modified By, product alerts and Social Studio.
-    - If the page cannot be read in a business unit, its cells say why; the security settings are still shown. If it could be read in none, one row **Account Settings** says why.
+  - **Marketing Cloud Settings:** Hide All Apps Option.
+  - **General Settings:** Email Display Name, Email Reply Address (with **Verified** or **Not Verified**), Portfolio Base URL, Time Zone and Date Format.
+  - **Company Information:** company name and the address, which Marketing Cloud puts into the footer of emails.
+  - **Authenticated Domains:** the Sender Authentication Domain and the additional private domains, one per line.
+  - **Headers and Footers:** **None**, the type Marketing Cloud names when it is not a custom one, or the text of a text header or footer. An HTML header or footer, or a text longer than 200 characters, shows as its length and a short fingerprint: the same fingerprint means the same content.
+  - Left out are values that are the same everywhere or say nothing here: account name and ID (they head the columns), the SOAP addresses, Modified By, product alerts and Social Studio.
+  - If the page cannot be read in a business unit, its cells say why; the security settings are still shown. If it could be read in none, one row **Account Settings** says why.
 - **Same value does not mean inherited:** a business unit takes the settings of its parent until someone changes one of its own, and after that it keeps its own for good. The same value in two business units can also be copied by hand, so the table does not say which business units inherit.
 - **Read only:** the extension never clicks **Edit** and never saves. Changing settings stays on Marketing Cloud's own pages.
 - **Kept only in this tab:** the comparison stays until you close this browser tab, also when you close the panel. Open it again from the menu entry or the button and it is there, without a new run. It is stored nowhere else.
@@ -1068,43 +1069,43 @@ MobileConnect has no way to delete a message once it exists, and MobilePush only
 **This deletes data in your account.** Everywhere else in these two apps the extension changes nothing by itself; here it deletes messages when you click and confirm. A deleted message cannot be brought back.
 
 - **Where the buttons are:**
-    - **MobileConnect, page of a message:** a **Delete** button in the header, next to the name.
-    - **MobileConnect and MobilePush, list of messages:** a checkbox in front of the name of every row, and a button **Delete selected (n)** above the list. The button is grey while nothing is ticked.
-    - All of them carry the extension's small icon, to show who added them.
+  - **MobileConnect, page of a message:** a **Delete** button in the header, next to the name.
+  - **MobileConnect and MobilePush, list of messages:** a checkbox in front of the name of every row, and a button **Delete selected (n)** above the list. The button is grey while nothing is ticked.
+  - All of them carry the extension's small icon, to show who added them.
 - **Ticking rows:**
-    - A click on the checkbox ticks the row and does not open the message.
-    - A click right next to the checkbox does nothing. A click on the name opens the message, as before.
-    - What is ticked is kept when you search, sort or page the list, as long as the message is still shown. A message that is no longer in the list is no longer ticked.
+  - A click on the checkbox ticks the row and does not open the message.
+  - A click right next to the checkbox does nothing. A click on the name opens the message, as before.
+  - What is ticked is kept when you search, sort or page the list, as long as the message is still shown. A message that is no longer in the list is no longer ticked.
 - **Nothing happens before you confirm:**
-    - A dialog reads every chosen message again from Marketing Cloud. It does not rely on what the list shows.
-    - It then names the messages that **will be deleted** and, separately, those that **will not be deleted**, each with the reason.
-    - Only the click on **Delete n messages** deletes. **Cancel** sends nothing.
+  - A dialog reads every chosen message again from Marketing Cloud. It does not rely on what the list shows.
+  - It then names the messages that **will be deleted** and, separately, those that **will not be deleted**, each with the reason.
+  - Only the click on **Delete n messages** deletes. **Cancel** sends nothing.
 - **What is deleted:** every chosen message that is not refused below: SMS messages whatever their status, and push messages that are drafts or inactive. This was tried on a real account with a draft SMS message and with an active, API-triggered SMS message made in MobileConnect, and with a push message.
 - **What is refused, and why:**
-    - **An SMS message that belongs to a transactional SMS message.** Deleting it leaves the transactional message broken for good: it stays listed and keeps its key, but can neither be opened nor deleted (seen on a real account). Delete the transactional message in the panel [Transactional Messages](#transactional-messages-sms-push-and-ott) instead.
-        - **A link takes you there:** the line ends with **Open the transactional message**, which closes the dialog and opens the panel on that message.
-    - To find out, the extension reads every transactional SMS message of the business unit, once per dialog. This can take a moment on an account with many of them. If any of them cannot be read, the SMS message is refused, because the danger cannot be ruled out. The one exception: a transactional message that Marketing Cloud says no longer exists is passed over, because it has no SMS message left.
-    - Deleted transactional messages stay readable, so they do not get in the way of this check (measured on a real account).
-    - **A push message that is triggered by the API and has the same name as a transactional push message.** Nothing else links the two, so the name decides. Delete the transactional message in the panel instead. If the transactional push messages cannot be read, the message is refused.
-        - **A link takes you there:** the line of such a message ends with **Open the transactional message**. The click closes the dialog and opens the panel on that message. When several transactional messages have the name, each gets a link with its key.
-        - **The list follows:** when you delete a transactional message in the panel and close the panel, the list of MobilePush is loaded again; after a transactional SMS message, the list of MobileConnect.
-    - **A push message that is active.** Active push messages are not deleted, however they are sent; drafts and inactive ones are. MobilePush's own delete button refuses active messages too. Make it inactive first.
-    - **A message that a journey made.** The journey would lose its message, and deleting such a message was never tried.
-        - **A link looks for the journey:** in MobilePush and in MobileConnect, the line of such a message ends with **Find the journey**. Only the click starts the search: the extension reads all journeys of the business unit, in all their versions, which can take half a minute on a large account. The dialog says how far it is.
-        - **Found:** the line gets a link per journey version that uses the message, such as **Open journey "Welcome" (version 2, Published)**, which opens the journey in a new tab. The message stays refused.
-        - **No journey uses it any more:** the journey, or that version of it, was deleted and left its message behind. Such a message moves to **Will be deleted**, although it is still active. This was tried on a real account for a push message and for an SMS message: the message was deleted and nothing else changed.
-        - **The list can move while it is read:** Marketing Cloud hands out the journeys in no fixed order, so now and then one comes twice and another not at all. The extension then reads the list again, three times at most, until it has every version.
-        - **Before the delete,** the journeys are read once more. A message that a journey uses by then is left alone.
-        - **Push, only plain notifications:** an inbox or in-app message of a journey stays refused even when no journey is found, because nobody has seen how a journey names those.
-        - **When in doubt, nothing changes:** if the journeys cannot be read completely, or the Marketing Cloud page is in another business unit than MobilePush, the message stays refused and the link can be clicked again. The same goes for an account with Single Send journeys that the list of journeys does not show.
-    - **A message that cannot be read again, or whose answer lacks what the check needs.** When in doubt, nothing is deleted.
+  - **An SMS message that belongs to a transactional SMS message.** Deleting it leaves the transactional message broken for good: it stays listed and keeps its key, but can neither be opened nor deleted (seen on a real account). Delete the transactional message in the panel [Transactional Messages](#transactional-messages-sms-push-and-ott) instead.
+    - **A link takes you there:** the line ends with **Open the transactional message**, which closes the dialog and opens the panel on that message.
+  - To find out, the extension reads every transactional SMS message of the business unit, once per dialog. This can take a moment on an account with many of them. If any of them cannot be read, the SMS message is refused, because the danger cannot be ruled out. The one exception: a transactional message that Marketing Cloud says no longer exists is passed over, because it has no SMS message left.
+  - Deleted transactional messages stay readable, so they do not get in the way of this check (measured on a real account).
+  - **A push message that is triggered by the API and has the same name as a transactional push message.** Nothing else links the two, so the name decides. Delete the transactional message in the panel instead. If the transactional push messages cannot be read, the message is refused.
+    - **A link takes you there:** the line of such a message ends with **Open the transactional message**. The click closes the dialog and opens the panel on that message. When several transactional messages have the name, each gets a link with its key.
+    - **The list follows:** when you delete a transactional message in the panel and close the panel, the list of MobilePush is loaded again; after a transactional SMS message, the list of MobileConnect.
+  - **A push message that is active.** Active push messages are not deleted, however they are sent; drafts and inactive ones are. MobilePush's own delete button refuses active messages too. Make it inactive first.
+  - **A message that a journey made.** The journey would lose its message, and deleting such a message was never tried.
+    - **A link looks for the journey:** in MobilePush and in MobileConnect, the line of such a message ends with **Find the journey**. Only the click starts the search: the extension reads all journeys of the business unit, in all their versions, which can take half a minute on a large account. The dialog says how far it is.
+    - **Found:** the line gets a link per journey version that uses the message, such as **Open journey "Welcome" (version 2, Published)**, which opens the journey in a new tab. The message stays refused.
+    - **No journey uses it any more:** the journey, or that version of it, was deleted and left its message behind. Such a message moves to **Will be deleted**, although it is still active. This was tried on a real account for a push message and for an SMS message: the message was deleted and nothing else changed.
+    - **The list can move while it is read:** Marketing Cloud hands out the journeys in no fixed order, so now and then one comes twice and another not at all. The extension then reads the list again, three times at most, until it has every version.
+    - **Before the delete,** the journeys are read once more. A message that a journey uses by then is left alone.
+    - **Push, only plain notifications:** an inbox or in-app message of a journey stays refused even when no journey is found, because nobody has seen how a journey names those.
+    - **When in doubt, nothing changes:** if the journeys cannot be read completely, or the Marketing Cloud page is in another business unit than MobilePush, the message stays refused and the link can be clicked again. The same goes for an account with Single Send journeys that the list of journeys does not show.
+  - **A message that cannot be read again, or whose answer lacks what the check needs.** When in doubt, nothing is deleted.
 - **Never tried, and deleted without a special check:**
-    - SMS messages that are scheduled or bound to a keyword.
-    - Push messages with automations. MobilePush's own button refuses those, but the message itself does not show them, so the extension cannot tell.
+  - SMS messages that are scheduled or bound to a keyword.
+  - Push messages with automations. MobilePush's own button refuses those, but the message itself does not show them, so the extension cannot tell.
 - **Deleting, one message after the other:**
-    - Right before its delete, each message is read once more. If it changed meanwhile, or no longer has the name the dialog showed, it is left alone and the result says so.
-    - A delete that fails is shown with what Marketing Cloud answered, and the others still go on.
-    - At the end the dialog says how many were deleted and how many failed, such as "3 deleted, 1 failed". When you close it, the list is loaded again; from the page of a message, MobileConnect goes back to its overview.
+  - Right before its delete, each message is read once more. If it changed meanwhile, or no longer has the name the dialog showed, it is left alone and the result says so.
+  - A delete that fails is shown with what Marketing Cloud answered, and the others still go on.
+  - At the end the dialog says how many were deleted and how many failed, such as "3 deleted, 1 failed". When you close it, the list is loaded again; from the page of a message, MobileConnect goes back to its overview.
 - **Always on:** there is no option for it.
 - **Not yet tried by clicking:** the requests were tried on a real account, the buttons themselves so far only in automated tests.
 
@@ -1115,65 +1116,65 @@ MobileConnect has no way to delete a message once it exists, and MobilePush only
 The address of Content Builder is always the same, whatever you open in it. So you cannot send a coworker a link to an email or a content block. The extension puts the open asset into the address.
 
 - **What you see:**
-    - Open an asset in Content Builder. The address in the browser now ends with the number of your business unit and the number of the asset, such as `#app/Content%20Builder/ux-tools/500001234/asset/12345`.
-    - Go back to the list, and the numbers are gone again.
-    - The page is not loaded again for this. Only the address changes.
+  - Open an asset in Content Builder. The address in the browser now ends with the number of your business unit and the number of the asset, such as `#app/Content%20Builder/ux-tools/500001234/asset/12345`.
+  - Go back to the list, and the numbers are gone again.
+  - The page is not loaded again for this. Only the address changes.
 - **The browser's Back and Forward buttons:**
-    - They step through what you opened in Content Builder: from an asset back to the list, and forward to the asset again.
-    - Before, Back left Content Builder at once and went to the page you were on before it.
-    - Back from an asset to the list closes the asset, as its own close button does.
-    - Back or Forward to an asset opens it by searching for it, as a link does. Content Builder is not loaded again for this.
-    - You can go back and forward as often as you like.
-    - Only what you open yourself, with a click or a key, gets a step. What Content Builder shows first, and an asset opened by a link, do not add one.
-    - Email Studio is not part of this yet.
+  - They step through what you opened in Content Builder: from an asset back to the list, and forward to the asset again.
+  - Before, Back left Content Builder at once and went to the page you were on before it.
+  - Back from an asset to the list closes the asset, as its own close button does.
+  - Back or Forward to an asset opens it by searching for it, as a link does. Content Builder is not loaded again for this.
+  - You can go back and forward as often as you like.
+  - Only what you open yourself, with a click or a key, gets a step. What Content Builder shows first, and an asset opened by a link, do not add one.
+  - Email Studio is not part of this yet.
 - **Sending a link:**
-    - Copy the address from the browser and send it.
-    - Your coworker needs this extension too.
-    - With the extension, the link opens Content Builder, searches for the asset and opens it.
-    - This usually takes a few seconds. Right after the page was loaded, Content Builder's first search can take about half a minute.
-    - The extension waits up to one minute for the asset to show up in the search. After that it gives up and shows a note.
-    - The search is only a helper. Once the asset is open, the search box is emptied again, so the list behind the asset shows everything as before.
+  - Copy the address from the browser and send it.
+  - Your coworker needs this extension too.
+  - With the extension, the link opens Content Builder, searches for the asset and opens it.
+  - This usually takes a few seconds. Right after the page was loaded, Content Builder's first search can take about half a minute.
+  - The extension waits up to one minute for the asset to show up in the search. After that it gives up and shows a note.
+  - The search is only a helper. Once the asset is open, the search box is emptied again, so the list behind the asset shows everything as before.
 - **When your coworker is in another business unit:**
 
-    ![A dialog over the greyed-out Marketing Cloud page says the link belongs to the business unit Demo Brand EU while you are in Demo Brand US, with the buttons Switch and open and Stay here](images/link-dialog.png)
+  ![A dialog over the greyed-out Marketing Cloud page says the link belongs to the business unit Demo Brand EU while you are in Demo Brand US, with the buttons Switch and open and Stay here](images/link-dialog.png)
 
-    - The asset is not searched for. A dialog of the extension says which business unit the link belongs to, by name, and which one your coworker is in.
-    - The dialog comes early, while Marketing Cloud is still loading behind it.
-    - The page behind the dialog is greyed out and cannot be used until one of the buttons is clicked. The Escape key and a click next to the dialog do not close it.
-    - **Switch and open** changes to that business unit and opens the asset there.
-    - For the switch, the browser goes to Content Builder's plain address in that business unit. The link itself waits in this browser tab meanwhile, and the page that opens after the switch picks it up, once.
-    - **Stay here** closes the dialog and leaves everything as it is. The link is then not asked about again.
-    - Nothing switches without that click.
+  - The asset is not searched for. A dialog of the extension says which business unit the link belongs to, by name, and which one your coworker is in.
+  - The dialog comes early, while Marketing Cloud is still loading behind it.
+  - The page behind the dialog is greyed out and cannot be used until one of the buttons is clicked. The Escape key and a click next to the dialog do not close it.
+  - **Switch and open** changes to that business unit and opens the asset there.
+  - For the switch, the browser goes to Content Builder's plain address in that business unit. The link itself waits in this browser tab meanwhile, and the page that opens after the switch picks it up, once.
+  - **Stay here** closes the dialog and leaves everything as it is. The link is then not asked about again.
+  - Nothing switches without that click.
 
 - **When the link is from another Marketing Cloud account:**
-    - The dialog says that the business unit of the link does not exist in the account your coworker is logged in to, or that they have no access to it.
-    - If this browser was in that business unit's account before, the dialog also says its name and the name of its account, such as "Example Shop Germany in Example Shop". This helps people who work in several accounts.
-    - There is only **Close**. Log in to the right account and open the link again.
-    - This dialog also blocks the page until **Close** is clicked.
+  - The dialog says that the business unit of the link does not exist in the account your coworker is logged in to, or that they have no access to it.
+  - If this browser was in that business unit's account before, the dialog also says its name and the name of its account, such as "Example Shop Germany in Example Shop". This helps people who work in several accounts.
+  - There is only **Close**. Log in to the right account and open the link again.
+  - This dialog also blocks the page until **Close** is clicked.
 - **The list of business units the browser has seen:**
-    - To give that hint, the extension keeps the numbers and names of the business units of every account you open, grouped by account.
-    - The list stays in this browser, on this computer. It is sent nowhere.
-    - To delete it, open the options and click **Forget the business units this browser has seen**.
+  - To give that hint, the extension keeps the numbers and names of the business units of every account you open, grouped by account.
+  - The list stays in this browser, on this computer. It is sent nowhere.
+  - To delete it, open the options and click **Forget the business units this browser has seen**.
 - **Without the extension:** the link opens Content Builder as usual, on its list. Nothing breaks and no error is shown.
 - **When the asset cannot be opened:** a small note of the extension in the corner of Content Builder says so, with the asset's number. Close it with the **×**. Nothing else is clicked or tried again.
 - **Limits:**
-    - It works for assets in the business unit's own content. An asset that the search does not list, such as shared content of another business unit or a web page made in CloudPages, gives the note.
-    - The search shows 30 assets at most. If very many assets have a name like the one of the link, the asset may not be among them, and you get the note.
-    - If the link cannot be followed, the search box keeps the name that was searched for, so you can see what was looked for.
-    - The link shows the asset as a click in the list does. It does not jump into the editor.
-    - Content Builder inside Email Studio's **Content** tab gets no link.
+  - It works for assets in the business unit's own content. An asset that the search does not list, such as shared content of another business unit or a web page made in CloudPages, gives the note.
+  - The search shows 30 assets at most. If very many assets have a name like the one of the link, the asset may not be among them, and you get the note.
+  - If the link cannot be followed, the search box keeps the name that was searched for, so you can see what was looked for.
+  - The link shows the asset as a click in the list does. It does not jump into the editor.
+  - Content Builder inside Email Studio's **Content** tab gets no link.
 - **Nothing is changed in Marketing Cloud:**
-    - To follow a link, the extension reads the asset's name once, searches for it and clicks its row.
-    - For the browser's Back and Forward buttons, it clicks the close button of the open asset, or searches for the asset and clicks its row.
-    - To know the business unit, it reads which one you are in, and the list of business units of your account. When a link is opened, it also looks at the business unit shown at the top of the Marketing Cloud page, and takes whichever is known first.
-    - If the business unit is not known after about 10 seconds, the link is not followed and the dialog says so.
-    - It saves and deletes nothing in Marketing Cloud. Switching the business unit is what Marketing Cloud's own menu does too.
+  - To follow a link, the extension reads the asset's name once, searches for it and clicks its row.
+  - For the browser's Back and Forward buttons, it clicks the close button of the open asset, or searches for the asset and clicks its row.
+  - To know the business unit, it reads which one you are in, and the list of business units of your account. When a link is opened, it also looks at the business unit shown at the top of the Marketing Cloud page, and takes whichever is known first.
+  - If the business unit is not known after about 10 seconds, the link is not followed and the dialog says so.
+  - It saves and deletes nothing in Marketing Cloud. Switching the business unit is what Marketing Cloud's own menu does too.
 - **Always on:** there is no option for it, only the button that deletes the list of business units.
 - **Tried on a real account:**
-    - The address gets the open asset.
-    - A link opens the asset, and the search box is emptied afterwards.
-    - In another business unit the dialog comes up.
-    - **Switch and open** switches and opens the asset.
+  - The address gets the open asset.
+  - A link opens the asset, and the search box is emptied afterwards.
+  - In another business unit the dialog comes up.
+  - **Switch and open** switches and opens the asset.
 
 ### Links to the extension's own windows
 
@@ -1211,46 +1212,46 @@ The address of Content Builder is always the same, whatever you open in it. So y
 Email Studio's address does name what you look at, but opening that address again only gets you to the section, with an empty page. The extension makes such a link open the view.
 
 - **What gets a link:**
-    - An open data extension.
-    - A folder of data extensions.
-    - An open list.
-    - A folder of lists.
-    - A folder of groups.
-    - A folder of data filters.
-    - Nothing else yet. See **What gets no link** below.
+  - An open data extension.
+  - A folder of data extensions.
+  - An open list.
+  - A folder of lists.
+  - A folder of groups.
+  - A folder of data filters.
+  - Nothing else yet. See **What gets no link** below.
 - **What you see:**
-    - Open one of these. The address in the browser gets one more part, `ux-tools=`, followed by the number of your business unit and the view, such as `ux-tools=500001234.r.Subscribers.CustomObjects.4711`.
-    - Go to something else, and that part changes or goes away.
-    - The page is not loaded again for this. Only the address changes.
+  - Open one of these. The address in the browser gets one more part, `ux-tools=`, followed by the number of your business unit and the view, such as `ux-tools=500001234.r.Subscribers.CustomObjects.4711`.
+  - Go to something else, and that part changes or goes away.
+  - The page is not loaded again for this. Only the address changes.
 - **Sending a link:**
-    - Copy the address from the browser and send it.
-    - Your coworker needs this extension too, to land on the exact view.
-    - With the extension, the link opens Email Studio and then opens the view.
-    - The extension does not go by a clock here. It waits for Email Studio itself to say that it is ready, however long that takes, and then asks for the view once.
-    - Email Studio sometimes shows something else instead, such as the first list of the section, or shows the view and takes it away again a moment later. Only then does the extension ask for the view again, at most 6 times in all.
-    - As soon as you click or type in Email Studio, the extension stops this. The link never pulls you back from where you went yourself.
-    - While the link is being opened, the address keeps the link. After your first click or key press, or after the last try, the address follows what you open again.
+  - Copy the address from the browser and send it.
+  - Your coworker needs this extension too, to land on the exact view.
+  - With the extension, the link opens Email Studio and then opens the view.
+  - The extension does not go by a clock here. It waits for Email Studio itself to say that it is ready, however long that takes, and then asks for the view once.
+  - Email Studio sometimes shows something else instead, such as the first list of the section, or shows the view and takes it away again a moment later. Only then does the extension ask for the view again, at most 6 times in all.
+  - As soon as you click or type in Email Studio, the extension stops this. The link never pulls you back from where you went yourself.
+  - While the link is being opened, the address keeps the link. After your first click or key press, or after the last try, the address follows what you open again.
 - **Without the extension:** the link opens Email Studio at the section, such as **Subscribers**. Nothing breaks and no error is shown.
 - **When your coworker is in another business unit, or in another account:**
-    - The same dialog as for [links to a Content Builder asset](#links-to-a-content-builder-asset) comes up, with **Switch and open** and **Stay here**, or only **Close**.
-    - For the switch, the browser goes to Email Studio's plain address in that business unit. The link itself waits in this browser tab meanwhile, and the page that opens after the switch picks it up, once.
-    - Nothing is opened in the wrong business unit.
+  - The same dialog as for [links to a Content Builder asset](#links-to-a-content-builder-asset) comes up, with **Switch and open** and **Stay here**, or only **Close**.
+  - For the switch, the browser goes to Email Studio's plain address in that business unit. The link itself waits in this browser tab meanwhile, and the page that opens after the switch picks it up, once.
+  - Nothing is opened in the wrong business unit.
 - **What gets no link** (the address then leads to the section only):
-    - One group. Only the folder it is in gets a link.
-    - One data filter. Only the folder it is in gets a link.
-    - **All Subscribers**.
-    - Everything in **Content**, **Interactions**, **Tracking** and **A/B Testing**, such as emails, templates, sends and reports.
-    - The older pages of Email Studio, such as everything under **Admin**. Opening such a page from a link could do more than show it, so this is left out until it is known to be safe.
-    - What you did inside a view: the page of a list you paged to, a sort order, a step of a wizard, an open pop-up.
+  - One group. Only the folder it is in gets a link.
+  - One data filter. Only the folder it is in gets a link.
+  - **All Subscribers**.
+  - Everything in **Content**, **Interactions**, **Tracking** and **A/B Testing**, such as emails, templates, sends and reports.
+  - The older pages of Email Studio, such as everything under **Admin**. Opening such a page from a link could do more than show it, so this is left out until it is known to be safe.
+  - What you did inside a view: the page of a list you paged to, a sort order, a step of a wizard, an open pop-up.
 - **Nothing is changed in Marketing Cloud:**
-    - The extension only watches what Email Studio shows and sets Email Studio's own route. It asks Marketing Cloud for nothing here, apart from which business unit you are in.
-    - A link can only name one of a short, fixed list of views, with a number or an id. It can never name a web address, and the extension never loads an address from a link.
+  - The extension only watches what Email Studio shows and sets Email Studio's own route. It asks Marketing Cloud for nothing here, apart from which business unit you are in.
+  - A link can only name one of a short, fixed list of views, with a number or an id. It can never name a web address, and the extension never loads an address from a link.
 - **Always on:** there is no option for it.
 - **Tried on a real account:**
-    - Every view listed under **What gets a link**: data extensions and their folders, lists, and folders of lists, groups and data filters.
-    - For each of them, the address gets the view, and the link opens it from a freshly loaded page.
-    - In another business unit the dialog comes up, and **Switch and open** switches and opens the data extension.
-    - What is listed under **What gets no link** was not made to work and gets no link.
+  - Every view listed under **What gets a link**: data extensions and their folders, lists, and folders of lists, groups and data filters.
+  - For each of them, the address gets the view, and the link opens it from a freshly loaded page.
+  - In another business unit the dialog comes up, and **Switch and open** switches and opens the data extension.
+  - What is listed under **What gets no link** was not made to work and gets no link.
 
 ### Links into Contact Builder
 
@@ -1259,54 +1260,54 @@ Email Studio's address does name what you look at, but opening that address agai
 In Contact Builder, the address in the browser stays the same whatever you open. So you cannot copy it to show a coworker a data extension. The extension makes the address follow what you open.
 
 - **What you see:**
-    - Open Contact Builder and go somewhere in it, for example to **Data Extensions** and then into one data extension.
-    - The address in the browser changes with every step. For an open data extension it ends with something like `#app/Contact%20Builder/contactsmeta/admin.html?ux-tools=500001234%23admin/data-extension/<id of the data extension>/properties/`.
-    - The number after `ux-tools=` is the number of your business unit (its MID).
-    - Go back to the start of Contact Builder, and the address is Contact Builder's plain address again.
-    - The page is not loaded again for this. Only the address changes.
+  - Open Contact Builder and go somewhere in it, for example to **Data Extensions** and then into one data extension.
+  - The address in the browser changes with every step. For an open data extension it ends with something like `#app/Contact%20Builder/contactsmeta/admin.html?ux-tools=500001234%23admin/data-extension/<id of the data extension>/properties/`.
+  - The number after `ux-tools=` is the number of your business unit (its MID).
+  - Go back to the start of Contact Builder, and the address is Contact Builder's plain address again.
+  - The page is not loaded again for this. Only the address changes.
 - **The browser's Back and Forward buttons:**
-    - They step through the places you opened in Contact Builder, one by one, back and forward as often as you like.
-    - Before, Back left Contact Builder at once and went to the page you were on before it.
-    - Only a place you open yourself, with a click or a key, gets a step. The place Contact Builder shows first, and a place it moves on to by itself, do not add one.
-    - The tab that is highlighted at the top follows along: it is the one that was highlighted when you opened that place.
-    - Email Studio is not part of this yet.
+  - They step through the places you opened in Contact Builder, one by one, back and forward as often as you like.
+  - Before, Back left Contact Builder at once and went to the page you were on before it.
+  - Only a place you open yourself, with a click or a key, gets a step. The place Contact Builder shows first, and a place it moves on to by itself, do not add one.
+  - The tab that is highlighted at the top follows along: it is the one that was highlighted when you opened that place.
+  - Email Studio is not part of this yet.
 - **Sending a link:**
-    - Copy the address from the browser and send it.
-    - The link opens Contact Builder at the same place, with everything Contact Builder normally shows around it.
+  - Copy the address from the browser and send it.
+  - The link opens Contact Builder at the same place, with everything Contact Builder normally shows around it.
 - **Without the extension:**
-    - The link works too. This is Marketing Cloud's own kind of link; the extension only writes it into the address for you.
-    - The business unit is not checked then. A coworker in another business unit lands in Contact Builder of their own business unit, where the data extension may not exist.
+  - The link works too. This is Marketing Cloud's own kind of link; the extension only writes it into the address for you.
+  - The business unit is not checked then. A coworker in another business unit lands in Contact Builder of their own business unit, where the data extension may not exist.
 - **With the extension, the business unit is checked:**
-    - If your coworker is in another business unit than the link, the same dialog as for [links to a Content Builder asset](#links-to-a-content-builder-asset) comes up. It names both business units.
-    - **Switch and open** changes to the business unit of the link and opens the same place there. Nothing switches without the click.
-    - **Stay here** leaves you in your own business unit, on Contact Builder's start page. From then on the address follows what you open, as always.
-    - If the business unit of the link is not in the account your coworker is logged in to, the dialog says so and only has **Close**.
-    - For the switch, the browser goes to Contact Builder's plain address in that business unit. The link itself waits in this browser tab meanwhile, and the page that opens after the switch picks it up, once.
+  - If your coworker is in another business unit than the link, the same dialog as for [links to a Content Builder asset](#links-to-a-content-builder-asset) comes up. It names both business units.
+  - **Switch and open** changes to the business unit of the link and opens the same place there. Nothing switches without the click.
+  - **Stay here** leaves you in your own business unit, on Contact Builder's start page. From then on the address follows what you open, as always.
+  - If the business unit of the link is not in the account your coworker is logged in to, the dialog says so and only has **Close**.
+  - For the switch, the browser goes to Contact Builder's plain address in that business unit. The link itself waits in this browser tab meanwhile, and the page that opens after the switch picks it up, once.
 - **A link from another business unit opens Contact Builder's start page first:**
-    - Behind the dialog you see the start page of Contact Builder, not the place the link names.
-    - Why: when Contact Builder is asked for a data extension that your business unit does not have, Marketing Cloud throws the browser back to the page you came from. The dialog would be gone before you could answer it. This also happens without the extension.
-    - So the extension holds the place back until it knows which business unit you are in.
-    - If you are in the right business unit after all, the page loads once more and opens the place. You may notice this short second load, for example right after **Switch and open** or the first time you use such a link in a browser.
-    - To know this quickly the next time, the extension remembers the number of the business unit you were in last, in this browser. It looks this up again every time the Marketing Cloud page is loaded, so it is also right after you switched the business unit yourself.
-    - A link that is pasted into a tab where Marketing Cloud is already open is not held back this way.
+  - Behind the dialog you see the start page of Contact Builder, not the place the link names.
+  - Why: when Contact Builder is asked for a data extension that your business unit does not have, Marketing Cloud throws the browser back to the page you came from. The dialog would be gone before you could answer it. This also happens without the extension.
+  - So the extension holds the place back until it knows which business unit you are in.
+  - If you are in the right business unit after all, the page loads once more and opens the place. You may notice this short second load, for example right after **Switch and open** or the first time you use such a link in a browser.
+  - To know this quickly the next time, the extension remembers the number of the business unit you were in last, in this browser. It looks this up again every time the Marketing Cloud page is loaded, so it is also right after you switched the business unit yourself.
+  - A link that is pasted into a tab where Marketing Cloud is already open is not held back this way.
 - **When the business unit cannot be read:**
-    - The address still follows what you open, only without the number of the business unit.
-    - Such a link opens the same place, but nothing is checked.
+  - The address still follows what you open, only without the number of the business unit.
+  - Such a link opens the same place, but nothing is checked.
 - **What gets no link:**
-    - What you did inside a page: a search, a sort order, an open pop-up.
-    - Contact Builder opened in a browser tab of its own, without the Marketing Cloud page around it.
+  - What you did inside a page: a search, a sort order, an open pop-up.
+  - Contact Builder opened in a browser tab of its own, without the Marketing Cloud page around it.
 - **Nothing is changed in Marketing Cloud:**
-    - The extension only reads which place Contact Builder shows and writes it into the address in your browser.
-    - It asks Marketing Cloud for nothing here, apart from which business unit you are in.
-    - For a link it opens nothing itself. Marketing Cloud opens the place that the address names.
-    - For the browser's Back and Forward buttons, it tells Contact Builder which place to show.
+  - The extension only reads which place Contact Builder shows and writes it into the address in your browser.
+  - It asks Marketing Cloud for nothing here, apart from which business unit you are in.
+  - For a link it opens nothing itself. Marketing Cloud opens the place that the address names.
+  - For the browser's Back and Forward buttons, it tells Contact Builder which place to show.
 - **Always on:** there is no option for it.
 - **Tried on a real account:**
-    - Marketing Cloud's own kind of link opens a data extension in Contact Builder after a full reload, with and without the number of the business unit in it.
-    - The address follows what you open.
-    - A link from another business unit brings up the dialog, with Contact Builder's start page behind it.
-    - **Switch and open** switches the business unit and then opens the data extension.
-    - Marketing Cloud throws the browser back when a link names a data extension that the business unit does not have. That is why the extension holds the place back.
+  - Marketing Cloud's own kind of link opens a data extension in Contact Builder after a full reload, with and without the number of the business unit in it.
+  - The address follows what you open.
+  - A link from another business unit brings up the dialog, with Contact Builder's start page behind it.
+  - **Switch and open** switches the business unit and then opens the data extension.
+  - Marketing Cloud throws the browser back when a link names a data extension that the business unit does not have. That is why the extension holds the place back.
 
 ### Search the records of a data extension on every field
 
@@ -1317,42 +1318,42 @@ In Contact Builder, the **Records** tab of a data extension only searches its pr
 ![The Records tab of a made-up data extension in Contact Builder: the field menu of the search is open and lists the primary key field SubscriberKey on top, marked as primary key, then every other field from A to Z below a line; the search box says "Starts with… (% = any text)" and has the extension's icon next to it; after Clear Record is the extension's small reload button](images/record-search.png)
 
 - **Where:**
-    - Contact Builder → **Data Extensions** → open a data extension → **Records**.
-    - The same tab when Email Studio shows it.
+  - Contact Builder → **Data Extensions** → open a data extension → **Records**.
+  - The same tab when Email Studio shows it.
 - **What you see:**
-    - The menu next to the search box lists every field of the data extension.
-    - Primary key fields are on top and are marked with **(primary key)**.
-    - All other fields follow below a line, sorted from A to Z.
-    - The extension's icon next to the search box shows that the search was extended. Rest the mouse on it to read how the search works.
-    - The search box itself says it in short: **Starts with… (% = any text)**.
+  - The menu next to the search box lists every field of the data extension.
+  - Primary key fields are on top and are marked with **(primary key)**.
+  - All other fields follow below a line, sorted from A to Z.
+  - The extension's icon next to the search box shows that the search was extended. Rest the mouse on it to read how the search works.
+  - The search box itself says it in short: **Starts with… (% = any text)**.
 - **Without a primary key:**
-    - Marketing Cloud greys the search box out and shows no menu.
-    - The extension adds the menu and switches the search box on.
-    - The first field of the menu is chosen to begin with.
+  - Marketing Cloud greys the search box out and shows no menu.
+  - The extension adds the menu and switches the search box on.
+  - The first field of the menu is chosen to begin with.
 - **How to search:**
-    - Pick a field in the menu, type into the search box and press Enter.
-    - The search finds values that **start with** your text. Upper and lower case do not matter.
-    - `%` stands for any text. `%shop` finds every value with `shop` anywhere in it, and `a%z` values that start with `a` and have a `z` later on.
-    - `_` stands for exactly one character.
-    - An apostrophe in your text is treated like `_`, so `O'Brien` is still found.
-    - Empty the search box and press Enter to see all rows again.
+  - Pick a field in the menu, type into the search box and press Enter.
+  - The search finds values that **start with** your text. Upper and lower case do not matter.
+  - `%` stands for any text. `%shop` finds every value with `shop` anywhere in it, and `a%z` values that start with `a` and have a `z` later on.
+  - `_` stands for exactly one character.
+  - An apostrophe in your text is treated like `_`, so `O'Brien` is still found.
+  - Empty the search box and press Enter to see all rows again.
 - **Number fields:**
-    - They are searched like text, by their first digits. `42` finds 42, 420 and 4200.
+  - They are searched like text, by their first digits. `42` finds 42, 420 and 4200.
 - **Date fields:**
-    - Type a year (`2026`), a month (`2026-01`) or a day (`2026-01-15`) to get all rows of that year, month or day.
-    - Any other text is compared with the date the way Marketing Cloud writes it as text, for example `Jan 15 2026`. So `Jan` finds the dates in January of every year.
+  - Type a year (`2026`), a month (`2026-01`) or a day (`2026-01-15`) to get all rows of that year, month or day.
+  - Any other text is compared with the date the way Marketing Cloud writes it as text, for example `Jan 15 2026`. So `Jan` finds the dates in January of every year.
 - **Boolean fields:**
-    - Type `true` or `1`, or `false` or `0`.
-    - Any other text finds no rows.
+  - Type `true` or `1`, or `false` or `0`.
+  - Any other text finds no rows.
 - **The rows are shown by Marketing Cloud's own table**, with its own paging, as after its own search.
 - **Nothing is changed in Marketing Cloud:** the search only reads rows.
 - **How it works:**
-    - A search on a primary key field is Marketing Cloud's own search, unchanged.
-    - Marketing Cloud's own search ignores every other field. For those, the extension sends the search to another address of Marketing Cloud that reads the rows of a data extension, through the page you are logged in to, and hands the answer to the table.
-    - If Marketing Cloud refuses such a search, the table shows the failure the way it shows its own.
+  - A search on a primary key field is Marketing Cloud's own search, unchanged.
+  - Marketing Cloud's own search ignores every other field. For those, the extension sends the search to another address of Marketing Cloud that reads the rows of a data extension, through the page you are logged in to, and hands the answer to the table.
+  - If Marketing Cloud refuses such a search, the table shows the failure the way it shows its own.
 - **Limits:**
-    - One field at a time.
-    - A search on a field that is not a primary key comes back in the order Marketing Cloud gives, not in the order of a column you sorted by.
+  - One field at a time.
+  - A search on a field that is not a primary key comes back in the order Marketing Cloud gives, not in the order of a column you sorted by.
 - **Always on:** there is no option for it.
 
 ### Preview and Test: newest rows first and a search on every field
@@ -1364,35 +1365,35 @@ To preview an email for a row of a data extension, Content Builder's **Preview a
 ![The Select a Subscriber picker of Preview and Test on the made-up data extension Demo_Subscribers: the field menu next to the search box is open and lists every field from A to Z, with SubscriberKey marked as sendable; the search box says "Starts with… (% = any text)" with the extension's icon next to it, and the rows are listed newest first, from a sign-up on 2026-06-12 down to 2026-01-15](images/preview-search.png)
 
 - **Where:**
-    - Content Builder → open an email → **Preview and Test** → the folder button next to the subscriber box → **Data Extensions** → pick a data extension.
+  - Content Builder → open an email → **Preview and Test** → the folder button next to the subscriber box → **Data Extensions** → pick a data extension.
 - **What you see:**
-    - The newest row is on top, then the older ones, page after page.
-    - The menu next to the search box lists every field of the data extension. The sendable field is marked **(sendable)**, primary key fields **(primary key)**.
-    - The sendable field is chosen to begin with, as before.
-    - The search box says **Starts with… (% = any text)**.
-    - The extension's icon next to the search box shows that the search was extended. Rest the mouse on it to read how the search works.
+  - The newest row is on top, then the older ones, page after page.
+  - The menu next to the search box lists every field of the data extension. The sendable field is marked **(sendable)**, primary key fields **(primary key)**.
+  - The sendable field is chosen to begin with, as before.
+  - The search box says **Starts with… (% = any text)**.
+  - The extension's icon next to the search box shows that the search was extended. Rest the mouse on it to read how the search works.
 - **How to search:**
-    - Pick a field in the menu, type the start of a value into the search box and press Enter.
-    - The rules are the same as for the [search on every field in Contact Builder](#search-the-records-of-a-data-extension-on-every-field): starts with, upper and lower case do not matter, `%` stands for any text, `_` for one character.
-    - Dates: a year (`2026`), a month (`2026-01`) or a day (`2026-01-15`).
-    - Booleans: `true` or `1`, `false` or `0`.
-    - The rows found come newest first too.
-    - Empty the search box and press Enter to see all rows again.
+  - Pick a field in the menu, type the start of a value into the search box and press Enter.
+  - The rules are the same as for the [search on every field in Contact Builder](#search-the-records-of-a-data-extension-on-every-field): starts with, upper and lower case do not matter, `%` stands for any text, `_` for one character.
+  - Dates: a year (`2026`), a month (`2026-01`) or a day (`2026-01-15`).
+  - Booleans: `true` or `1`, `false` or `0`.
+  - The rows found come newest first too.
+  - Empty the search box and press Enter to see all rows again.
 - **Select works as before:**
-    - Click a row and **Select**: the preview shows that row.
-    - This also holds when several rows share one subscriber key.
+  - Click a row and **Select**: the preview shows that row.
+  - This also holds when several rows share one subscriber key.
 - **Lists and groups** are left as they are.
 - **Nothing is changed in Marketing Cloud:** the picker only reads rows.
 - **How it works:**
-    - The extension answers the picker's own request for a page of rows, so the rows are shown in the picker's own table.
-    - For the newest rows first, it reads the last pages first.
-    - A search on another field goes to another address of Marketing Cloud that reads the rows of a data extension. That address does not give the number of a row, which the preview needs, so each row found is looked up once more in the picker's own list by its sendable value.
-    - So a search sends a few more small requests than before: one or two for each value of the sendable field found, more when many values start the same way.
-    - If a request fails, the picker shows what Marketing Cloud itself sent.
+  - The extension answers the picker's own request for a page of rows, so the rows are shown in the picker's own table.
+  - For the newest rows first, it reads the last pages first.
+  - A search on another field goes to another address of Marketing Cloud that reads the rows of a data extension. That address does not give the number of a row, which the preview needs, so each row found is looked up once more in the picker's own list by its sendable value.
+  - So a search sends a few more small requests than before: one or two for each value of the sendable field found, more when many values start the same way.
+  - If a request fails, the picker shows what Marketing Cloud itself sent.
 - **Limits:**
-    - One field at a time.
-    - A row that was changed or deleted between the search and the lookup is left out.
-    - A search on another field leaves out rows whose sendable field is empty, because they cannot be looked up by it.
+  - One field at a time.
+  - A row that was changed or deleted between the search and the lookup is left out.
+  - A search on another field leaves out rows whose sendable field is empty, because they cannot be looked up by it.
 - **Always on:** there is no option for it.
 
 ### Fresh records and count in Contact Builder
@@ -1442,8 +1443,8 @@ In Email Studio, an open data extension fills the page. To open another one of t
 - **Read fresh each time:** the list is read from Marketing Cloud whenever you open it, so a data extension that was just created or moved is there.
 - **How it works:** the extension asks Marketing Cloud's documented REST API, through the Marketing Cloud page you are logged in to, for the folder of the open data extension and for the data extensions in that folder. Only their ids and names are used. Nothing is changed.
 - **Limits:**
-    - Subfolders are not listed, only the data extensions of the folder itself.
-    - At most 1,000 data extensions are listed. A folder with more says so below the search box.
+  - Subfolders are not listed, only the data extensions of the folder itself.
+  - At most 1,000 data extensions are listed. A folder with more says so below the search box.
 - **Always on:** there is no option for it.
 
 ### Copy a data extension into the folder it came from
@@ -1459,8 +1460,8 @@ In Email Studio, the **Copy** dialog of an open data extension asks for a locati
 - **The key is filled in too:** with [readable keys](#readable-keys), the **External Key** follows the name you type.
 - **How it works:** the extension reads the path that Email Studio shows above the open data extension (Data Extensions > … > the name) and clicks through the folder tree of the dialog along that path, the way you would. It asks nothing of Marketing Cloud itself.
 - **Limits:**
-    - Folders are found by their name. If the path and the tree do not fit, nothing is selected, as without the extension.
-    - A data extension directly in **Shared Items** gets no folder, because that folder cannot be selected.
+  - Folders are found by their name. If the path and the tree do not fit, nothing is selected, as without the extension.
+  - A data extension directly in **Shared Items** gets no folder, because that folder cannot be selected.
 - **Always on:** there is no option for it.
 
 ### Retention and synchronization of a data extension
@@ -1470,24 +1471,24 @@ In Email Studio, the **Copy** dialog of an open data extension asks for a locati
 Marketing Cloud hides two things about a data extension that matter before you rely on its rows: what its retention policy deletes, and what it means that a data extension is synchronized from Salesforce. The extension says both on the open data extension.
 
 - **Where:** open a data extension in Email Studio or Contact Builder.
-    - **Email Studio:** a **Data Retention** box below **Used for Sending**, in Email Studio's own style. The box for synchronized data extensions is inside the grey card of its properties, above **External Key**.
-    - **Contact Builder:** the box for synchronized data extensions is right below its type. Contact Builder gets no retention box, because its own **Data Retention** section shows the retention already.
+  - **Email Studio:** a **Data Retention** box below **Used for Sending**, in Email Studio's own style. The box for synchronized data extensions is inside the grey card of its properties, above **External Key**.
+  - **Contact Builder:** the box for synchronized data extensions is right below its type. Contact Builder gets no retention box, because its own **Data Retention** section shows the retention already.
 - **The Data Retention box in Email Studio** shows what Email Studio otherwise hides behind **Manage Policies**:
-    - **Delete Data:** individual records, all records, or the data extension with all its rows.
-    - **Retention Period**, or the date of the next deletion, and whether an import starts the period again.
-    - Without retention, it says that Marketing Cloud deletes no rows by itself.
-    - **Edit** opens Email Studio's own **Manage Policies**, where the retention is changed.
-    - **Point at the icon** for what it means: what a retention policy deletes cannot be restored, not from the Recycle Bin and not by Salesforce Support.
+  - **Delete Data:** individual records, all records, or the data extension with all its rows.
+  - **Retention Period**, or the date of the next deletion, and whether an import starts the period again.
+  - Without retention, it says that Marketing Cloud deletes no rows by itself.
+  - **Edit** opens Email Studio's own **Manage Policies**, where the retention is changed.
+  - **Point at the icon** for what it means: what a retention policy deletes cannot be restored, not from the Recycle Bin and not by Salesforce Support.
 
-    ![The made-up data extension Demo_Newsletter_Subscribers in Email Studio, with the Data Retention box below Used for Sending: Delete Data Individual Records, Retention Period 6 months, Reset Period on Import Yes, and the button Edit](images/data-retention.png)
+  ![The made-up data extension Demo_Newsletter_Subscribers in Email Studio, with the Data Retention box below Used for Sending: Delete Data Individual Records, Retention Period 6 months, Reset Period on Import Yes, and the button Edit](images/data-retention.png)
 
 - **The box on a synchronized data extension** (Marketing Cloud Connect) tells three facts:
-    - Contact, Lead and User records count as contacts from their first synchronization on.
-    - One object cannot be unsynchronized by itself. Only disconnecting Marketing Cloud Connect removes synchronized data extensions, and then it removes all of them.
-    - Date/time values arrive in US Central time; date-only values arrive unchanged.
-    - A synchronized data extension gets no retention box: it has no retention policy, the synchronization decides what stays.
+  - Contact, Lead and User records count as contacts from their first synchronization on.
+  - One object cannot be unsynchronized by itself. Only disconnecting Marketing Cloud Connect removes synchronized data extensions, and then it removes all of them.
+  - Date/time values arrive in US Central time; date-only values arrive unchanged.
+  - A synchronized data extension gets no retention box: it has no retention policy, the synchronization decides what stays.
 
-    ![The made-up synchronized data extension Contact_Salesforce in Email Studio, with the blue box Synchronized from Salesforce (Marketing Cloud Connect) above External Key, telling its three facts; there is no retention box](images/synced-data-extension.png)
+  ![The made-up synchronized data extension Contact_Salesforce in Email Studio, with the blue box Synchronized from Salesforce (Marketing Cloud Connect) above External Key, telling its three facts; there is no retention box](images/synced-data-extension.png)
 
 - **Read only:** the data extension is read once when you open it, through Marketing Cloud's own page. Nothing is changed.
 - **Thanks to** Nobuyuki Watanabe, whose [SFMC Tips](https://medium.com/@marketingcloudtips) describe how retention and synchronized data extensions behave.

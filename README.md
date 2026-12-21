@@ -32,6 +32,7 @@ Install it and Marketing Cloud gets easier to work in. Nothing to set up.
 - **Delete in Mobile Studio:** MobileConnect and MobilePush get what they lack, a way to delete one message or many, after a question that names each of them.
 - **Links to a Content Builder asset:** the address shows which asset is open, and in which business unit, so you can send it to a coworker who also has the extension. In another business unit, the link offers to switch first.
 - **Links to the extension's own windows:** send a coworker straight to the calendar, the Audit Trail, the business rules or the transactional messages.
+- **Back to the list from the menu:** in Setup, a click on Roles, Users or Business Units now also leads back to the list while one of them is open.
 - **Links into Setup:** the address in the browser now shows which role, user or business unit is open, so you can send it to a coworker who also has the extension.
 - **Links into Email Studio:** the same for data extensions and lists, and for folders of data extensions, lists, groups and data filters.
 - **Links into Contact Builder:** the address in the browser now follows what you open in Contact Builder, so you can copy it and send it. Such a link also works for a coworker without the extension.
@@ -1185,6 +1186,13 @@ The address of Content Builder is always the same, whatever you open in it. So y
 - **Another business unit?** You are asked first. Then Marketing Cloud switches, and the window opens.
 - **Nothing starts by itself:** a link to a comparison of all business units shows the start page of it, not a run.
 - **Reload keeps it open.** Closing the window takes it out of the address.
+
+### Back to the list from the menu in Setup
+
+[![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
+
+- **Click Roles, Users or Business Units** in the menu while one of them is open, and you are back on the list. Before, that click did nothing.
+- **Changed something and not saved it?** Then the browser asks before you leave.
 
 ### Links into Setup
 

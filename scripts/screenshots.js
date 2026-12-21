@@ -2495,7 +2495,11 @@ async function datesContactBuilder(context) {
                 shown.includes('24/07/2026, 13:41') &&
                 shown.includes('01/06/2026, 0:30') &&
                 shown.includes('10/12/2026, 9:15') &&
-                document.querySelectorAll('[data-sfmc-ux-tools-date]').length === 3
+                // the others were right already: their mouse-over says that they were checked
+                document.querySelectorAll('[data-sfmc-ux-tools-date]').length === shown.length &&
+                document.querySelectorAll(
+                    '[data-sfmc-ux-tools-date][title*="Marketing Cloud wrote: "]',
+                ).length === 3
             );
         },
     );

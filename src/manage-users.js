@@ -923,20 +923,12 @@
      * @param {string} role id of the role
      * @param {{name: string}} user the user, whose name rule.refusedNames() found to be certain
      * @param {string} unitName name of the business unit
-     * @returns {Promise.<boolean>} whether the role's own page lists the user there. It throws when that page cannot be read, or does not know the user by this name
+     * @returns {Promise.<boolean>} whether the role's own page lists the user there. It throws when that page cannot be read
      */
     async function isHeldInUnit(role, user, unitName) {
         const list = rule.entriesOf(await read('role', { id: role }), 'role');
         if (list.some(({ section }) => section === undefined)) {
             throw new Error(t('The page of a role of this user could not be read.'));
-        }
-        // the user holds it in all business units, so the first list must have the name
-        if (list.every(({ section, text }) => !(section === 'direct' && text === user.name))) {
-            throw new Error(
-                t(
-                    'A role of this user does not list the user under this name any more. Load this page again.',
-                ),
-            );
         }
         const entry = rule.entryInUnit(user, unitName);
         return list.some(({ section, text }) => section === 'inUnit' && text === entry);
@@ -947,17 +939,26 @@
      * itself too. Seen live: such a role must be saved along with the others, or it is gone
      * there. The rest must be left out: saved as they are ticked, they would stay in this
      * business unit even after they are removed everywhere.
+     * The roles' pages have names only, so the user must still have the name. The user's own page
+     * tells it: a role's list of those who hold it in all business units leaves out disabled
+     * users (seen live).
      *
      * @param {{user: {name: string}, where: string}} change the change
      * @param {{twice: string[], contexts: {id: string, name: string}[]}} state what was read before the save
-     * @returns {Promise.<string[]>} the ids of the roles
+     * @returns {Promise.<string[]>} the ids of the roles. It throws when the user has another name by now
      */
     async function readAlone({ user, where }, { twice, contexts }) {
+        if (twice.length === 0) {
+            return [];
+        }
+        if (rule.nameOf(await read('userContexts', { id: user.id })) !== user.name) {
+            throw new Error(t('This user has another name by now. Load this page again.'));
+        }
         const unitName = contexts.find(({ id }) => id === where).name;
-        const read = await Promise.all(
+        const found = await Promise.all(
             twice.map(async (role) => ({ role, isOwn: await isHeldInUnit(role, user, unitName) })),
         );
-        return read.filter(({ isOwn }) => isOwn).map(({ role }) => role);
+        return found.filter(({ isOwn }) => isOwn).map(({ role }) => role);
     }
 
     /**
@@ -1138,6 +1139,24 @@
     }
 
     /**
+     * Says that a user keeps the role a change takes away in one business unit, because the user
+     * has it for all of them as well.
+     *
+     * @param {{action: string, user: {isEnabled: boolean}}} change the change
+     * @param {{twice?: string[]}} state what was read before the save
+     * @returns {string|undefined} the text; nothing when the user does not keep it
+     */
+    function toldKept({ action, user }, { twice }) {
+        if (action !== 'remove' || !twice?.includes(here.id)) {
+            return;
+        }
+        const kept = t('The user has this role for all business units too, and keeps that.');
+        return user.isEnabled
+            ? kept
+            : `${kept} ${t('Marketing Cloud does not list this here for disabled users. You can change it on the user’s own page.')}`;
+    }
+
+    /**
      * Carries out one change.
      *
      * @param {object} change the change, with the state that was confirmed
@@ -1237,7 +1256,7 @@
                 ? t('The user still has this role in: {units}.', {
                       units: left.map(({ name }) => name).join(', '),
                   })
-                : undefined,
+                : toldKept(change, before),
         };
     }
 
@@ -1543,7 +1562,7 @@
         if (others.length) {
             body.append(
                 make('h3', undefined, t('Will be changed ({count})', { count: others.length })),
-                listed(others),
+                listed(others, (change) => toldKept(change, change.state)),
             );
         }
         if (refused.length) {

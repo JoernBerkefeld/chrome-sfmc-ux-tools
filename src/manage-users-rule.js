@@ -304,6 +304,15 @@
     }
 
     /**
+     * Reads the name of a user from the way back at the top of the user's page "Manage Roles".
+     *
+     * @param {Document} page the page
+     * @returns {string} the name; empty when it is another page
+     */
+    const nameOf = (page) =>
+        clean(page.querySelector(':scope #breadcrumb a:last-of-type')?.textContent);
+
+    /**
      * Says whether two lists hold the same texts, whatever their order.
      *
      * @param {string[]} one a list
@@ -565,6 +574,7 @@
         settle,
         rolesOf,
         contextsOf,
+        nameOf,
         isSame,
         differences,
         refusedRole,

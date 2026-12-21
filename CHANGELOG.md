@@ -46,7 +46,7 @@
     - **You see that it is still looking:** next to **Add users**, a small turning ring and a line say how many people were found so far. Usernames and grey (disabled) users show up as they are found.
     - **You see who is who:** the username appears behind each name, and disabled users are grey.
     - **People whose default business unit it is:** you choose a new default business unit once for all of them when you remove them.
-    - **Everywhere or in one business unit:** when you add a role, you choose where it counts. Removing takes away only the entry you ticked. If somebody still has the role in a business unit afterwards, it says so.
+    - **Everywhere or in one business unit:** when you add a role, you choose where it counts. Removing takes away only the entry you ticked. If somebody still has the role afterwards, in a business unit or everywhere, it says so. That also holds for disabled users who have it everywhere, whom Marketing Cloud leaves out of its own list.
     - **You see why Save is off:** while you add users, a short red note next to **Do not add** says what is missing (**Choose where first.**) or that the same place was chosen twice for one user, and that drop-down gets a red frame.
     - **Many users at once:** the list of people you picked scrolls by itself, so **Save** stays in view. Marketing Cloud's own list below scrolls by itself too, down to its last user.
     - **Nothing is saved without your OK:** a window lists every change first. Then the people are saved one after another, each one is checked, and you see the result.

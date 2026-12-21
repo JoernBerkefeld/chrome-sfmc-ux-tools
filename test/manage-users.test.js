@@ -129,7 +129,10 @@ function account(people, more = {}) {
     const pages = {
         role: (query) => {
             const role = query.get('id');
-            const direct = people.filter((user) => user.direct.includes(role));
+            // disabled users are left out of this list, not of the one by business unit (seen live)
+            const direct = people.filter(
+                (user) => user.status === 'Enabled' && user.direct.includes(role),
+            );
             const inUnit = people.flatMap((user) =>
                 Object.keys(user.inUnit)
                     .filter((id) => user.inUnit[id].includes(role))
@@ -148,11 +151,12 @@ function account(people, more = {}) {
                 ),
             ),
         contexts: (query) => {
-            const options = byId(query.get('id')).units.map(
+            const user = byId(query.get('id'));
+            const options = user.units.map(
                 (id) => `<option value="${id}">${nameOfUnit(id)}</option>`,
             );
             return classic(
-                `<select id="BusinessUnitList"><option value="0">All</option>${options.join('')}</select>`,
+                `<div id="breadcrumb"><a>Users</a>><a>${user.name}</a>><span>Roles</span></div><select id="BusinessUnitList"><option value="0">All</option>${options.join('')}</select>`,
             );
         },
         units: (query) => unitsPage(byId(query.get('id'))),
@@ -635,6 +639,23 @@ test('a role is removed in exactly the context it is listed under', async () => 
     assert.deepEqual(at.went, ['reload']);
 });
 
+test('a disabled user, whom Marketing Cloud lists only by business unit, is removed there', async () => {
+    const alex = person('11', 'Alex Example', {
+        status: 'Disabled',
+        direct: [ROLE, OTHER_ROLE],
+        inUnit: { [UNIT]: [ROLE, OTHER_ROLE] },
+    });
+    const at = await detail('role', account([alex, person('1', 'Me')]));
+    assert.equal(at.entry('Alex Example').textContent, 'Alex Example (Unit North) user11');
+    const dialog = await at.remove(at.entry('Alex Example'));
+    const kept = /for all business units too, and keeps that\. .*disabled users/;
+    assert.match(dialog.textContent, kept);
+    assert.equal(await at.save(), '1 of 1 saved and read back.');
+    assert.match(at.dialog().textContent, kept);
+    assert.deepEqual(alex.inUnit[UNIT], [OTHER_ROLE]);
+    assert.deepEqual(alex.direct, [ROLE, OTHER_ROLE]);
+});
+
 test('a role for all business units is given and taken without stopping the run', async () => {
     const alex = person('11', 'Alex Example', {
         direct: [ROLE],
@@ -743,7 +764,7 @@ test('a user who has another name by now is passed over', async () => {
     at.alex.name = 'Alex Other';
     await at.save();
     assert.deepEqual(at.of.saves, []);
-    assert.match(at.dialog().textContent, /Skipped: .*under this name any more/);
+    assert.match(at.dialog().textContent, /Skipped: .*another name by now/);
 });
 
 /**

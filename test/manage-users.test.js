@@ -502,20 +502,24 @@ test('the lists say Manage instead of View, also when the toolbar is drawn again
     const at = await open(
         'Roles/RoleListing.aspx',
         of,
-        '<table id="toolbar1"><tr><td class="ToolbarItem"><table><tr><td class="ca_tb_txt"><nobr>View Assignments</nobr></td></tr></table></td></tr></table><div id="grid1_dom">View Assignments</div>',
+        '<table id="toolbar1"><tr><td class="ToolbarItem"><table><tr><td><img src="/images/view_assignments.png"></td><td class="ca_tb_txt"><nobr>View Assignments</nobr></td></tr></table></td></tr></table><div id="grid1_dom">View Assignments</div>',
     );
     const label = at.document.querySelector('nobr');
-    assert.equal(label.textContent, 'Manage Assignments');
+    assert.equal(label.textContent, 'Manage Users');
     assert.match(at.document.querySelector('.ToolbarItem').title, /^SFMC UX Tools: renamed from/);
     assert.equal(at.document.querySelector('#grid1_dom').textContent, 'View Assignments');
     label.textContent = 'View Assignments';
-    await until(() => label.textContent === 'Manage Assignments');
+    await until(() => label.textContent === 'Manage Users');
     const units = await open(
         'BusinessUnits/BusinessUnitsListing.aspx',
         of,
-        '<nobr>View Users</nobr>',
+        '<div id="toolbar1"></div><table id="menuToolbarOverflow_0"><tr><td><img src="/images/view_assignments.png"></td><td>Afficher les utilisateurs</td></tr></table><table id="menuToolbarOverflow_1"><tr><td><img src="/images/create.png"></td><td>Importer</td></tr></table>',
     );
-    assert.equal(units.document.querySelector('nobr').textContent, 'Manage Users');
+    // the menu "More" of a narrow window, in another language
+    assert.deepEqual(
+        [...units.document.querySelectorAll('table')].map((entry) => entry.textContent),
+        ['Manage Users', 'Importer'],
+    );
     // in another language the button is known by its picture
     const german = await open(
         'BusinessUnits/BusinessUnitsListing.aspx',
@@ -530,6 +534,66 @@ test('the lists say Manage instead of View, also when the toolbar is drawn again
         german.document.querySelectorAll('.ToolbarItem')[1].title,
         /renamed from “Benutzer anzeigen”/,
     );
+});
+
+const item = (picture, text) =>
+    `<td class="ToolbarItem"><table><tr><td><img src="/App_Themes/Toolbar/${picture}"></td><td><nobr>${text}</nobr></td></tr></table></td>`;
+
+test('the details of a role or a business unit get the buttons of the list, a new one does not', async () => {
+    const toolbar = `<div id="toolbar1"><table><tr>${item('save.png', 'Speichern')}${item('cancel.png', 'Abbrechen')}</tr></table></div>`;
+    const html = `<form>${toolbar}<input id="name" value="Unit North"></form>`;
+    const page = `BusinessUnits/BusinessUnitDetails.aspx?id=${UNIT}`;
+    const { window, document } = await open(page, account([]), html);
+    const tools = () => [...document.querySelectorAll(`${PREFIX}tool`)];
+    assert.deepEqual(
+        tools().map((tool) => [
+            tool.textContent,
+            tool.getAttribute('href'),
+            new URL(tool.querySelector('img').src).pathname,
+        ]),
+        [
+            [
+                'Manage Roles',
+                `/Content/Administration/BusinessUnits/BusinessUnitRoles.aspx?id=${UNIT}`,
+                '/App_Themes/Toolbar/manage_roles.png',
+            ],
+            [
+                'Manage Users',
+                `/Content/Administration/BusinessUnits/BusinessUnitUsers.aspx?id=${UNIT}`,
+                '/App_Themes/Toolbar/view_assignments.png',
+            ],
+        ],
+    );
+    // the page is left without a question, unless something was typed
+    const isAsked = () => {
+        const click = new window.MouseEvent('click', { cancelable: true });
+        tools()[0].dispatchEvent(click);
+        const leave = new window.Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(leave);
+        return leave.defaultPrevented;
+    };
+    assert.equal(isAsked(), false);
+    document.querySelector('#name').value = 'Unit South';
+    assert.equal(isAsked(), true);
+    // the page draws its toolbar anew
+    document.querySelector('#toolbar1').outerHTML = toolbar;
+    await until(() => tools().length === 2);
+
+    const german = await open(page, account([]), html, 'de-DE');
+    await until(() => german.texts('tool').length === 2);
+    assert.deepEqual(german.texts('tool'), ['Rollen verwalten', 'Benutzer verwalten']);
+
+    const role = await open(`Roles/RoleDetails.aspx?id=${ROLE}`, account([]), html);
+    assert.deepEqual(role.texts('tool'), ['Manage Users']);
+    assert.equal(
+        role.document.querySelector(`${PREFIX}tool`).getAttribute('href'),
+        `/Content/Administration/Roles/RoleAssignment.aspx?id=${ROLE}`,
+    );
+
+    for (const path of ['BusinessUnits/BusinessUnitDetails.aspx', 'Roles/RoleDetails.aspx']) {
+        const fresh = await open(path, account([]), html);
+        assert.deepEqual(fresh.texts('tool'), []);
+    }
 });
 
 const follow = (link) => open('Roles/RoleListing.aspx', { ...account([]), link }, '<p></p>');
@@ -1215,7 +1279,7 @@ test('in German, the button of the lists gets its German name', async () => {
         '<div id="toolbar1"><table><tr><td class="ToolbarItem"><table><tr><td><img src="/images/view_assignments.png"></td><td><nobr>Zuweisungen anzeigen</nobr></td></tr></table></td></tr></table></div>',
         'de-DE',
     );
-    assert.equal(at.document.querySelector('nobr').textContent, 'Zuweisungen verwalten');
+    assert.equal(at.document.querySelector('nobr').textContent, 'Benutzer verwalten');
     assert.match(
         at.document.querySelector('.ToolbarItem').title,
         /^SFMC UX Tools: von „Zuweisungen anzeigen“ umbenannt, weil Sie/,

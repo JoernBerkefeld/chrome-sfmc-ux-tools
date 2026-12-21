@@ -102,7 +102,7 @@
     "Gives access to the settings of the user interface.": "ユーザーインターフェースの設定へのアクセス権を付与します。",
     "Turns sends from Interactions on or off.": "Interactionsからの送信をオンまたはオフにします。",
     "Turns on advanced content management.": "高度なコンテンツ管理をオンにします。",
-    "Gives access to programs. Other business rules are needed as well.": "プログラムへのアクセス権を付与します。ほかのビジネスルールも必要です。",
+    "Gives access to programs. Other business rules are needed as well.": "プログラムへのアクセス権を付与します。ほかのBusiness Rulesも必要です。",
     "Gives access to data extensions.": "Data Extensionへのアクセス権を付与します。",
     "Wraps the links of emails in a secure way. Must be on with quality 1; changing it needs the approval of Salesforce’s security team.": "メールのリンクを安全な方法でラップします。quality 1でオンにしておく必要があります。変更にはSalesforceのセキュリティチームの承認が必要です。",
     "Adds a way to insert HTTPGet calls in the editor.": "HTTPGet呼び出しをエディターで挿入する方法を追加します。",

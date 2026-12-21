@@ -595,7 +595,7 @@ test('the page tells the background script that it shows Marketing Cloud, and no
 
 test('in German, the entry, the panel and its rules are drawn in German', async () => {
     const tab = await page(rules, { language: 'de-DE' });
-    assert.equal(tab.entry().textContent.trim(), 'Geschäftsregeln & Einstellungen');
+    assert.equal(tab.entry().textContent.trim(), 'Business Rules & Einstellungen');
     // the name of the extension is not translated
     const icon = tab.entry().querySelector('img');
     assert.match(icon.title, /^SFMC UX Tools: hat diesen Menüeintrag hinzugefügt/);

@@ -102,7 +102,7 @@
     "Gives access to the settings of the user interface.": "Da acceso a la configuración de la interfaz de usuario.",
     "Turns sends from Interactions on or off.": "Activa o desactiva los envíos desde Interactions.",
     "Turns on advanced content management.": "Activa la gestión avanzada de contenido.",
-    "Gives access to programs. Other business rules are needed as well.": "Da acceso a los programas. También se necesitan otras reglas de negocio.",
+    "Gives access to programs. Other business rules are needed as well.": "Da acceso a los programas. También se necesitan otras Business Rules.",
     "Gives access to data extensions.": "Da acceso a las Data Extensions.",
     "Wraps the links of emails in a secure way. Must be on with quality 1; changing it needs the approval of Salesforce’s security team.": "Envuelve los enlaces de los emails de forma segura. Debe estar activada con quality 1; cambiarla requiere la aprobación del equipo de seguridad de Salesforce.",
     "Adds a way to insert HTTPGet calls in the editor.": "Agrega al editor una forma de insertar llamadas HTTPGet.",

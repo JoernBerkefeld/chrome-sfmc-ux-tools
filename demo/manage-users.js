@@ -1,5 +1,5 @@
 /*
- * SFMC UX Tools — demo pages of Setup > Roles > Manage Assignments and Setup > Business Units >
+ * SFMC UX Tools — demo pages of Setup > Roles > Manage Users and Setup > Business Units >
  * Manage Users, with made-up users, roles and business units only.
  *
  * - On Marketing Cloud's page (mc.demo.exacttarget.com, manage-users.html) it answers the three
@@ -222,9 +222,16 @@
     function drawList(heading, label, columns, rows, target, selected) {
         const box = make('div', undefined, 'demo-setup');
         const toolbar = make('div', undefined, 'demo-toolbar');
+        toolbar.id = 'toolbar1';
         const item = make('span', undefined, 'ToolbarItem');
         const open = make('button', label);
         open.type = 'button';
+        // the extension knows the button by the name of its picture, here an empty one
+        const picture = make('img');
+        picture.alt = '';
+        picture.src =
+            'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" id="view_assignments." width="0" height="0"/>';
+        open.prepend(picture);
         item.append(open);
         toolbar.append(item);
         const table = make('table');

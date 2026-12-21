@@ -170,7 +170,7 @@ test('setup delete: the question about roles names them and who still has them',
     const box = await ask(2);
     const items = [...box.querySelectorAll(`${PREFIX}item`)].map((item) => textOf(item));
     assert.deepEqual(items, [
-        'Role North 5 users and 2 business units still have it. Manage Assignments',
+        'Role North 5 users and 2 business units still have it. Manage Users',
         'Role South',
     ]);
     const links = [...box.querySelectorAll(`${PREFIX}link`)];
@@ -199,7 +199,7 @@ test('setup delete: one user has it, in the singular', async () => {
     const box = await ask(1);
     assert.equal(
         textOf(box.querySelector(`${PREFIX}item`)),
-        'Role North 1 user still has it. Manage Assignments',
+        'Role North 1 user still has it. Manage Users',
     );
 });
 
@@ -228,7 +228,7 @@ test('setup delete: headings in another language give the same counts and links'
     const box = await ask(1);
     assert.equal(
         textOf(box.querySelector(`${PREFIX}item`)),
-        'Role North 5 users and 2 business units still have it. Manage Assignments',
+        'Role North 5 users and 2 business units still have it. Manage Users',
     );
 });
 
@@ -271,7 +271,7 @@ test('setup delete: a count that is no number is left out', async () => {
     const box = await ask(1);
     assert.equal(
         textOf(box.querySelector(`${PREFIX}item`)),
-        'Role North 2 business units still have it. Manage Assignments',
+        'Role North 2 business units still have it. Manage Users',
     );
 });
 
@@ -509,9 +509,9 @@ test('setup delete: in German, the question about roles is drawn in German', asy
     assert.deepEqual(
         [...box.querySelectorAll(`${PREFIX}item`)].map((item) => textOf(item)),
         [
-            'Role North 5 Benutzer und 2 Business Units haben sie noch. Zuweisungen verwalten',
-            'Role South 1 Benutzer hat sie noch. Zuweisungen verwalten',
-            'Role West 1 Business Unit hat sie noch. Zuweisungen verwalten',
+            'Role North 5 Benutzer und 2 Business Units haben sie noch. Benutzer verwalten',
+            'Role South 1 Benutzer hat sie noch. Benutzer verwalten',
+            'Role West 1 Business Unit hat sie noch. Benutzer verwalten',
         ],
     );
     assert.equal(textOf(box.querySelector(`${PREFIX}title`)), 'Von Ihnen ausgewählte Rollen:');
@@ -629,7 +629,7 @@ test('setup delete: a language without a table keeps the English texts', async (
     );
     assert.equal(
         textOf((await ask(1)).querySelector(`${PREFIX}item`)),
-        'Role North 1 user still has it. Manage Assignments',
+        'Role North 1 user still has it. Manage Users',
     );
 });
 

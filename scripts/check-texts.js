@@ -29,9 +29,10 @@ import { baselineOf, readLanguages } from './languages.js';
 const TEXT_FUNCTIONS = new Set(['t', 'parts']);
 // never translated
 const PRODUCT = 'SFMC UX Tools';
-// the user's decision: Marketing Cloud's metadata type names and product names are never
-// translated, in any language. A translation of an English text that names one of them holds the
-// name in Latin script; its plural and capitals may follow the language ("Assets", "gli asset").
+// the user's decision: Marketing Cloud's metadata type names and product names, and the name
+// Business Rule, are never translated, in any language. A translation of an English text that names
+// one of them holds the name in Latin script; its plural and capitals may follow the language
+// ("Assets", "gli asset").
 const UNTRANSLATED_NAMES = [
     'Asset',
     'Content Block',
@@ -39,6 +40,7 @@ const UNTRANSLATED_NAMES = [
     'Data Filter',
     'Attribute Group',
     'Attribute Set',
+    'Business Rule',
     'Automation',
     'Campaign',
     'Content Area',

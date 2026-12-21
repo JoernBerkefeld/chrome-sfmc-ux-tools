@@ -1,6 +1,7 @@
 {
-    "Manage Assignments": "Gestisci assegnazioni",
     "Manage Users": "Gestisci utenti",
+    "Manage Roles": "Gestisci ruoli",
+    "SFMC UX Tools: added this button. It opens the same page as the button in the list.": "SFMC UX Tools: ha aggiunto questo pulsante. Apre la stessa pagina del pulsante nell'elenco.",
     "{users, plural, one {# user is} other {# users are}} still in it.": "{users, plural, one {# utente è} many {# utenti sono} other {# utenti sono}} ancora al suo interno.",
     "{users, plural, one {# user} other {# users}} and {units, plural, one {# business unit} other {# business units}} still have it.": "{users, plural, one {# utente} many {# utenti} other {# utenti}} e {units, plural, one {# unità operativa} many {# unità operative} other {# unità operative}} lo hanno ancora.",
     "{users, plural, one {# user still has it.} other {# users still have it.}}": "{users, plural, one {# utente lo ha ancora.} many {# utenti lo hanno ancora.} other {# utenti lo hanno ancora.}}",

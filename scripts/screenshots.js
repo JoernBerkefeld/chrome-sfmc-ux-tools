@@ -49,7 +49,7 @@ const JOURNEY_BUILDER = 'https://jbinteractions.s99.marketingcloudapps.com';
 // the address of Email Studio's page, where the demo page of an open data extension is served
 const EMAIL_STUDIO = 'C12/Default.aspx';
 // Setup's classic pages are a frame of Marketing Cloud's page under the members host of the same
-// stack; the demo page of "Manage Assignments" and "Manage Users" is served at each of their paths
+// stack; the demo page of "Manage Users" of roles and business units is served at each of their paths
 const MEMBERS_ORIGIN = 'https://members.demo.exacttarget.com';
 const MANAGE_USERS_PAGES = new Set(
     [
@@ -1755,19 +1755,17 @@ const MANAGE_USERS_DIALOG = `${MANAGE_USERS}-dialog`;
  *
  * @param {object} context browser, origin and problems
  * @param {string} list roles or units
- * @param {string} renamed the new name of the button
  * @param {number} people how many entries there name users
  * @returns {Promise.<{page: object, frame: object}>} the page and Setup's frame
  */
-async function manageUsersPage(context, list, renamed, people) {
+async function manageUsersPage(context, list, people) {
     const page = await openPage(context.browser, context.origin, context.problems, SHARP);
     await page.goto(`${MC_ORIGIN}/demo/manage-users.html?page=${list}`);
     const frame = await page.waitForFrame((one) => one.url().startsWith(MEMBERS_ORIGIN));
     await expect(
         frame,
-        `the button ${renamed}`,
-        (text) => document.querySelector('.ToolbarItem button')?.textContent === text,
-        renamed,
+        'the button Manage Users',
+        () => document.querySelector('.ToolbarItem button')?.textContent === 'Manage Users',
     );
     await Promise.all([frame.waitForNavigation(), frame.click('.ToolbarItem button')]);
     await expect(
@@ -1804,14 +1802,14 @@ async function manageUsersSave(frame, count) {
 }
 
 /**
- * Setup > Roles > Manage Assignments: the page of a role with a checkbox in front of every user,
+ * Setup > Roles > Manage Users: the page of a role with a checkbox in front of every user,
  * the username behind each name, the disabled user grey, and the user of an installed package
  * labelled and left out by Select all. Then the ticked users are removed, as the video shows it.
  *
  * @param {object} context browser, origin and problems
  */
 async function manageAssignments(context) {
-    const { page, frame } = await manageUsersPage(context, 'roles', 'Manage Assignments', 5);
+    const { page, frame } = await manageUsersPage(context, 'roles', 5);
     await frame.click(`${MANAGE_USERS}-all input`);
     await expect(
         frame,
@@ -1893,7 +1891,7 @@ async function manageAssignments(context) {
  * @param {object} context browser, origin and problems
  */
 async function manageUsersPreview(context) {
-    const { page, frame } = await manageUsersPage(context, 'units', 'Manage Users', 7);
+    const { page, frame } = await manageUsersPage(context, 'units', 7);
     for (const name of ['Alex Example', 'Kim Placeholder', 'Sam Sample']) {
         await frame.click(`input[aria-label="Select ${name}"]`);
     }

@@ -6,7 +6,7 @@
  * still have it; a business unit with users is refused, with an error that names only its id.
  *
  * This script adds to that question the names of the ticked rows and what the list itself says
- * about their users, with a link to "Manage Assignments" or "Manage Users". And it adds that link
+ * about their users, with a link to "Manage Users". And it adds that link
  * to the error about a business unit that still has users.
  *
  * It only reads the page and adds to it: nothing is sent, and Marketing Cloud's own buttons do
@@ -92,7 +92,7 @@
      * @returns {HTMLAnchorElement} the link
      */
     function link(id) {
-        const made = make('a', 'link', t(isRoles ? 'Manage Assignments' : 'Manage Users'));
+        const made = make('a', 'link', t('Manage Users'));
         made.href = pages.addressOf(isRoles ? 'role' : 'unit', { id });
         return made;
     }

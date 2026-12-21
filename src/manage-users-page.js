@@ -1,5 +1,5 @@
 /*
- * SFMC UX Tools — script of the page's own world for "Manage Assignments" and "Manage Users" in
+ * SFMC UX Tools — script of the page's own world for "Manage Users" of roles and business units in
  * Marketing Cloud Setup. The list of users and the business units of a user are held by controls of
  * the page (a grid, two trees) that only a script of this world can read and save.
  *

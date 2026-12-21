@@ -1312,7 +1312,7 @@ test('in German, the start, the overlay and the comparison are drawn in German',
     assert.match(tab.texts('warning')[0], /^In diesem Browser ist 1 weiterer Marketing Cloud-Tab/u);
     assert.equal(
         tab.texts('access')[0],
-        'Nur Business Units, auf die Ihr Benutzer Zugriff hat, können verglichen werden: SFMC UX Tools kann die Geschäftsregeln und die Einstellungen der anderen nicht lesen, in diesem Konto sind das 1.',
+        'Nur Business Units, auf die Ihr Benutzer Zugriff hat, können verglichen werden: SFMC UX Tools kann die Business Rules und die Einstellungen der anderen nicht lesen, in diesem Konto sind das 1.',
     );
     assert.deepEqual(tab.texts('go'), ['Zum Tab wechseln']);
     assert.deepEqual(tab.texts('start'), ['Starten']);
@@ -1321,7 +1321,7 @@ test('in German, the start, the overlay and the comparison are drawn in German',
     const overlay = tab.state.page.document.querySelector('dialog.sfmc-ux-tools-rules-run');
     assert.match(
         overlay.querySelector('h2').textContent,
-        /Geschäftsregeln und Einstellungen aller Business Units werden verglichen$/u,
+        /Business Rules und Einstellungen aller Business Units werden verglichen$/u,
     );
     assert.match(overlay.querySelector(':scope h2 img').title, /^SFMC UX Tools: vergleicht /u);
     assert.match(
@@ -1332,7 +1332,7 @@ test('in German, the start, the overlay and the comparison are drawn in German',
     await tab.follow();
     assert.deepEqual(tab.texts('view'), [
         'Diese Business Unit',
-        'Geschäftsregeln aller Business Units (2)',
+        'Business Rules aller Business Units (2)',
         'Einstellungen aller Business Units (2)',
     ]);
     assert.match(tab.texts('kept')[0], /^Wird nur in diesem Browser-Tab behalten/u);

@@ -107,6 +107,11 @@ test("text check: Marketing Cloud's names stay in English in every language", ()
     assert.equal(mismatchOf('Delete this asset', 'Elimina gli asset'), undefined);
     assert.equal(mismatchOf('Pause the journey', 'Journeyを一時停止'), undefined);
     assert.equal(mismatchOf('Data extension fields', 'Data-Extension-Felder'), undefined);
+    assert.equal(mismatchOf('Search the business rules', 'Business Rules durchsuchen'), undefined);
+    assert.match(
+        mismatchOf('Search the business rules', 'Geschäftsregeln durchsuchen'),
+        /: Business Rule$/,
+    );
     // a word that only starts like a name is no name
     assert.equal(mismatchOf('Automated runs', 'Ausführungen'), undefined);
     assert.match(

@@ -1,6 +1,7 @@
 {
-    "Manage Assignments": "割り当ての管理",
     "Manage Users": "ユーザーの管理",
+    "Manage Roles": "ロールの管理",
+    "SFMC UX Tools: added this button. It opens the same page as the button in the list.": "SFMC UX Tools：このボタンを追加しました。一覧にあるボタンと同じページを開きます。",
     "{users, plural, one {# user is} other {# users are}} still in it.": "まだ{users, plural, other {#人のユーザー}}が所属しています。",
     "{users, plural, one {# user} other {# users}} and {units, plural, one {# business unit} other {# business units}} still have it.": "{users, plural, other {#人のユーザー}}と{units, plural, other {#件のビジネスユニット}}がまだこのロールを持っています。",
     "{users, plural, one {# user still has it.} other {# users still have it.}}": "{users, plural, other {#人のユーザーがまだこのロールを持っています。}}",

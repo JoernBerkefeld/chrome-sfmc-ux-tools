@@ -55,7 +55,7 @@ Everything below works on its own after installing; there is nothing to set up. 
 - **No setting needed.** The extension follows the language set in your Marketing Cloud user (Culture Code). Change it there, and the extension changes with it.
 - **Other languages show English,** the same as Marketing Cloud itself, which shows its interface in English for every other language.
 - **The options page** uses the language of the Marketing Cloud tab you opened last.
-- **The name "SFMC UX Tools" stays as it is** in every language.
+- **Names stay in English** in every language: "SFMC UX Tools", Business Rules, and the types of items in Marketing Cloud, such as Data Extension, Journey or Asset.
 - **The translations were made with AI,** not by native speakers. If a text sounds wrong, please [open an issue](https://github.com/JoernBerkefeld/chrome-sfmc-ux-tools/issues) with the language, the text and a better wording.
 
 ### Where it works
@@ -640,12 +640,13 @@ Under **Setup → Administration → Users → Users**:
 
 Marketing Cloud lists who has a role and who is in a business unit, but to change it you have to open each user.
 
-![Setup → Roles → Manage Assignments for the made-up role Demo Content Editor: Select all is ticked, with the buttons Remove selected (4) and Add users; each person has the username behind the name, the disabled Robin Demo is grey, Demo Sync App User carries the label installed package and is not ticked, and Jamie Test has the role only in Demo Sales](images/manage-assignments.png)
+![Setup → Roles → Manage Users for the made-up role Demo Content Editor: Select all is ticked, with the buttons Remove selected (4) and Add users; each person has the username behind the name, the disabled Robin Demo is grey, Demo Sync App User carries the label installed package and is not ticked, and Jamie Test has the role only in Demo Sales](images/manage-assignments.png)
 
 ![The window Change business unit users before saving: Kim Placeholder needs a new default business unit and gets Demo Sales, Sam Sample will be removed, and your own user Alex Example is not changed, with the reason; below it the button Save 2 changes](images/manage-users-preview.png)
 
-- **Who has a role:** in **Setup → Roles**, **View Assignments** is now called **Manage Assignments**. There you can tick people and remove them together, or pick several people and add them in one go.
+- **Who has a role:** in **Setup → Roles**, **View Assignments** is now called **Manage Users**. There you can tick people and remove them together, or pick several people and add them in one go.
 - **Who is in a business unit:** in **Setup → Business Units**, **View Users** is now called **Manage Users**, with the same buttons.
+- **The same buttons where you edit a role or a business unit:** open a role from the list and you now find **Manage Users** next to **Save**, **Delete** and **Cancel**; on a business unit you find **Manage Roles** and **Manage Users**. Marketing Cloud only has them in the lists. If you changed something and did not save it, your browser asks before you leave.
 - **No waiting:** you can tick people right away. The extension finds out in the background who they are. Only if you click **Remove selected** before it knows the people you ticked, its window waits for them.
 - **You see that it is still looking:** next to **Add users**, a small turning ring and a line say how many people were found so far. Usernames and grey (disabled) users show up as they are found.
 - **You see who is who:** the username appears behind each name, and disabled users are grey.
@@ -659,7 +660,7 @@ Marketing Cloud lists who has a role and who is in a business unit, but to chang
 - **It refuses when it is not certain,** and the window says who is not changed and why, for example when two users have the same name and it cannot tell which of them holds a role.
 - **Users in a business unit you have no access to:** the extension does not change which business units they are in, because Marketing Cloud does not let you see everything there. The window says so.
 - **Integrations are marked:** the users of installed packages have a label, and **Select all** leaves them out.
-- **Deleting a role:** Marketing Cloud only asks "1 item(s) are selected". The question now lists the roles you ticked and says how many users and business units still have each one, with a link to **Manage Assignments**. Marketing Cloud deletes a role without asking again, even while someone still has it.
+- **Deleting a role:** Marketing Cloud only asks "1 item(s) are selected". The question now lists the roles you ticked and says how many users and business units still have each one, with a link to **Manage Users**. Marketing Cloud deletes a role without asking again, even while someone still has it.
 - **Deleting a business unit:** the question lists the business units you ticked and says which still have users. Marketing Cloud does not delete a business unit while it has users.
 - **Two lists for business units:** **Will be deleted** and, in red, **Will not be deleted, because users are still in them**, each of those with its link to **Manage Users**.
 - **Only what can be deleted is sent:** when you click **Delete** in the toolbar, the business units with users are unticked, so Marketing Cloud's red error about them does not come up. **Cancel** ticks them again. Works in every language of Marketing Cloud.

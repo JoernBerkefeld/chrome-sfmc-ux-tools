@@ -1,10 +1,13 @@
 /*
- * SFMC UX Tools — content script for four classic pages of Marketing Cloud Setup on the members
- * host: the lists of roles and of business units, and the pages that show who has a role and who
- * is assigned to a business unit.
+ * SFMC UX Tools — content script for six classic pages of Marketing Cloud Setup on the members
+ * host: the lists of roles and of business units, the details of one, and the pages that show who
+ * has a role and who is assigned to a business unit.
  *
- * In the lists, "View Assignments" is called "Manage Assignments" and "View Users" is called
- * "Manage Users"; both open the same page as before. Those pages only show names. This script
+ * In the lists, "View Assignments" and "View Users" are both called "Manage Users"; they open the
+ * same page as before. The details of a role get that button too, and those of a business unit
+ * "Manage Roles" and "Manage Users": Marketing Cloud has them only in the lists.
+ *
+ * The pages of a role's and a business unit's users only show names. This script
  * finds out who each entry is, adds checkboxes and "Remove selected", and lets users be added.
  * All entries can be ticked at once; who they are is found out in the background. Only when
  * "Remove selected" needs somebody who is not known yet, its dialog waits for that.
@@ -77,13 +80,20 @@
     const ICON = chrome.runtime.getURL('icons/icon.svg');
     const SHELL = location.hostname.replace(/^members\./i, 'mc.');
     const isShellKnown = top !== globalThis && SHELL !== location.hostname;
-    // the picture of the toolbar's button that opens the page, on both lists: its text follows
-    // the language of the user, the picture does not
-    const OPEN_ICON = '#toolbar1 img[src*="view_assignments." i]';
-    // from: the English name Marketing Cloud gives the button
-    const LABELS = {
-        roles: { from: 'View Assignments', detail: 'role' },
-        units: { from: 'View Users', detail: 'unit' },
+    // the picture of the button that opens the page, on both lists, in the toolbar or in its menu
+    // "More": its text follows the language of the user, the picture does not
+    const OPEN_ICON = ':is(#toolbar1, [id^="menuToolbarOverflow"]) img[src*="view_assignments." i]';
+    // the page that a list opens
+    const DETAILS = { roles: 'role', units: 'unit' };
+    // the buttons that the details lack: their page, and Marketing Cloud's own picture for them,
+    // from the same folder as those of the toolbar
+    const USERS = { picture: 'view_assignments.png', name: () => t('Manage Users') };
+    const MISSING = {
+        roleDetails: [{ page: 'role', ...USERS }],
+        unitDetails: [
+            { page: 'unitRoles', picture: 'manage_roles.png', name: () => t('Manage Roles') },
+            { page: 'unit', ...USERS },
+        ],
     };
     const isRole = here.page === 'role';
 
@@ -219,8 +229,7 @@
      * On a list: gives the button of the toolbar its new name, whenever the page draws it.
      */
     function rename() {
-        const { from } = LABELS[here.page];
-        const to = t(here.page === 'roles' ? 'Manage Assignments' : 'Manage Users');
+        const to = t('Manage Users');
         for (const icon of document.querySelectorAll(OPEN_ICON)) {
             // the button: the smallest part around the picture that also holds its text
             let item = icon.parentElement;
@@ -241,30 +250,13 @@
                 (item.closest('.ToolbarItem') ?? item).title = explain(was);
             }
         }
-        // a button without its picture, as in the menu "More": found by its English text
-        const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        while (texts.nextNode()) {
-            const text = texts.currentNode;
-            const holder = text.parentElement;
-            // a role or a business unit may have that very name: the grid is left alone
-            if (
-                !holder ||
-                clean(text.data) !== from ||
-                holder.closest('script, style, [id^="grid1"]')
-            ) {
-                continue;
-            }
-            text.data = to;
-            const item = holder.closest('.ToolbarItem') ?? holder;
-            item.title = explain(from);
-        }
     }
 
     /**
      * On a list: goes on to the page a link names, when this list was opened by one.
      */
     async function followLink() {
-        const { detail } = LABELS[here.page];
+        const detail = DETAILS[here.page];
         const { link, mid } = await askShell(detail);
         const address = rule.addressOf(detail, { id: link?.id ?? '' });
         // only an id of the right form leads on
@@ -526,8 +518,65 @@
         followLink();
     }
 
+    /**
+     * Reads what the fields of the page hold, as far as the user can see them.
+     *
+     * @returns {string} the values, to compare them with those of another moment
+     */
+    const filledIn = () =>
+        JSON.stringify(
+            [...document.querySelectorAll('input:not([type="hidden"]), select, textarea')].map(
+                ({ value, checked }) => [value, checked],
+            ),
+        );
+
+    /**
+     * On the details of a role or a business unit: adds the buttons to the toolbar once it is there, and
+     * again when the page draws it anew.
+     */
+    function addMissing() {
+        const last = [...document.querySelectorAll('#toolbar1 .ToolbarItem')].at(-1);
+        const source = last?.querySelector('img')?.src;
+        if (!source || document.querySelector(`.${NAME}-tool`)) {
+            return;
+        }
+        const before = filledIn();
+        const cells = MISSING[here.page].map(({ page, picture, name }) => {
+            const link = make('a', 'tool');
+            link.href = rule.addressOf(page, { id: here.id });
+            link.title = t(
+                'SFMC UX Tools: added this button. It opens the same page as the button in the list.',
+            );
+            const image = make('img');
+            image.src = new URL(picture, source).href;
+            image.alt = '';
+            link.append(image, name());
+            link.addEventListener('click', (event) => {
+                // the browser asks before what was typed is lost; a new tab loses nothing
+                if (!(event.ctrlKey || event.metaKey || event.shiftKey) && filledIn() !== before) {
+                    addEventListener('beforeunload', stay, { once: true });
+                }
+            });
+            const cell = make('td');
+            cell.append(link);
+            return cell;
+        });
+        last.after(...cells);
+    }
+
+    /**
+     * On the details of a role or a business unit: starts once the language of the user is known.
+     */
+    async function startDetails() {
+        await ready;
+        addMissing();
+        new MutationObserver(addMissing).observe(document.body, { childList: true, subtree: true });
+    }
+
     if (!isRole && here.page !== 'unit') {
-        if (Object.hasOwn(LABELS, here.page)) {
+        if (Object.hasOwn(MISSING, here.page)) {
+            startDetails();
+        } else if (Object.hasOwn(DETAILS, here.page)) {
             startList();
         }
         return;
@@ -1293,7 +1342,8 @@
     let isTaken = false;
 
     /**
-     * Has the browser ask before the page is left while users are being saved.
+     * Has the browser ask before the page is left: while users are being saved, or when something
+     * was changed in the details of a role or a business unit.
      *
      * @param {Event} event the page is about to be left
      */

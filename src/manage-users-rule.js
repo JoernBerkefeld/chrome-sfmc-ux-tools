@@ -1,5 +1,5 @@
 /*
- * SFMC UX Tools — the rules of "Manage Assignments" and "Manage Users" in Marketing Cloud Setup
+ * SFMC UX Tools — the rules of "Manage Users" of roles and business units in Marketing Cloud Setup
  * (manage-users.js): which page is which, what the classic pages say, who an entry of a list is,
  * and what may be changed. Nothing here sends anything or draws anything.
  *
@@ -16,13 +16,19 @@
     const PAGES = {
         roles: 'Roles/RoleListing.aspx',
         role: 'Roles/RoleAssignment.aspx',
+        roleDetails: 'Roles/RoleDetails.aspx',
         units: 'BusinessUnits/BusinessUnitsListing.aspx',
         unit: 'BusinessUnits/BusinessUnitUsers.aspx',
+        unitDetails: 'BusinessUnits/BusinessUnitDetails.aspx',
+        unitRoles: 'BusinessUnits/BusinessUnitRoles.aspx',
         users: 'Users/UserListing.aspx',
         userContexts: 'Users/UserRolesOverview.aspx',
         userRoles: 'Users/UserRoles.aspx',
         userUnits: 'Users/UserBusinessUnits.aspx',
     };
+    // those that are about one role or one business unit, whose id is in their address
+    const OF_ROLE = ['role', 'roleDetails'];
+    const OF_UNIT = ['unit', 'unitDetails'];
     // the context of a role that counts in all business units of the user, as the page names it
     const DIRECT = '0';
     // as many digits as a whole number holds exactly
@@ -140,13 +146,13 @@
         const page = Object.keys(PAGES).find(
             (name) => path === (ADMINISTRATION + PAGES[name]).toLowerCase(),
         );
-        if (page !== 'role' && page !== 'unit') {
+        if (![...OF_ROLE, ...OF_UNIT].includes(page)) {
             return page ? { page } : undefined;
         }
         const id = [...new URLSearchParams(search)].find(
             ([name]) => name.toLowerCase() === 'id',
         )?.[1];
-        const valid = page === 'role' ? guidOf(id) : isNumber(id) ? id : undefined;
+        const valid = OF_ROLE.includes(page) ? guidOf(id) : isNumber(id) ? id : undefined;
         return valid ? { page, id: valid } : undefined;
     }
 

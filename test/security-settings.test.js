@@ -820,7 +820,7 @@ test('in German, the Compare button and what the settings say are in German', as
     // the name of the extension is not translated
     assert.equal(
         button.title,
-        'SFMC UX Tools: vergleicht die Geschäftsregeln und Einstellungen aller Business Units, die Sie öffnen können',
+        'SFMC UX Tools: vergleicht die Business Rules und Einstellungen aller Business Units, die Sie öffnen können',
     );
     // a header or footer is named and described in German
     const { sections } = frame.sfmcUxToolsSecuritySettings.parseAccount(

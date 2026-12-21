@@ -9,6 +9,7 @@
     - **No setting needed:** it follows the Culture Code of your Marketing Cloud user.
     - **Covers everything:** labels, buttons, notes, questions, mouse-overs, the options page and the mouse-over of the extension's icon.
     - **Other languages show English,** as Marketing Cloud does.
+    - **Names stay in English:** Business Rules, and the types of items, such as Data Extension, Journey or Asset.
     - **Made with AI,** not by native speakers; corrections are welcome as GitHub issues.
 - **Automation Studio: see and change who gets an email about a run,** for many automations at once.
     - **See who gets an email:** a small symbol in front of each automation. It is two bells. The left bell is red with an exclamation mark when somebody gets an email about errors and skipped runs. The right bell is green with a tick when somebody gets one about completed runs. A grey bell means nobody does.
@@ -40,8 +41,9 @@
     - **Marketing Cloud's own automations,** such as those for Einstein, are never touched.
     - **Only the open business unit:** if you switch to another one meanwhile, the run stops.
 - **Setup: add and remove several users of a role or a business unit.**
-    - **Who has a role:** in **Setup → Roles**, **View Assignments** is now called **Manage Assignments**. There you can tick people and remove them together, or pick several people and add them in one go.
+    - **Who has a role:** in **Setup → Roles**, **View Assignments** is now called **Manage Users**. There you can tick people and remove them together, or pick several people and add them in one go.
     - **Who is in a business unit:** in **Setup → Business Units**, **View Users** is now called **Manage Users**, with the same buttons.
+    - **The same buttons where you edit a role or a business unit:** open a role from the list and you now find **Manage Users** next to **Save**, **Delete** and **Cancel**; on a business unit you find **Manage Roles** and **Manage Users**. Marketing Cloud only has them in the lists. If you changed something and did not save it, your browser asks before you leave.
     - **No waiting:** you can tick people right away. Who they are is found out in the background.
     - **You see that it is still looking:** next to **Add users**, a small turning ring and a line say how many people were found so far. Usernames and grey (disabled) users show up as they are found.
     - **You see who is who:** the username appears behind each name, and disabled users are grey.
@@ -54,14 +56,13 @@
     - **It stops** when anything else about a person changed, when you click **Stop after this user**, or when you close the window.
     - **It refuses when it is not certain,** and the window says who is not changed and why, for example when two users have the same name and it cannot tell which of them holds a role.
     - **Integrations are marked:** the users of installed packages have a label, and **Select all** leaves them out.
-    - The new names of the two buttons show only when Marketing Cloud is set to English.
 - **Help when you delete roles and business units in Setup.**
-    - **Deleting a role:** the question "1 item(s) are selected" now lists the roles you ticked and says how many users and business units still have each one, with a link to **Manage Assignments**. Marketing Cloud deletes a role without asking again, even while someone still has it.
+    - **Deleting a role:** the question "1 item(s) are selected" now lists the roles you ticked and says how many users and business units still have each one, with a link to **Manage Users**. Marketing Cloud deletes a role without asking again, even while someone still has it.
     - **Deleting a business unit:** the question lists the business units you ticked and says which still have users.
     - **Two lists for business units:** **Will be deleted** and, in red, **Will not be deleted, because users are still in them**, each of those with its link to **Manage Users**.
     - **Only what can be deleted is sent:** when you click **Delete** in the toolbar, the business units with users are unticked, so Marketing Cloud's red error about them does not come up. **Cancel** ticks them again. Works in every language of Marketing Cloud.
     - **Other languages of Marketing Cloud:** the Setup helpers no longer depend on English button names and headings.
-        - The buttons **Manage Assignments** and **Manage Users** are renamed in every language.
+        - The buttons **View Assignments** and **View Users** are renamed to **Manage Users** in every language.
         - The three lists of a role are told apart in every language.
         - Disabled users and missing multi-factor sign-in are recognised in every language, with the texts Marketing Cloud itself hands the page.
         - A package without a value in **Installed Packages** is recognised in every language.

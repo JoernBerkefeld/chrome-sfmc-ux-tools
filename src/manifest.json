@@ -79,8 +79,10 @@
         {
             "matches": [
                 "https://*.exacttarget.com/Content/Administration/Roles/RoleListing.aspx*",
+                "https://*.exacttarget.com/Content/Administration/Roles/RoleDetails.aspx*",
                 "https://*.exacttarget.com/Content/Administration/Roles/RoleAssignment.aspx*",
                 "https://*.exacttarget.com/Content/Administration/BusinessUnits/BusinessUnitsListing.aspx*",
+                "https://*.exacttarget.com/Content/Administration/BusinessUnits/BusinessUnitDetails.aspx*",
                 "https://*.exacttarget.com/Content/Administration/BusinessUnits/BusinessUnitUsers.aspx*"
             ],
             "js": ["text.js", "manage-users-rule.js", "manage-users.js"],

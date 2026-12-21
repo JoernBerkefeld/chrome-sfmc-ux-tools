@@ -1,6 +1,6 @@
 /*
- * SFMC UX Tools — the bar, checkboxes and dialog on the pages "Manage Assignments" of a role and
- * "Manage Users" of a business unit. Every rule starts with a class of the script. Of Marketing
+ * SFMC UX Tools — the bar, checkboxes and dialog on the pages "Manage Users" of a role and
+ * of a business unit. Every rule starts with a class of the script. Of Marketing
  * Cloud itself only the height of these two pages is changed, see below.
  */
 /*
@@ -262,4 +262,17 @@ select.sfmc-ux-tools-manage-users-wrong {
     position: fixed;
     top: 0;
     width: 1000px;
+}
+/* the added buttons in the toolbar of the details of a role or a business unit: like Marketing Cloud's own */
+.sfmc-ux-tools-manage-users-tool {
+    align-items: center;
+    color: #444;
+    display: inline-flex;
+    gap: 4px;
+    padding: 2px 6px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.sfmc-ux-tools-manage-users-tool:hover {
+    text-decoration: underline;
 }

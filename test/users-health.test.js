@@ -278,3 +278,10 @@ test('the script runs in the page of the users list, after the rules', () => {
     assert.deepEqual(entry.css, ['installed-packages-health.css', 'users-health.css']);
     assert.equal(entry.world, 'MAIN');
 });
+
+test('the id of each user is kept for the details page, by the username', async () => {
+    const window = await page();
+    assert.equal(window.sessionStorage.getItem('sfmc-ux-tools:user-id:fresh'), '1');
+    assert.equal(window.sessionStorage.getItem('sfmc-ux-tools:user-id:Jörn'), '1');
+    assert.equal(window.sessionStorage.length, RECORDS.length);
+});

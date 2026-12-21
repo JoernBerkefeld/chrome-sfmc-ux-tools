@@ -1,6 +1,7 @@
 {
     "Manage Users": "Gerenciar usuários",
-    "Manage Roles": "Gerenciar funções",
+    "Manage Roles": "Gerenciar Funções",
+    "Manage Business Units": "Gerenciar Unidades de Negócios",
     "SFMC UX Tools: added this button. It opens the same page as the button in the list.": "SFMC UX Tools: adicionou este botão. Ele abre a mesma página que o botão na lista.",
     "{users, plural, one {# user is} other {# users are}} still in it.": "{users, plural, one {# usuário ainda está nela.} other {# usuários ainda estão nela.}}",
     "{users, plural, one {# user} other {# users}} and {units, plural, one {# business unit} other {# business units}} still have it.": "{users, plural, one {# usuário} other {# usuários}} e {units, plural, one {# unidade de negócios} other {# unidades de negócios}} ainda a têm.",

@@ -647,6 +647,7 @@ Marketing Cloud lists who has a role and who is in a business unit, but to chang
 - **Who has a role:** in **Setup → Roles**, **View Assignments** is now called **Manage Users**. There you can tick people and remove them together, or pick several people and add them in one go.
 - **Who is in a business unit:** in **Setup → Business Units**, **View Users** is now called **Manage Users**, with the same buttons.
 - **The same buttons where you edit a role or a business unit:** open a role from the list and you now find **Manage Users** next to **Save**, **Delete** and **Cancel**; on a business unit you find **Manage Roles** and **Manage Users**. Marketing Cloud only has them in the lists. If you changed something and did not save it, your browser asks before you leave.
+- **The same buttons where you look at a user:** click a name in **Setup → Users** and you now find **Manage Roles** and **Manage Business Units** next to **Edit**. Marketing Cloud only has them in the list, and only after you tick the user there.
 - **No waiting:** you can tick people right away. The extension finds out in the background who they are. Only if you click **Remove selected** before it knows the people you ticked, its window waits for them.
 - **You see that it is still looking:** next to **Add users**, a small turning ring and a line say how many people were found so far. Usernames and grey (disabled) users show up as they are found.
 - **You see who is who:** the username appears behind each name, and disabled users are grey.

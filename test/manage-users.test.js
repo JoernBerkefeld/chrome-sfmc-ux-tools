@@ -308,6 +308,25 @@ async function open(path, of, html, language) {
     const { document } = window;
     window.chrome = { runtime: { getURL: (file) => `chrome-extension://id/${file}` } };
     window.fetch = of.fetch;
+    // jsdom lays nothing out: the tests say when the size changed
+    window.ResizeObserver = class {
+        /**
+         * Hands the test what to call when the size changed.
+         *
+         * @param {function(): void} act what the script does then
+         */
+        constructor(act) {
+            window.testResize = act;
+        }
+        /**
+         * Does nothing: the test calls testResize().
+         */
+        observe() {}
+    };
+    const kept = Object.entries(of.kept ?? {});
+    for (const [name, value] of kept) {
+        window.sessionStorage.setItem(name, value);
+    }
     if (language) {
         speakGerman(window, language);
     }
@@ -594,6 +613,71 @@ test('the details of a role or a business unit get the buttons of the list, a ne
         const fresh = await open(path, account([]), html);
         assert.deepEqual(fresh.texts('tool'), []);
     }
+});
+
+test('the details of a user get Manage Roles and Manage Business Units, by the id the list kept', async () => {
+    const toolbar = `<div id="toolbar1"><table><tr>${item('edit16.gif', 'Bearbeiten')}</tr></table></div>`;
+    const shown = `<form>${toolbar}<span id="lblUserName">user12</span></form>`;
+    const edited = `<form>${toolbar}<input id="UserName" value="user12"></form>`;
+    const address = '/Content/Administration/EmployeeDetails.aspx';
+    const people = [person('11', 'Alex Example'), person('12', 'Sam Sample')];
+    const wanted = [
+        ['Manage Roles', '/Content/Administration/Users/UserRolesOverview.aspx?id=12'],
+        ['Manage Business Units', '/Content/Administration/Users/UserBusinessUnits.aspx?id=12'],
+    ];
+    const links = ({ document }) =>
+        [...document.querySelectorAll(`${PREFIX}tool`)].map((tool) => [
+            tool.textContent,
+            tool.getAttribute('href'),
+        ]);
+    // not opened from the list: the list is read in the background
+    for (const html of [shown, edited]) {
+        const at = await open(`${address}?e=0&emid=abc`, account(people), html);
+        await until(() => links(at).length);
+        assert.deepEqual(links(at), wanted);
+        assert.equal(
+            new URL(at.document.querySelectorAll(`${PREFIX}tool img`)[1].src).pathname,
+            '/App_Themes/Toolbar/manage_org.png',
+        );
+        assert.ok(at.document.querySelector(`#toolbar1 ${PREFIX}tool`));
+    }
+    // the list kept the id: it is not read again
+    const quick = {
+        ...account([]),
+        kept: { 'sfmc-ux-tools:user-id:user12': '12' },
+        openFrame: () => assert.fail('the list was read'),
+    };
+    const german = await open(`${address}?e=0&emid=abc`, quick, shown, 'de-DE');
+    await until(() => german.texts('tool').length === 2);
+    assert.deepEqual(german.texts('tool'), ['Rollen verwalten', 'Business Units verwalten']);
+    // too narrow for the toolbar: a row below it, and back when there is room
+    const { window, document } = german;
+    window.Element.prototype.getBoundingClientRect = () => ({ right: 500 });
+    window.testResize();
+    assert.equal(document.querySelectorAll(`#toolbar1 + ${PREFIX}tool-row > a`).length, 2);
+    window.Element.prototype.getBoundingClientRect = () => ({ right: 0 });
+    window.testResize();
+    assert.equal(document.querySelector(`${PREFIX}tool-row`), null);
+    assert.equal(document.querySelectorAll(`#toolbar1 ${PREFIX}tool-cell`).length, 2);
+
+    // a changed username was refused and is that of somebody else: the user stays the same one
+    const refused = { ...quick, kept: { ...quick.kept, 'sfmc-ux-tools:edited-user:abc': '11' } };
+    const back = await open(`${address}?e=1&emid=abc`, refused, edited);
+    await until(() => links(back).length);
+    assert.ok(links(back).every(([, href]) => href.endsWith('?id=11')));
+    // the same before it was known who is edited
+    refused.kept['sfmc-ux-tools:edited-user:abc'] = '';
+    const early = await open(`${address}?e=1&emid=abc`, refused, edited);
+    await tick();
+    assert.deepEqual(links(early), []);
+
+    // a new user, and one who is not in the list
+    const fresh = await open(`${address}?e=1&emid=`, quick, edited);
+    const unknown = await open(`${address}?e=0&emid=abc`, account([]), shown);
+    for (let round = 0; round < 10; round++) {
+        await tick();
+    }
+    assert.deepEqual([links(fresh), links(unknown)], [[], []]);
 });
 
 const follow = (link) => open('Roles/RoleListing.aspx', { ...account([]), link }, '<p></p>');

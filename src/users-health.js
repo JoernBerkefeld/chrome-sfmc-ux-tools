@@ -27,6 +27,8 @@
     const ROW_ID = /^grid1_row_(\d+)$/;
     // the data fields of the grid's columns
     const FIELDS = {
+        id: 'ID',
+        username: 'UserID',
         lastLogin: 'LastSuccessfulLogin',
         status: 'ActiveFlag',
         mfa: 'MFAState',
@@ -40,7 +42,12 @@
         notEnrolled: ['NOT_ENROLLED', 'Not Enrolled'],
     };
     const MARK = 'sfmc-ux-tools-health';
+    // before the username: where the id of each user is kept, for manage-users.js on the user's
+    // details, which only have the username. Only in this tab, until it is closed
+    const USER_ID = 'sfmc-ux-tools:user-id:';
     const DISABLED = 'sfmc-ux-tools-user--disabled';
+    // the data of the list whose ids were kept last
+    let keptData;
     const LEVEL_CLASSES = Object.values(rules.LEVELS).map((level) => `${MARK}--${level}`);
 
     /**
@@ -137,6 +144,29 @@
     }
 
     /**
+     * Keeps the id of every user on this page of the list by the username, which is unique in all
+     * of Marketing Cloud.
+     *
+     * @param {object[]} columns the grid's columns
+     * @param {Array[]} data the grid's data
+     */
+    function keepIds(columns, data) {
+        const id = position(columns, FIELDS.id)?.data;
+        const username = position(columns, FIELDS.username)?.data;
+        if (id === undefined || username === undefined) {
+            return;
+        }
+        for (const record of data) {
+            const shown = decoded(String(record.at(username) ?? ''));
+            const name = decoded(shown).trim();
+            const user = record.at(id);
+            if (name && user) {
+                sessionStorage.setItem(USER_ID + name, String(user));
+            }
+        }
+    }
+
+    /**
      * Brings every row of the list up to date.
      */
     function update() {
@@ -145,6 +175,10 @@
         const data = grid?.Data;
         if (!Array.isArray(columns) || !Array.isArray(data)) {
             return;
+        }
+        if (data !== keptData) {
+            keptData = data;
+            keepIds(columns, data);
         }
         const statusAt = position(columns, FIELDS.status);
         if (!statusAt) {

@@ -263,7 +263,7 @@ select.sfmc-ux-tools-manage-users-wrong {
     top: 0;
     width: 1000px;
 }
-/* the added buttons in the toolbar of the details of a role or a business unit: like Marketing Cloud's own */
+/* the added buttons in the toolbar of the details of a role, a business unit or a user: like Marketing Cloud's own */
 .sfmc-ux-tools-manage-users-tool {
     align-items: center;
     color: #444;
@@ -275,4 +275,9 @@ select.sfmc-ux-tools-manage-users-wrong {
 }
 .sfmc-ux-tools-manage-users-tool:hover {
     text-decoration: underline;
+}
+/* where they go when the window is too narrow for one row */
+.sfmc-ux-tools-manage-users-tool-row {
+    border-top: 1px solid #ddd;
+    padding: 2px 0;
 }

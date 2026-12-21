@@ -1,11 +1,12 @@
 /*
- * SFMC UX Tools — content script for six classic pages of Marketing Cloud Setup on the members
- * host: the lists of roles and of business units, the details of one, and the pages that show who
- * has a role and who is assigned to a business unit.
+ * SFMC UX Tools — content script for seven classic pages of Marketing Cloud Setup on the members
+ * host: the lists of roles and of business units, the details of one or of a user, and the pages
+ * that show who has a role and who is assigned to a business unit.
  *
  * In the lists, "View Assignments" and "View Users" are both called "Manage Users"; they open the
  * same page as before. The details of a role get that button too, and those of a business unit
- * "Manage Roles" and "Manage Users": Marketing Cloud has them only in the lists.
+ * "Manage Roles" and "Manage Users", and those of a user "Manage Roles" and "Manage Business
+ * Units": Marketing Cloud has them only in the lists.
  *
  * The pages of a role's and a business unit's users only show names. This script
  * finds out who each entry is, adds checkboxes and "Remove selected", and lets users be added.
@@ -88,13 +89,29 @@
     // the buttons that the details lack: their page, and Marketing Cloud's own picture for them,
     // from the same folder as those of the toolbar
     const USERS = { picture: 'view_assignments.png', name: () => t('Manage Users') };
+    const ROLES = { picture: 'manage_roles.png', name: () => t('Manage Roles') };
     const MISSING = {
         roleDetails: [{ page: 'role', ...USERS }],
         unitDetails: [
-            { page: 'unitRoles', picture: 'manage_roles.png', name: () => t('Manage Roles') },
+            { page: 'unitRoles', ...ROLES },
             { page: 'unit', ...USERS },
         ],
+        userDetails: [
+            { page: 'userContexts', ...ROLES },
+            {
+                page: 'userUnits',
+                picture: 'manage_org.png',
+                name: () => t('Manage Business Units'),
+            },
+        ],
     };
+    // the details of a user: the username, where it is shown and where it is edited
+    const SHOWN_NAME = '#lblUserName';
+    const EDITED_NAME = 'input#UserName';
+    // before the username: where users-health.js keeps the id of each user it saw in the list
+    const USER_ID = 'sfmc-ux-tools:user-id:';
+    // before the encrypted id of a user that is edited: the id this page was first opened with
+    const EDITED_ID = 'sfmc-ux-tools:edited-user:';
     const isRole = here.page === 'role';
 
     /**
@@ -392,9 +409,10 @@
      * Reads the list of all users, page by page.
      *
      * @param {function(string): void} say takes how far it is
+     * @param {string} [wanted] a username: nothing is read any more once it was found
      * @returns {Promise.<{users: object[], isComplete: boolean}>} the users; not complete when fewer came than Marketing Cloud counts
      */
-    async function readUsers(say) {
+    async function readUsers(say, wanted) {
         const users = new Map();
         const seen = new Set();
         const frame = shared.openFrame(rule.addressOf('users'));
@@ -424,7 +442,11 @@
                 const next = Array.from({ length: answer.pages }, (_, index) => index).find(
                     (index) => !seen.has(index),
                 );
-                if (next === undefined || users.size >= count) {
+                if (
+                    next === undefined ||
+                    users.size >= count ||
+                    (wanted && users.values().some(({ username }) => username === wanted))
+                ) {
                     break;
                 }
                 // the list loads its page anew, which then tells that it is there
@@ -531,8 +553,38 @@
         );
 
     /**
-     * On the details of a role or a business unit: adds the buttons to the toolbar once it is there, and
-     * again when the page draws it anew.
+     * Puts the added buttons at the end of the toolbar, or in a row of their own below it when the
+     * window is too narrow: the page cuts off what does not fit.
+     */
+    function placeTools() {
+        const links = [...document.querySelectorAll(`.${NAME}-tool`)];
+        const last = [...document.querySelectorAll('#toolbar1 .ToolbarItem')].at(-1);
+        if (!last || links.length === 0) {
+            return;
+        }
+        for (const holder of document.querySelectorAll(`.${NAME}-tool-cell, .${NAME}-tool-row`)) {
+            holder.remove();
+        }
+        const cells = links.map((link) => {
+            const cell = make('td', 'tool-cell');
+            cell.append(link);
+            return cell;
+        });
+        last.after(...cells);
+        if (cells.at(-1).getBoundingClientRect().right <= document.documentElement.clientWidth) {
+            return;
+        }
+        for (const cell of cells) {
+            cell.remove();
+        }
+        const row = make('div', 'tool-row');
+        row.append(...links);
+        document.querySelector('#toolbar1').after(row);
+    }
+
+    /**
+     * On the details of a role, a business unit or a user: adds the buttons to the toolbar once it
+     * is there, and again when the page draws it anew.
      */
     function addMissing() {
         const last = [...document.querySelectorAll('#toolbar1 .ToolbarItem')].at(-1);
@@ -541,7 +593,7 @@
             return;
         }
         const before = filledIn();
-        const cells = MISSING[here.page].map(({ page, picture, name }) => {
+        const links = MISSING[here.page].map(({ page, picture, name }) => {
             const link = make('a', 'tool');
             link.href = rule.addressOf(page, { id: here.id });
             link.title = t(
@@ -557,18 +609,77 @@
                     addEventListener('beforeunload', stay, { once: true });
                 }
             });
-            const cell = make('td');
-            cell.append(link);
-            return cell;
+            return link;
         });
-        last.after(...cells);
+        const row = make('div', 'tool-row');
+        row.append(...links);
+        document.querySelector('#toolbar1').after(row);
+        placeTools();
     }
 
     /**
-     * On the details of a role or a business unit: starts once the language of the user is known.
+     * Finds the id of a user by the username.
+     *
+     * @param {string} username the username
+     * @returns {Promise.<string|undefined>} the id; nothing when it is not found
+     */
+    async function idOf(username) {
+        const kept = sessionStorage.getItem(USER_ID + username);
+        if (rule.isNumber(kept)) {
+            return kept;
+        }
+        // not opened from the list: it is read in the background
+        const { users } = await readUsers(() => {}, username);
+        return users.find((user) => user.username === username)?.id;
+    }
+
+    /**
+     * On the details of a user: finds out the id of the user, which the other pages are asked for.
+     * This page only has the username, and the id in a form that nothing else understands.
+     *
+     * While a user is edited, the username can be that of somebody else: when a changed one is
+     * refused, the page comes back with it, at the same address. So there only the id counts that
+     * was found when that address was opened first.
+     *
+     * @returns {Promise.<string|undefined>} the id; nothing for a new user, or when it is not found
+     */
+    async function findUserId() {
+        const encrypted = new URLSearchParams(location.search).get('emid');
+        if (!encrypted) {
+            return;
+        }
+        const shown = clean(document.querySelector(SHOWN_NAME)?.textContent);
+        if (shown) {
+            return idOf(shown);
+        }
+        const key = EDITED_ID + encrypted;
+        const first = sessionStorage.getItem(key);
+        if (first !== null) {
+            return first;
+        }
+        const username = clean(document.querySelector(EDITED_NAME)?.defaultValue);
+        if (!username) {
+            return;
+        }
+        // until it is found, nothing is known: the page may come back before
+        sessionStorage.setItem(key, '');
+        const id = await idOf(username);
+        sessionStorage.setItem(key, id ?? '');
+        return id;
+    }
+
+    /**
+     * On the details of a role, a business unit or a user: starts once the language of the user is known.
      */
     async function startDetails() {
         await ready;
+        if (here.page === 'userDetails') {
+            here.id = await findUserId();
+            if (!here.id) {
+                return;
+            }
+        }
+        new ResizeObserver(placeTools).observe(document.documentElement);
         addMissing();
         new MutationObserver(addMissing).observe(document.body, { childList: true, subtree: true });
     }

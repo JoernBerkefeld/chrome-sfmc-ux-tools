@@ -25,6 +25,7 @@
         userContexts: 'Users/UserRolesOverview.aspx',
         userRoles: 'Users/UserRoles.aspx',
         userUnits: 'Users/UserBusinessUnits.aspx',
+        userDetails: 'EmployeeDetails.aspx',
     };
     // those that are about one role or one business unit, whose id is in their address
     const OF_ROLE = ['role', 'roleDetails'];

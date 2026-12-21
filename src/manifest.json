@@ -83,7 +83,8 @@
                 "https://*.exacttarget.com/Content/Administration/Roles/RoleAssignment.aspx*",
                 "https://*.exacttarget.com/Content/Administration/BusinessUnits/BusinessUnitsListing.aspx*",
                 "https://*.exacttarget.com/Content/Administration/BusinessUnits/BusinessUnitDetails.aspx*",
-                "https://*.exacttarget.com/Content/Administration/BusinessUnits/BusinessUnitUsers.aspx*"
+                "https://*.exacttarget.com/Content/Administration/BusinessUnits/BusinessUnitUsers.aspx*",
+                "https://*.exacttarget.com/Content/Administration/EmployeeDetails.aspx*"
             ],
             "js": ["text.js", "manage-users-rule.js", "manage-users.js"],
             "css": ["manage-users.css"],

@@ -4,8 +4,8 @@
  * the page (a grid, two trees) that only a script of this world can read and save.
  *
  * It does something only inside a hidden frame that manage-users.js made: the frame has the name
- * that script gave it, and the page around it is, on the same host, the page of a role or of a
- * business unit. It then says once that it is there, and takes questions from that page only, with
+ * that script gave it, and the page around it is, on the same host, the page of a role, of a
+ * business unit or of a user. It then says once that it is there, and takes questions from that page only, with
  * the same name and a port for the answer, and none after one that leaves this page:
  * - users: the rows of the list of users that this page of the list holds;
  * - page: go to another page of the list of users;
@@ -23,7 +23,7 @@
     }
 
     const AROUND =
-        /\/Administration\/(?:Roles\/RoleAssignment|BusinessUnits\/BusinessUnitUsers)\.aspx$/i;
+        /\/Administration\/(?:Roles\/RoleAssignment|BusinessUnits\/BusinessUnitUsers|EmployeeDetails)\.aspx$/i;
     try {
         const around = parent.location;
         if (around.origin !== location.origin || !AROUND.test(around.pathname)) {

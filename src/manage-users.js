@@ -1,12 +1,15 @@
 /*
- * SFMC UX Tools — content script for seven classic pages of Marketing Cloud Setup on the members
- * host: the lists of roles and of business units, the details of one or of a user, and the pages
+ * SFMC UX Tools — content script for eight classic pages of Marketing Cloud Setup on the members
+ * host: the lists of roles, users and business units, the details of one of them, and the pages
  * that show who has a role and who is assigned to a business unit.
  *
  * In the lists, "View Assignments" and "View Users" are both called "Manage Users"; they open the
  * same page as before. The details of a role get that button too, and those of a business unit
  * "Manage Roles" and "Manage Users", and those of a user "Manage Roles" and "Manage Business
  * Units": Marketing Cloud has them only in the lists.
+ *
+ * These details also tell the Marketing Cloud page what is open, for the address in the browser.
+ * Such an address opens the list in Setup, and this script goes on from there to the details.
  *
  * The pages of a role's and a business unit's users only show names. This script
  * finds out who each entry is, adds checkboxes and "Remove selected", and lets users be added.
@@ -57,6 +60,7 @@
     // between this script and manage-users-shell.js in the Marketing Cloud page
     const ABOUT = 'sfmc-ux-tools:manage-users:about';
     const TOLD = 'sfmc-ux-tools:manage-users:told';
+    const SHOWN = 'sfmc-ux-tools:manage-users:shown';
     // milliseconds after which the Marketing Cloud page counts as not listening
     const GIVE_UP = 15_000;
     // milliseconds after which a save that leads to no page counts as lost
@@ -84,8 +88,12 @@
     // the picture of the button that opens the page, on both lists, in the toolbar or in its menu
     // "More": its text follows the language of the user, the picture does not
     const OPEN_ICON = ':is(#toolbar1, [id^="menuToolbarOverflow"]) img[src*="view_assignments." i]';
-    // the page that a list opens
-    const DETAILS = { roles: 'role', units: 'unit' };
+    // the lists: what the address calls one of their items, and the page with its details
+    const LISTS = {
+        roles: { kind: 'role', details: 'roleDetails' },
+        units: { kind: 'unit', details: 'unitDetails' },
+        users: { kind: 'user', details: 'userDetails' },
+    };
     // the buttons that the details lack: their page, and Marketing Cloud's own picture for them,
     // from the same folder as those of the toolbar
     const USERS = { picture: 'view_assignments.png', name: () => t('Manage Users') };
@@ -110,8 +118,8 @@
     const EDITED_NAME = 'input#UserName';
     // before the username: where users-health.js keeps the id of each user it saw in the list
     const USER_ID = 'sfmc-ux-tools:user-id:';
-    // before the encrypted id of a user that is edited: the id this page was first opened with
-    const EDITED_ID = 'sfmc-ux-tools:edited-user:';
+    // before the encrypted id of a user: the id of the user whose details were opened with it
+    const OPENED_ID = 'sfmc-ux-tools:opened-user:';
     const isRole = here.page === 'role';
 
     /**
@@ -198,10 +206,10 @@
     }
 
     /**
-     * Asks the Marketing Cloud page who is signed in, what the roles are called, and whether a
-     * link is waiting for this list.
+     * Asks the Marketing Cloud page who is signed in and what the roles are called, or, on a list,
+     * whether a link is waiting for it.
      *
-     * @param {string} [list] role or unit on the list of these
+     * @param {string} [list] on a list: role, user or unit, to be told only about the link
      * @returns {Promise.<object>} what it told; an empty object when it did not answer
      */
     async function askShell(list) {
@@ -270,17 +278,57 @@
     }
 
     /**
-     * On a list: goes on to the page a link names, when this list was opened by one.
+     * Finds the address of the details that a link names. It throws when they cannot be opened.
+     *
+     * @param {string} details the page, as the rules know it
+     * @param {string} id the id of the role, the user or the business unit
+     * @returns {Promise.<string|undefined>} the address; nothing when there is no such item
+     */
+    async function findDetails(details, id) {
+        if (details !== 'userDetails') {
+            const page = await read(details, { id });
+            for (const link of page.querySelectorAll(':scope #breadcrumb a')) {
+                link.remove();
+            }
+            // seen live: with the id of no role the page is an empty form, whose path has no name
+            const path = clean(page.querySelector('#breadcrumb')?.textContent);
+            const isThere = path.replaceAll('>', '').trim() !== '';
+            return isThere ? rule.addressOf(details, { id }) : undefined;
+        }
+        // the details of a user are only opened with an encrypted id, which the user's page
+        // "Manage Roles" has in the way back at its top
+        const page = await read('userContexts', { id });
+        const base = new URL(rule.addressOf('userContexts'), location.href);
+        for (const link of page.querySelectorAll(':scope #breadcrumb a[href]')) {
+            const found = new URL(link.getAttribute('href'), base);
+            const encrypted = found.searchParams.get('emid');
+            if (
+                encrypted &&
+                found.origin === location.origin &&
+                rule.pageOf(found)?.page === details
+            ) {
+                sessionStorage.setItem(OPENED_ID + encrypted, id);
+                return found.pathname + found.search;
+            }
+        }
+    }
+
+    /**
+     * On a list: goes on to the details a link names, when this list was opened by one.
      */
     async function followLink() {
-        const detail = DETAILS[here.page];
-        const { link, mid } = await askShell(detail);
-        const address = rule.addressOf(detail, { id: link?.id ?? '' });
-        // only an id of the right form leads on
-        if (!link || !rule.pageOf(new URL(address, location.href))) {
+        const { kind, details } = LISTS[here.page];
+        const { link } = await askShell(kind);
+        if (!link) {
             return;
         }
-        if (link.mid === mid) {
+        let address;
+        try {
+            address = await findDetails(details, link.id);
+        } catch {
+            // said below: Marketing Cloud shows an error page for an id it does not know
+        }
+        if (address) {
             shared.go(address);
             return;
         }
@@ -288,17 +336,10 @@
             'p',
             'notice',
             t(
-                'This link was made in the business unit with the MID {mid}. Switch to that business unit and open the link again.',
-                { mid: link.mid },
+                'The page this link leads to could not be opened. Maybe it was deleted, or you have no access to it.',
             ),
         );
-        note.prepend(
-            icon(
-                t(
-                    'SFMC UX Tools: did not follow the link, because it belongs to another business unit.',
-                ),
-            ),
-        );
+        note.prepend(icon(t('SFMC UX Tools: tried to follow the link you opened.')));
         document.body.prepend(note);
     }
 
@@ -541,6 +582,14 @@
     }
 
     /**
+     * On the list of users: only follows a link, once the language of the user is known.
+     */
+    async function startUsers() {
+        await ready;
+        followLink();
+    }
+
+    /**
      * Reads what the fields of the page hold, as far as the user can see them.
      *
      * @returns {string} the values, to compare them with those of another moment
@@ -648,17 +697,17 @@
         if (!encrypted) {
             return;
         }
+        const key = OPENED_ID + encrypted;
+        const first = sessionStorage.getItem(key);
+        if (first) {
+            return first;
+        }
         const shown = clean(document.querySelector(SHOWN_NAME)?.textContent);
         if (shown) {
             return idOf(shown);
         }
-        const key = EDITED_ID + encrypted;
-        const first = sessionStorage.getItem(key);
-        if (first !== null) {
-            return first;
-        }
         const username = clean(document.querySelector(EDITED_NAME)?.defaultValue);
-        if (!username) {
+        if (first !== null || !username) {
             return;
         }
         // until it is found, nothing is known: the page may come back before
@@ -679,15 +728,26 @@
                 return;
             }
         }
+        if (isShellKnown) {
+            const { kind } = Object.values(LISTS).find(({ details }) => details === here.page);
+            top.postMessage({ type: SHOWN, page: kind, id: here.id }, `https://${SHELL}`);
+        }
         new ResizeObserver(placeTools).observe(document.documentElement);
         addMissing();
         new MutationObserver(addMissing).observe(document.body, { childList: true, subtree: true });
     }
 
+    if (here.page === 'users') {
+        // not in the hidden frames in which this script reads the list
+        if (!name.startsWith(NAME)) {
+            startUsers();
+        }
+        return;
+    }
     if (!isRole && here.page !== 'unit') {
         if (Object.hasOwn(MISSING, here.page)) {
             startDetails();
-        } else if (Object.hasOwn(DETAILS, here.page)) {
+        } else if (Object.hasOwn(LISTS, here.page)) {
             startList();
         }
         return;

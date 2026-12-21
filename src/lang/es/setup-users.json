@@ -3,8 +3,6 @@
     "The list of users could not be read, so nothing can be changed here. Are you still signed in?": "No se pudo leer la lista de usuarios, por lo que aquí no se puede cambiar nada. ¿Sigue con la sesión iniciada?",
     "The run was stopped before this user.": "El proceso se detuvo antes de este usuario.",
     "SFMC UX Tools: renamed from “{was}”, because the page it opens now also lets you add and remove users.": "SFMC UX Tools: cambió el nombre, antes “{was}”, porque la página que abre ahora también le permite agregar y quitar usuarios.",
-    "This link was made in the business unit with the MID {mid}. Switch to that business unit and open the link again.": "Este enlace se creó en la unidad de negocio con el MID {mid}. Cambie a esa unidad de negocio y vuelva a abrir el enlace.",
-    "SFMC UX Tools: did not follow the link, because it belongs to another business unit.": "SFMC UX Tools: no siguió el enlace, porque pertenece a otra unidad de negocio.",
     "Marketing Cloud did not show the page. Are you still signed in?": "Marketing Cloud no mostró la página. ¿Sigue con la sesión iniciada?",
     "Reading the list of users: {done} of {count} …": "Leyendo la lista de usuarios: {done} de {count} …",
     "The business units of this user could not be read.": "No se pudieron leer las unidades de negocio de este usuario.",
@@ -125,5 +123,7 @@
     "SFMC UX Tools: Last login on {when}. Check whether this user still needs access.": "SFMC UX Tools: último inicio de sesión el {when}. Compruebe si este usuario todavía necesita acceso.",
     "SFMC UX Tools: Last login on {when}.": "SFMC UX Tools: último inicio de sesión el {when}.",
     "SFMC UX Tools: greyed out because this user is disabled.": "SFMC UX Tools: atenuado porque este usuario está desactivado.",
-    "SFMC UX Tools: This user has not set up multi-factor authentication.": "SFMC UX Tools: este usuario no ha configurado la autenticación multifactor."
+    "SFMC UX Tools: This user has not set up multi-factor authentication.": "SFMC UX Tools: este usuario no ha configurado la autenticación multifactor.",
+    "The page this link leads to could not be opened. Maybe it was deleted, or you have no access to it.": "No se pudo abrir la página a la que lleva este enlace. Quizá se eliminó o usted no tiene acceso a ella.",
+    "SFMC UX Tools: tried to follow the link you opened.": "SFMC UX Tools: intentó seguir el enlace que usted abrió."
 }

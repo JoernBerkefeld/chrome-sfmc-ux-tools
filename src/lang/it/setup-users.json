@@ -3,8 +3,6 @@
     "The list of users could not be read, so nothing can be changed here. Are you still signed in?": "Impossibile leggere l'elenco degli utenti, quindi qui non è possibile modificare nulla. L'accesso è ancora attivo?",
     "The run was stopped before this user.": "L'esecuzione è stata interrotta prima di questo utente.",
     "SFMC UX Tools: renamed from “{was}”, because the page it opens now also lets you add and remove users.": "SFMC UX Tools: rinominato, prima “{was}”, perché la pagina che apre ora consente anche di aggiungere e rimuovere utenti.",
-    "This link was made in the business unit with the MID {mid}. Switch to that business unit and open the link again.": "Questo link è stato creato nell'unità operativa con MID {mid}. Passare a quell'unità operativa e aprire di nuovo il link.",
-    "SFMC UX Tools: did not follow the link, because it belongs to another business unit.": "SFMC UX Tools: non ha aperto il link, perché appartiene a un'altra unità operativa.",
     "Marketing Cloud did not show the page. Are you still signed in?": "Marketing Cloud non ha mostrato la pagina. L'accesso è ancora attivo?",
     "Reading the list of users: {done} of {count} …": "Lettura dell'elenco degli utenti: {done} di {count} …",
     "The business units of this user could not be read.": "Impossibile leggere le unità operative di questo utente.",
@@ -125,5 +123,7 @@
     "SFMC UX Tools: Last login on {when}. Check whether this user still needs access.": "SFMC UX Tools: ultimo accesso il {when}. Verificare se questo utente ha ancora bisogno dell'accesso.",
     "SFMC UX Tools: Last login on {when}.": "SFMC UX Tools: ultimo accesso il {when}.",
     "SFMC UX Tools: greyed out because this user is disabled.": "SFMC UX Tools: in grigio perché questo utente è disattivato.",
-    "SFMC UX Tools: This user has not set up multi-factor authentication.": "SFMC UX Tools: questo utente non ha configurato l'autenticazione a più fattori."
+    "SFMC UX Tools: This user has not set up multi-factor authentication.": "SFMC UX Tools: questo utente non ha configurato l'autenticazione a più fattori.",
+    "The page this link leads to could not be opened. Maybe it was deleted, or you have no access to it.": "Impossibile aprire la pagina a cui porta questo link. Forse è stata eliminata oppure non si dispone dell'accesso.",
+    "SFMC UX Tools: tried to follow the link you opened.": "SFMC UX Tools: ha provato a seguire il link aperto."
 }

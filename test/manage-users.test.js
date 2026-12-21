@@ -342,9 +342,14 @@ async function open(path, of, html, language) {
     `);
     // the Marketing Cloud page around Setup. jsdom lets nobody replace window.top, so the script
     // gets it under another name
+    const shown = [];
     window.testTop = {
         postMessage: (message, origin) => {
             assert.equal(origin, SHELL);
+            if (message.type.endsWith(':shown')) {
+                shown.push([message.page, message.id]);
+                return;
+            }
             const data = {
                 type: 'sfmc-ux-tools:manage-users:told',
                 id: message.id,
@@ -379,6 +384,7 @@ async function open(path, of, html, language) {
     const at = {
         window,
         document,
+        shown,
         went,
         texts: (part) =>
             [...document.querySelectorAll(PREFIX + part)].map((element) => element.textContent),
@@ -661,12 +667,12 @@ test('the details of a user get Manage Roles and Manage Business Units, by the i
     assert.equal(document.querySelectorAll(`#toolbar1 ${PREFIX}tool-cell`).length, 2);
 
     // a changed username was refused and is that of somebody else: the user stays the same one
-    const refused = { ...quick, kept: { ...quick.kept, 'sfmc-ux-tools:edited-user:abc': '11' } };
+    const refused = { ...quick, kept: { ...quick.kept, 'sfmc-ux-tools:opened-user:abc': '11' } };
     const back = await open(`${address}?e=1&emid=abc`, refused, edited);
     await until(() => links(back).length);
     assert.ok(links(back).every(([, href]) => href.endsWith('?id=11')));
     // the same before it was known who is edited
-    refused.kept['sfmc-ux-tools:edited-user:abc'] = '';
+    refused.kept['sfmc-ux-tools:opened-user:abc'] = '';
     const early = await open(`${address}?e=1&emid=abc`, refused, edited);
     await tick();
     assert.deepEqual(links(early), []);
@@ -680,19 +686,87 @@ test('the details of a user get Manage Roles and Manage Business Units, by the i
     assert.deepEqual([links(fresh), links(unknown)], [[], []]);
 });
 
-const follow = (link) => open('Roles/RoleListing.aspx', { ...account([]), link }, '<p></p>');
+const details = '/Content/Administration/';
+const crumbs = (text) => `<div id="breadcrumb"><a href="List.aspx">Rollen</a> > ${text}</div>`;
 
-test('a list opened by a link goes on to the page, but only in the business unit of the link', async () => {
-    const at = await follow({ page: 'role', id: ROLE, mid: '100000001' });
-    await until(() => at.went.length);
-    assert.deepEqual(at.went, [`/Content/Administration/Roles/RoleAssignment.aspx?id=${ROLE}`]);
-    const other = await follow({ page: 'role', id: ROLE, mid: '100000009' });
-    await until(() => other.texts('notice').length);
-    assert.deepEqual(other.went, []);
-    const wrong = await follow({ page: 'role', id: 'no-id', mid: '100000001' });
-    await tick();
-    await tick();
-    assert.deepEqual(wrong.went, []);
+/**
+ * Opens a list by a link.
+ *
+ * @param {string} list the address of the list
+ * @param {{page: string, id: string}} link the link
+ * @param {string} [html] the page that Marketing Cloud answers with; its error page without it
+ * @returns {Promise.<object>} see open(), and the addresses that were read
+ */
+async function follow(list, link, html) {
+    const asked = [];
+    const fetch = async (address) => {
+        asked.push(address);
+        return {
+            ok: true,
+            url: new URL(html ? address : '/Content/Error.aspx', HOST).href,
+            text: async () => html ?? '<p>An unexpected error</p>',
+        };
+    };
+    return { ...(await open(list, { ...account([]), fetch, link }, '<p></p>')), asked };
+}
+
+test('a list opened by a link goes on to the details, and says when there are none', async () => {
+    const role = await follow(
+        'Roles/RoleListing.aspx',
+        { page: 'role', id: ROLE },
+        crumbs('Viewer'),
+    );
+    await until(() => role.went.length);
+    assert.deepEqual(role.went, [`${details}Roles/RoleDetails.aspx?id=${ROLE}`]);
+    const unit = await follow(
+        'BusinessUnits/BusinessUnitsListing.aspx',
+        { page: 'unit', id: UNIT },
+        crumbs('Unit North'),
+    );
+    await until(() => unit.went.length);
+    assert.deepEqual(unit.went, [`${details}BusinessUnits/BusinessUnitDetails.aspx?id=${UNIT}`]);
+    // the page of the user's roles has the way to the details
+    const user = await follow(
+        'Users/UserListing.aspx',
+        { page: 'user', id: '12' },
+        crumbs('<a href="../EmployeeDetails.aspx?e=0&amp;emid=a%2Bb">Sam</a> > Roles'),
+    );
+    await until(() => user.went.length);
+    assert.deepEqual(user.asked, [`${details}Users/UserRolesOverview.aspx?id=12`]);
+    assert.deepEqual(user.went, [`${details}EmployeeDetails.aspx?e=0&emid=a%2Bb`]);
+    assert.equal(user.window.sessionStorage.getItem('sfmc-ux-tools:opened-user:a+b'), '12');
+
+    // no such role: an empty form; no such user: an error page; a way to another host
+    for (const [list, link, html] of [
+        ['Roles/RoleListing.aspx', { page: 'role', id: ROLE }, crumbs('')],
+        ['Users/UserListing.aspx', { page: 'user', id: '12' }],
+        [
+            'Users/UserListing.aspx',
+            { page: 'user', id: '12' },
+            crumbs(`<a href="https://example.com${details}EmployeeDetails.aspx?emid=a">Sam</a>`),
+        ],
+    ]) {
+        const at = await follow(list, link, html);
+        await until(() => at.texts('notice').length);
+        assert.match(at.texts('notice')[0], /could not be opened/);
+        assert.deepEqual(at.went, []);
+    }
+});
+
+test('the details of a role, a user and a business unit tell what is open, for the address', async () => {
+    const html = `<form><div id="toolbar1"><table><tr>${item('save.png', 'Save')}</tr></table></div><span id="lblUserName">user12</span></form>`;
+    const of = { ...account([]), kept: { 'sfmc-ux-tools:user-id:user12': '12' } };
+    const pages = [
+        [`Roles/RoleDetails.aspx?id=${ROLE}`, ['role', ROLE]],
+        ['EmployeeDetails.aspx?e=0&emid=abc', ['user', '12']],
+        [`BusinessUnits/BusinessUnitDetails.aspx?id=${UNIT}`, ['unit', UNIT]],
+        ['EmployeeDetails.aspx?e=1&emid=', undefined],
+    ];
+    for (const [page, said] of pages) {
+        const { shown } = await open(page, of, html);
+        await tick();
+        assert.deepEqual(shown, said ? [said] : []);
+    }
 });
 
 test('entries of a role are shown with their usernames, same names included', async () => {

@@ -70,6 +70,12 @@
     - **A red Delete button instead of OK** in both questions. When every business unit you ticked still has users, the button is hidden and only **Cancel** is left.
     - **"Business unit cannot be deleted because it has one or more users":** this error now names the business unit, says how many users it has, and links to **Manage Users**. Remove them there, then delete it again.
     - This works in every language of Marketing Cloud; the added texts themselves are in English.
+- **Links to the details of a role, a user or a business unit in Setup.**
+    - **The address in the browser follows what you open** in **Setup**: the details of a role, a user or a business unit. Copy the address and send it.
+    - **It opens the same details** for a coworker who has the extension and access to Setup. Without the extension, it opens the list.
+    - **It works from any business unit,** so nobody has to switch first.
+    - **A reload keeps the details open,** instead of going back to the list.
+    - **Is it gone?** If it was deleted, or your coworker may not open it, the list says so.
 - **Links to the extension's own windows.**
     - **A button with the share sign** (three joined dots) that copies a link, in **Transactional Messages**, **Business Rules & Settings**, the **Automation calendar** and the **Audit Trail**.
     - **The link opens the same window** on the same tab or view, in the same business unit. It works for coworkers who have the extension too.

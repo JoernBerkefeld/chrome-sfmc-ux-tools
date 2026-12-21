@@ -337,7 +337,7 @@ test('a hidden frame is talked to only when it is the own one', async () => {
 test('the Marketing Cloud page tells only the members host of its stack, and a link once', async () => {
     const { window } = new JSDOM('', {
         runScripts: 'outside-only',
-        url: `${SHELL}/cloud/?sfmc-ux-tools-setup=role.${ROLE}.100000001#app/Setup/Roles`,
+        url: `${SHELL}/cloud/#app/Setup/Roles?ux-tools=role.${ROLE}`,
     });
     const asked = [];
     const answers = {
@@ -368,12 +368,46 @@ test('the Marketing Cloud page tells only the members host of its stack, and a l
     await ask(HOST, 'unit');
     await ask(HOST, 'role');
     await ask(HOST, 'role');
+    // a list is only told about the link, at once
+    assert.deepEqual(asked, []);
+    // the list came again: the user went back to it
+    assert.equal(window.location.hash, '#app/Setup/Roles');
+    const go = async (hash) => {
+        window.location.hash = hash;
+        await tick();
+        await tick();
+    };
+    await go('#app/Setup/Users?ux-tools=user.12');
+    await ask(HOST, 'user');
+    assert.equal(window.location.hash, '#app/Setup/Users?ux-tools=user.12');
+    await go('#app/Setup/BusinessUnits?ux-tools=unit.1x');
+    await ask(HOST, 'unit');
     assert.deepEqual(
         told.map(({ data }) => data.link?.id),
-        [undefined, ROLE, undefined],
+        [undefined, ROLE, undefined, '12', undefined],
     );
+    // the address follows the details, only on the route of their list and with a proper id
+    const show = (page, id, origin = HOST) => {
+        const event = new window.Event('message');
+        const data = { type: 'sfmc-ux-tools:manage-users:shown', page, id };
+        Object.assign(event, { origin, testSource: {}, data });
+        window.dispatchEvent(event);
+        return window.location.hash;
+    };
+    const units = '#app/Setup/BusinessUnits';
+    await go(units);
+    assert.equal(show('unit', '7'), `${units}?ux-tools=unit.7`);
+    assert.equal(show('unit', '8'), `${units}?ux-tools=unit.8`);
+    assert.equal(show('unit', '9x'), `${units}?ux-tools=unit.8`);
+    assert.equal(show('unit', '9', 'https://example.com'), `${units}?ux-tools=unit.8`);
+    assert.equal(show('role', ROLE), `${units}?ux-tools=unit.8`);
+    // back to the list: not led to the details again
+    await ask(HOST, 'unit');
+    assert.equal(told.at(-1).data.link, undefined);
+    assert.equal(window.location.hash, units);
+    await ask(HOST);
     assert.ok(told.every(({ target }) => target === HOST));
-    const [{ data }] = told;
+    const { data } = told.at(-1);
     assert.equal(data.mid, '100000001');
     assert.ok(data.me.names.includes('me'));
     assert.equal(data.roles[0].name, 'Viewer');

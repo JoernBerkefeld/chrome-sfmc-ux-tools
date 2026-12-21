@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [5.0.0] - 2026-12-23
 
 ### Added
 
@@ -28,6 +28,7 @@
     - **Undo** gives the automations their earlier notifications back, as long as the window is open.
     - **Marketing Cloud's own automations,** such as those for Einstein, are never changed.
     - **Only the open business unit:** the window shows its name. If you switch to another one meanwhile, nothing is changed.
+    - **Thanks to** [Yuliia Likhytska](https://www.linkedin.com/in/yuliia-likhytska) for the idea.
 - **Automation Studio: pause, activate or delete several automations at once.**
     - **Three buttons** next to **Edit notifications**: **Pause**, **Activate** and **Delete**. They work on the automations you ticked in the list.
     - **Pause** stops the schedules of the selected automations.
@@ -69,7 +70,7 @@
         - A package without a value in **Installed Packages** is recognised in every language.
     - **A red Delete button instead of OK** in both questions. When every business unit you ticked still has users, the button is hidden and only **Cancel** is left.
     - **"Business unit cannot be deleted because it has one or more users":** this error now names the business unit, says how many users it has, and links to **Manage Users**. Remove them there, then delete it again.
-    - This works in every language of Marketing Cloud; the added texts themselves are in English.
+    - This works in every language of Marketing Cloud.
 - **The menu in Setup leads back to the list.** Click **Roles**, **Users** or **Business Units** while one of them is open, and you are back on the list. Before, that click did nothing.
 - **Links to the details of a role, a user or a business unit in Setup.**
     - **The address in the browser follows what you open** in **Setup**: the details of a role, a user or a business unit. Copy the address and send it.
@@ -88,7 +89,7 @@
 ### Changed
 
 - **Business Rules & Settings always shows its three tabs.** Before the first comparison, **Business rules of all business units** and **Settings of all business units** explain what the comparison does and offer the **Start** button. Nothing starts by itself.
-- **Business Rules & Settings explains every rule in plain words, in your language.** The description of each rule is now written for the extension, in English and German. Rest the mouse on it to read Marketing Cloud's own English text. The search finds both. A rule the extension does not know yet keeps Marketing Cloud's text.
+- **Business Rules & Settings explains every rule in plain words, in your language.** The description of each rule is now written for the extension, in all seven languages of the extension. Rest the mouse on it to read Marketing Cloud's own English text. The search finds both. A rule the extension does not know yet keeps Marketing Cloud's text.
 
 ### Fixed
 

@@ -470,6 +470,7 @@ An automation can send an email when it fails, skips a run or completes. Marketi
 - **Undo** gives the automations their earlier notifications back, as long as the window is open.
 - **Marketing Cloud's own automations,** such as those for Einstein, are never changed.
 - **Only the open business unit:** the window shows its name. If you switch to another one meanwhile, nothing is changed.
+- **Thanks to** [Yuliia Likhytska](https://www.linkedin.com/in/yuliia-likhytska) for the idea.
 
 ### Automation Studio: pause, activate or delete several automations
 

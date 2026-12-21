@@ -1192,7 +1192,6 @@ The address of Content Builder is always the same, whatever you open in it. So y
 [![Engagement](images/badge-engagement.svg)](#marketing-cloud-engagement)
 
 - **Click Roles, Users or Business Units** in the menu while one of them is open, and you are back on the list. Before, that click did nothing.
-- **Changed something and not saved it?** Then the browser asks before you leave.
 
 ### Links into Setup
 

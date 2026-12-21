@@ -45,30 +45,6 @@
     if (!stack || location.ancestorOrigins?.[0] !== MENU) {
         return;
     }
-    // whether the user changed one of Marketing Cloud's fields. A save that is refused brings the
-    // same address again, with what was typed still unsaved
-    const CHANGED = 'sfmc-ux-tools:setup-menu:changed';
-    const here = location.pathname + location.search;
-    let isChanged = sessionStorage.getItem(CHANGED) === here;
-    sessionStorage.removeItem(CHANGED);
-    addEventListener('pagehide', () => {
-        if (isChanged) {
-            sessionStorage.setItem(CHANGED, here);
-        }
-    });
-    for (const type of ['input', 'change', 'click']) {
-        addEventListener(
-            type,
-            ({ isTrusted, target }) => {
-                // a business unit is chosen in a tree, whose entries are no fields
-                const isField = type !== 'click' || target.closest?.('.TreeView [id$="_cell"]');
-                if (isTrusted && isField && !target.closest?.('[class*="sfmc-ux-tools"]')) {
-                    isChanged = true;
-                }
-            },
-            true,
-        );
-    }
     addEventListener('message', ({ data, origin }) => {
         if (origin !== MENU || data?.type !== GO || !URL.canParse(data.address)) {
             return;
@@ -79,10 +55,6 @@
             list.pathname.toLowerCase() === location.pathname.toLowerCase()
         ) {
             return;
-        }
-        if (isChanged) {
-            // the browser asks before what was typed is lost
-            addEventListener('beforeunload', (event) => event.preventDefault(), { once: true });
         }
         location.assign(list.href);
     });

@@ -46,16 +46,11 @@ function click(route, entry) {
  *
  * @param {string} url its address
  * @param {string} [parent] the host around it
- * @param {string} [kept] the address whose changes were not saved
- * @returns {{window: object, went: string[], tell: function(object, string=): void}} the page, where it went, and what tells it something
+ * @returns {{went: string[], tell: function(object, string=): void}} where it went, and what tells it something
  */
-function open(url, parent = MENU, kept = '') {
-    const { window } = new JSDOM(
-        '<input id="Name"><div class="TreeView"><b id="t_0_icon"></b><b id="t_0_cell"></b></div><div class="sfmc-ux-tools-bar"><input id="own"></div>',
-        { runScripts: 'outside-only', url },
-    );
+function open(url, parent = MENU) {
+    const { window } = new JSDOM('<input id="Name">', { runScripts: 'outside-only', url });
     const went = [];
-    window.sessionStorage.setItem('sfmc-ux-tools:setup-menu:changed', kept);
     window.URL.canParse ??= URL.canParse;
     window.testLocation = {
         hostname: window.location.hostname,
@@ -65,12 +60,7 @@ function open(url, parent = MENU, kept = '') {
         ancestorOrigins: [parent],
         assign: (address) => void went.push(address),
     };
-    // a script cannot make an event that counts as the user's
-    window.eval(
-        script
-            .replaceAll(/\blocation\b/g, 'testLocation')
-            .replace('{ isTrusted,', '{ isTest: isTrusted,'),
-    );
+    window.eval(script.replaceAll(/\blocation\b/g, 'testLocation'));
     const tell = (data, origin = MENU) =>
         window.dispatchEvent(
             new window.MessageEvent('message', {
@@ -78,25 +68,7 @@ function open(url, parent = MENU, kept = '') {
                 data: { type: 'sfmc-ux-tools:setup-menu:go', address: LIST, ...data },
             }),
         );
-    return { window, went, tell };
-}
-
-/**
- * Types into a field of the details, then has them go to the list.
- *
- * @param {string} id the field
- * @param {string} [type] what the user does there
- * @returns {boolean} whether the browser asks before it leaves them
- */
-function isAsking(id, type = 'input') {
-    const { window, tell } = open(DETAILS);
-    const event = new window.Event(type, { bubbles: true });
-    event.isTest = true;
-    window.document.querySelector(id).dispatchEvent(event);
-    tell();
-    const leaving = new window.Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(leaving);
-    return leaving.defaultPrevented;
+    return { went, tell };
 }
 
 test('only a click on the open entry of roles, users or business units tells the page', () => {
@@ -126,29 +98,4 @@ test('nobody else can send the page away', () => {
     const elsewhere = open(DETAILS, 'https://example.com');
     elsewhere.tell();
     assert.deepEqual([...went, ...elsewhere.went], []);
-});
-
-test('the browser asks when something was typed, but not for the fields of the extension', () => {
-    assert.equal(isAsking('#Name'), true);
-    assert.equal(isAsking('#own'), false);
-    // a business unit chosen in a tree counts, a tree that is only unfolded does not
-    assert.equal(isAsking('#t_0_cell', 'click'), true);
-    assert.equal(isAsking('#t_0_icon', 'click'), false);
-    assert.equal(isAsking('#Name', 'click'), false);
-});
-
-test('after a refused save, which brings the same page again, the browser still asks', () => {
-    for (const [kept, expected] of [
-        ['/Content/Administration/Roles/RoleDetails.aspx?id=1', true],
-        ['/Content/Administration/Roles/RoleDetails.aspx?id=2', false],
-    ]) {
-        const { window, tell } = open(DETAILS, MENU, kept);
-        tell();
-        const leaving = new window.Event('beforeunload', { cancelable: true });
-        window.dispatchEvent(leaving);
-        assert.equal(leaving.defaultPrevented, expected);
-        window.dispatchEvent(new window.Event('pagehide'));
-        const now = window.sessionStorage.getItem('sfmc-ux-tools:setup-menu:changed');
-        assert.equal(now, expected ? kept : null);
-    }
 });

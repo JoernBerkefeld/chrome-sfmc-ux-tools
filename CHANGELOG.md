@@ -71,7 +71,6 @@
     - **"Business unit cannot be deleted because it has one or more users":** this error now names the business unit, says how many users it has, and links to **Manage Users**. Remove them there, then delete it again.
     - This works in every language of Marketing Cloud; the added texts themselves are in English.
 - **The menu in Setup leads back to the list.** Click **Roles**, **Users** or **Business Units** while one of them is open, and you are back on the list. Before, that click did nothing.
-    - **Changed something and not saved it?** Then the browser asks before you leave.
 - **Links to the details of a role, a user or a business unit in Setup.**
     - **The address in the browser follows what you open** in **Setup**: the details of a role, a user or a business unit. Copy the address and send it.
     - **It opens the same details** for a coworker who has the extension and access to Setup. Without the extension, it opens the list.

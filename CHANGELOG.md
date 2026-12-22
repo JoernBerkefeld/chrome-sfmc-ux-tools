@@ -89,7 +89,7 @@
 ### Changed
 
 - **Business Rules & Settings always shows its three tabs.** Before the first comparison, **Business rules of all business units** and **Settings of all business units** explain what the comparison does and offer the **Start** button. Nothing starts by itself.
-- **Business Rules & Settings explains every rule in plain words, in your language.** The description of each rule is now written for the extension, in all seven languages of the extension. Rest the mouse on it to read Marketing Cloud's own English text. The search finds both. A rule the extension does not know yet keeps Marketing Cloud's text.
+- **Business Rules & Settings describes the rules in your language.** The descriptions are now there in all seven languages of the extension. Most are Salesforce's own text, translated; more than 50 are rewritten in plain words. Rest the mouse on a translated or rewritten description to read Marketing Cloud's own English text. The search finds both. A rule the extension does not know yet keeps Marketing Cloud's text.
 
 ### Fixed
 

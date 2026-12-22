@@ -55,6 +55,7 @@
     "SFMC UX Tools: added this note to Marketing Cloud’s description. Source: {source}.": "SFMC UX Tools: adicionou esta observação à descrição do Marketing Cloud. Fonte: {source}.",
     "SFMC UX Tools: asks you to improve Marketing Cloud’s description, as a new issue on GitHub.": "SFMC UX Tools: convida você a melhorar a descrição do Marketing Cloud, com uma nova issue no GitHub.",
     "SFMC UX Tools: wrote this description in its own words and asks you to improve it, as a new issue on GitHub.": "SFMC UX Tools: escreveu esta descrição com suas próprias palavras e convida você a melhorá-la, com uma nova issue no GitHub.",
+    "SFMC UX Tools: translated Marketing Cloud’s description and asks you to improve it, as a new issue on GitHub.": "SFMC UX Tools: traduziu a descrição do Marketing Cloud e convida você a melhorá-la, com uma nova issue no GitHub.",
     "{count, plural, one {# rule} other {# rules}}": "{count, plural, one {# regra} other {# regras}}",
     "{shown} of {count, plural, one {# rule} other {# rules}}": "{shown} de {count, plural, one {# regra} other {# regras}}",
     "State": "Estado",

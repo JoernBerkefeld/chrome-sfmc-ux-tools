@@ -623,18 +623,18 @@ test('in German, the entry, the panel and its rules are drawn in German', async 
 });
 
 // a rule the extension describes in its own words, spelled in another case than in its table
-const DESCRIBED = [RULE('DUPSUBCHECK', { data: 1, dataDefault: 1 }), RULE('ExampleOff')];
+const DESCRIBED = [RULE('CONTENTLOCKING', { data: 1, dataDefault: 1 }), RULE('ExampleOff')];
 
 test('the extension’s own description replaces Marketing Cloud’s, which shows on hover; the search finds both', async () => {
     const tab = await page(() => rules(DESCRIBED), { withDescriptions: true });
     await tab.open();
-    const cell = tab.cells(tab.row('DUPSUBCHECK'))[4];
+    const cell = tab.cells(tab.row('CONTENTLOCKING'))[4];
     const own = cell.querySelector('.sfmc-ux-tools-rules-own-description');
-    assert.match(own.textContent, /^Makes sure a subscriber who is on several of the lists/);
+    assert.match(own.textContent, /^Lets users lock content against changes/);
     assert.doesNotMatch(cell.textContent, /Made-up description/);
     assert.equal(
         own.title,
-        'Marketing Cloud’s own description: Made-up description of DUPSUBCHECK.',
+        'Marketing Cloud’s own description: Made-up description of CONTENTLOCKING.',
     );
     // the request to improve it says whose words they are
     assert.match(
@@ -647,20 +647,20 @@ test('the extension’s own description replaces Marketing Cloud’s, which show
         search.dispatchEvent(new tab.window.Event('input'));
         return tab.rows().map((row) => tab.cells(row)[0].textContent);
     };
-    assert.deepEqual(names('several of the lists'), ['DUPSUBCHECK']);
-    assert.deepEqual(names('description of DUPSUBCHECK'), ['DUPSUBCHECK']);
+    assert.deepEqual(names('lock content against'), ['CONTENTLOCKING']);
+    assert.deepEqual(names('description of CONTENTLOCKING'), ['CONTENTLOCKING']);
 });
 
 test('in German, the extension’s own description and the hover are German', async () => {
     const tab = await page(() => rules(DESCRIBED), { withDescriptions: true, language: 'de-DE' });
     await tab.open();
     const own = tab
-        .cells(tab.row('DUPSUBCHECK'))[4]
+        .cells(tab.row('CONTENTLOCKING'))[4]
         .querySelector('.sfmc-ux-tools-rules-own-description');
-    assert.match(own.textContent, /^Sorgt dafür, dass ein Abonnent/);
+    assert.match(own.textContent, /^Lässt Benutzer Inhalte/);
     assert.equal(
         own.title,
-        'Marketing Clouds eigene Beschreibung: Made-up description of DUPSUBCHECK.',
+        'Marketing Clouds eigene Beschreibung: Made-up description of CONTENTLOCKING.',
     );
 });
 
@@ -671,16 +671,17 @@ test('in German, the extension’s own description and the hover are German', as
  * @returns {URLSearchParams} its title and body
  */
 const issueOf = (tab) =>
-    new URL(tab.row('DUPSUBCHECK').querySelector('a.sfmc-ux-tools-rules-share').href).searchParams;
+    new URL(tab.row('CONTENTLOCKING').querySelector('a.sfmc-ux-tools-rules-share').href)
+        .searchParams;
 
 test('the issue to improve the extension’s description quotes it in English and as the user saw it, and names both files', async () => {
     const english = await page(() => rules(DESCRIBED), { withDescriptions: true });
     await english.open();
     const plain = issueOf(english);
-    assert.equal(plain.get('title'), '[Business rule: improve description] DUPSUBCHECK');
+    assert.equal(plain.get('title'), '[Business rule: improve description] CONTENTLOCKING');
     assert.match(
         plain.get('body'),
-        /The description of SFMC UX Tools reads, in English:\n\n> Makes sure a subscriber/,
+        /The description of SFMC UX Tools reads, in English:\n\n> Lets users lock content/,
     );
     assert.match(plain.get('body'), /src\/business-rules-descriptions\.js\./);
     assert.doesNotMatch(plain.get('body'), /What you saw|Optionally|src\/lang\//);
@@ -690,8 +691,8 @@ test('the issue to improve the extension’s description quotes it in English an
     });
     await german.open();
     const body = issueOf(german).get('body');
-    assert.match(body, /reads, in English:\n\n> Makes sure a subscriber/);
-    assert.match(body, /What you saw, in German:\n\n> Sorgt dafür, dass ein Abonnent/);
+    assert.match(body, /reads, in English:\n\n> Lets users lock content/);
+    assert.match(body, /What you saw, in German:\n\n> Lässt Benutzer Inhalte/);
     assert.match(body, /How it should read in English:/);
     assert.match(body, /Optionally, how it should read in German:/);
     assert.match(
@@ -706,4 +707,42 @@ test('a rule the extension does not describe keeps Marketing Cloud’s descripti
     const cell = tab.cells(tab.row('ExampleOff'))[4];
     assert.ok(cell.textContent.startsWith('Made-up description of ExampleOff.'));
     assert.equal(cell.querySelector('.sfmc-ux-tools-rules-own-description'), null);
+});
+
+// a rule whose description the extension lists as Marketing Cloud wrote it, to translate it
+const TRANSLATED = [
+    RULE('aCTIVITIES', { description: 'Governs access to Activities within Interactions.' }),
+];
+
+test('Marketing Cloud’s own text stays Marketing Cloud’s in English: no hover, and no claim to have written it', async () => {
+    const tab = await page(() => rules(TRANSLATED), { withDescriptions: true });
+    await tab.open();
+    const cell = tab.cells(tab.row('aCTIVITIES'))[4];
+    assert.ok(cell.textContent.startsWith('Governs access to Activities within Interactions.'));
+    assert.equal(cell.querySelector('.sfmc-ux-tools-rules-own-description'), null);
+    assert.match(
+        cell.querySelector(':scope .sfmc-ux-tools-rules-share-first [title]').title,
+        /asks you to improve Marketing Cloud’s description/,
+    );
+});
+
+test('in German, Marketing Cloud’s own text is translated, says so, and shows the English on hover', async () => {
+    const tab = await page(() => rules(TRANSLATED), { withDescriptions: true, language: 'de-DE' });
+    await tab.open();
+    const cell = tab.cells(tab.row('aCTIVITIES'))[4];
+    const shown = cell.querySelector('.sfmc-ux-tools-rules-own-description');
+    assert.doesNotMatch(shown.textContent, /Governs access/);
+    assert.equal(
+        shown.title,
+        'Marketing Clouds eigene Beschreibung: Governs access to Activities within Interactions.',
+    );
+    assert.match(
+        cell.querySelector(':scope .sfmc-ux-tools-rules-share-first [title]').title,
+        /hat Marketing Clouds Beschreibung übersetzt/,
+    );
+    const link = cell.querySelector('a.sfmc-ux-tools-rules-share');
+    assert.match(
+        new URL(link.href).searchParams.get('body'),
+        /The description of Marketing Cloud reads, in English:\n\n> Governs access to Activities/,
+    );
 });

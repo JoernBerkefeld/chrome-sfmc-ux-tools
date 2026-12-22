@@ -414,17 +414,17 @@ test('the comparison reads each business unit with access, goes back, and shows 
     const folded = [...tab.panel().querySelectorAll(':scope tbody tr')]
         .find((line) => line.firstChild.textContent === 'MultiUserConnect')
         .querySelector('details');
-    // the extension's own words are not credited to Salesforce
+    // a text that differs from what Marketing Cloud sent is not credited to Salesforce
     assert.equal(folded.querySelector('summary').textContent, 'What the rule does');
     // the extension's own description, with Marketing Cloud's on hover; the search finds both
     const own = folded.querySelector('.sfmc-ux-tools-rules-own-description');
-    assert.equal(own.textContent, 'Allows the account more than 5 users.');
+    assert.equal(own.textContent, 'Utilized to allow more than 5 users access to the account.');
     assert.equal(
         own.title,
         'Marketing Cloud’s own description: Made-up description of MultiUserConnect.',
     );
     const search = tab.panel().querySelector(':scope input[type="search"]');
-    for (const words of ['more than 5 users', 'description of MultiUserConnect']) {
+    for (const words of ['Utilized to allow', 'description of MultiUserConnect']) {
         search.value = words;
         search.dispatchEvent(new tab.state.page.Event('input'));
         assert.deepEqual(names(), ['MultiUserConnect']);

@@ -155,14 +155,16 @@
     }
 
     /**
-     * What a rule does: the extension's own words from business-rules-descriptions.js, found by
-     * the rule's name, in the language of the user; Marketing Cloud's description where it has
-     * none.
+     * What a rule does: the text of business-rules-descriptions.js, found by the rule's name, in
+     * the language of the user; Marketing Cloud's description where it has none. Many of these
+     * texts are Marketing Cloud's own: in English they count as Marketing Cloud's, in another
+     * language as its translation.
      *
      * @param {string} name the rule's name
      * @param {string} original Marketing Cloud's description, as plain text
-     * @returns {{description: string, original: string, isOwn: boolean}} the description shown,
-     * Marketing Cloud's, and whether the one shown is the extension's
+     * @returns {{description: string, original: string, isOwn: boolean, isTranslated: boolean}} the
+     * description shown, Marketing Cloud's, whether the one shown is not Marketing Cloud's as it
+     * is, and whether it is a translation of Marketing Cloud's
      */
     function described(name, original) {
         if (!ours) {
@@ -170,7 +172,10 @@
             ours = new Map(Object.entries(table).map(([key, value]) => [key.toLowerCase(), value]));
         }
         const own = ours.get(name.toLowerCase())?.();
-        return { description: own ?? original, original, isOwn: own !== undefined };
+        const shown = own ?? original;
+        const isOwn = shown !== original;
+        const english = globalThis.sfmcUxToolsText?.englishOf(shown) ?? shown;
+        return { description: shown, original, isOwn, isTranslated: isOwn && english === original };
     }
 
     /**
@@ -582,8 +587,13 @@
             make(
                 'summary',
                 undefined,
-                // the extension's own words are not Salesforce's: Salesforce's are on their hover
-                t(item.isOwn && item.original ? 'What the rule does' : 'What Salesforce says'),
+                // the extension's own words are not Salesforce's: Salesforce's are on their hover.
+                // A translation still says what Salesforce says
+                t(
+                    item.isOwn && item.original && !item.isTranslated
+                        ? 'What the rule does'
+                        : 'What Salesforce says',
+                ),
             ),
             descriptionOf(item),
         );
@@ -597,14 +607,19 @@
      *
      * @param {string} rule the rule's name
      * @param {string} shown the text as the panel shows it
-     * @param {'note'|'description'} kind which of the extension's texts it is
+     * @param {'note'|'description'|'translation'} kind which text it is: the extension's note, its
+     * own description, or its translation of Marketing Cloud's description
      * @returns {string[]} the paragraphs
      */
     function improving(rule, shown, kind) {
         const texts = globalThis.sfmcUxToolsText;
         const folder = texts?.shipped ?? '';
         const english = texts?.englishOf(shown) ?? shown;
-        const what = kind === 'note' ? `The note of ${MADE_BY}` : `The description of ${MADE_BY}`;
+        const what = {
+            note: `The note of ${MADE_BY}`,
+            description: `The description of ${MADE_BY}`,
+            translation: 'The description of Marketing Cloud',
+        }[kind];
         const source = kind === 'note' ? 'business-rules-map.js' : 'business-rules-descriptions.js';
         const paragraphs = [
             KEEP_TITLE,
@@ -657,7 +672,11 @@
         address.searchParams.set(
             'body',
             (own
-                ? improving(item.name, own, note ? 'note' : 'description')
+                ? improving(
+                      item.name,
+                      own,
+                      note ? 'note' : item.isTranslated ? 'translation' : 'description',
+                  )
                 : [
                       KEEP_TITLE,
                       named,
@@ -706,11 +725,15 @@
             const ask = make('div', 'share-first');
             ask.append(
                 icon(
-                    t(
-                        item.isOwn
-                            ? 'SFMC UX Tools: wrote this description in its own words and asks you to improve it, as a new issue on GitHub.'
-                            : 'SFMC UX Tools: asks you to improve Marketing Cloud’s description, as a new issue on GitHub.',
-                    ),
+                    item.isTranslated
+                        ? t(
+                              'SFMC UX Tools: translated Marketing Cloud’s description and asks you to improve it, as a new issue on GitHub.',
+                          )
+                        : t(
+                              item.isOwn
+                                  ? 'SFMC UX Tools: wrote this description in its own words and asks you to improve it, as a new issue on GitHub.'
+                                  : 'SFMC UX Tools: asks you to improve Marketing Cloud’s description, as a new issue on GitHub.',
+                          ),
                 ),
                 ' ',
                 shareLink(item),

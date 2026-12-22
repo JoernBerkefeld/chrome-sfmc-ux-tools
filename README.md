@@ -940,7 +940,7 @@ Marketing Cloud's **business rules** are the switches and limits of an account: 
   - **State:** in plain words, such as **On**, **Off**, **On, 10 business units** or **Log failures and enforce**.
   - **Default:** what Salesforce sets when nobody changed the rule.
   - **Last changed:** the date of the last change.
-  - **Description:** what the rule does, in plain words written for the extension and shown in your language. Rest the mouse on it to read Marketing Cloud's own English text. A rule the extension does not know yet keeps Marketing Cloud's text. Where the extension has a note of its own, the note comes first and Salesforce's text is folded away under **What Salesforce says**; click it to unfold it.
+  - **Description:** what the rule does, in your language. Most descriptions are Salesforce's own text, translated; some are rewritten in plain words. Rest the mouse on a translated or rewritten one to read Marketing Cloud's own English text. A rule the extension does not know yet keeps Marketing Cloud's text. Where the extension has a note of its own, the note comes first and Salesforce's text is folded away under **What Salesforce says**; click it to unfold it.
 - **Colours instead of more words:** a short legend above the table says what they mean.
   - A yellow state is **changed from the default**.
   - A grey, slanted state is **not decoded**: the values as Marketing Cloud sends them.

@@ -22,13 +22,15 @@ Fills the gaps in Salesforce Marketing Cloud Engagement and Next: data extension
 
 ### Description
 
+Never list product, app or language names in a row, such as "in Contact Builder, Email Studio, Journey Builder and CloudPages": Google rejected 5.0.0 for that as excessive keywords (violation "Yellow Argon", 2026-12-22). Name the one app a feature belongs to, or say "in most apps".
+
 ```text
 SFMC UX Tools fills the gaps in Salesforce Marketing Cloud, right inside the screens you already use. No extra pages and no new tools to learn: Marketing Cloud just works better. Install it and it works; there is nothing to set up.
 
 Not affiliated with, endorsed by or supported by Salesforce.
 
 IN YOUR LANGUAGE
-• Everything the extension writes shows in the language of your Marketing Cloud user: English, German, Spanish, French, Italian, Japanese or Portuguese.
+• Everything the extension writes shows in the language of your Marketing Cloud user, in all seven languages Marketing Cloud is translated into.
 • No setting needed: it follows the Culture Code of your user. Other languages show English, as Marketing Cloud does.
 
 SEARCH A DATA EXTENSION ON EVERY FIELD
@@ -109,7 +111,7 @@ MARKETING CLOUD NEXT
 • Shift+Alt+F formats the code.
 
 SMALL FIXES FOR EVERYDAY ANNOYANCES
-• Dates and times follow your Marketing Cloud user in Contact Builder, Email Studio, Journey Builder, Automation Studio, CloudPages and MobileConnect. Point at a date to read what Marketing Cloud wrote.
+• Dates and times follow your Marketing Cloud user in most apps. Point at a date to read what Marketing Cloud wrote.
 • Drag the menu of Email Studio wider to read long folder names.
 • A name or key pasted with the mouse is used where Marketing Cloud would ignore it.
 • An automation's name is kept when you click Save.
